@@ -1,0 +1,12 @@
+{
+    "id": "{0EDBCDCD-E192-4E33-A2C9-6E0DCD47FF1D}",
+    "author": "Dietmar Gureth",
+    "name": "AnlagenDoku",
+    "url": "https://github.com/DG65/AnlagenDoku",
+    "compatibility": {
+        "version": "7.0"
+    },
+    "version": "0.1",
+    "build": 1,
+    "date": 1798070400
+}

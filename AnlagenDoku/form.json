@@ -1,0 +1,68 @@
+{
+    "elements": [
+        {
+            "type": "ExpansionPanel",
+            "caption": "Firmenkopf",
+            "expanded": true,
+            "items": [
+                { "type": "ValidationTextBox", "name": "CompanyName", "caption": "Firma", "width": "400px" },
+                { "type": "ValidationTextBox", "name": "CompanyAddress", "caption": "Anschrift", "multiline": true, "width": "400px" },
+                { "type": "ValidationTextBox", "name": "CompanyContact", "caption": "Kontakt (Telefon, E-Mail)", "multiline": true, "width": "400px" },
+                { "type": "SelectFile", "name": "Logo", "caption": "Logo (PNG, JPEG oder GIF)", "extensions": ".png,.jpg,.jpeg,.gif" }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
+            "caption": "Anlage",
+            "expanded": true,
+            "items": [
+                { "type": "ValidationTextBox", "name": "PlantName", "caption": "Bezeichnung der Anlage", "width": "400px" },
+                { "type": "ValidationTextBox", "name": "PlantLocation", "caption": "Standort", "multiline": true, "width": "400px" },
+                { "type": "ValidationTextBox", "name": "Operator", "caption": "Betreiber", "width": "400px" },
+                { "type": "ValidationTextBox", "name": "Notes", "caption": "Hinweise für den Betreiber", "multiline": true, "width": "600px" }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
+            "caption": "Umfang",
+            "items": [
+                { "type": "SelectObject", "name": "RootID", "caption": "Startobjekt (leer = gesamte Installation)" },
+                { "type": "CheckBox", "name": "IncludeVariables", "caption": "Variablenliste in die Technik-Doku aufnehmen" },
+                { "type": "CheckBox", "name": "IncludeConfig", "caption": "Instanz-Konfiguration in die Technik-Doku aufnehmen (gefiltert)" }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
+            "caption": "Geheimnis-Filter",
+            "items": [
+                { "type": "Label", "caption": "Passwörter, Tokens und Schlüssel werden immer entfernt. Das lässt sich nicht abschalten." },
+                { "type": "CheckBox", "name": "ShowUsernames", "caption": "Benutzernamen und Logins anzeigen" },
+                { "type": "ValidationTextBox", "name": "ExtraSecretKeywords", "caption": "Zusätzlich filtern: Feldnamen, die eines dieser Wörter enthalten (durch Komma getrennt)", "width": "600px" }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
+            "caption": "Ausgabe",
+            "items": [
+                { "type": "CheckBox", "name": "CreatePdf", "caption": "Betreiber-Doku zusätzlich als PDF erzeugen (abgeschaltet bleibt ein vorhandenes PDF auf altem Stand)" },
+                { "type": "Label", "caption": "Die Dokumente liegen als Medienobjekte unter dieser Instanz. Zusätzlich können sie in ein Verzeichnis geschrieben werden." },
+                { "type": "ValidationTextBox", "name": "ExportDir", "caption": "Exportverzeichnis (optional, muss existieren)", "width": "600px" }
+            ]
+        }
+    ],
+    "actions": [
+        { "type": "Button", "caption": "Doku erzeugen", "onClick": "ADOK_Generate($id); echo ADOK_GetLastMessage($id);" },
+        {
+            "type": "RowLayout",
+            "items": [
+                { "type": "Button", "caption": "Übergabestand festschreiben", "confirm": "Der aktuelle Stand wird als Übergabestand gespeichert. Ein vorhandener Übergabestand wird überschrieben.", "onClick": "ADOK_SaveBaseline($id); echo ADOK_GetLastMessage($id);" },
+                { "type": "Button", "caption": "Änderungsbericht erzeugen", "onClick": "ADOK_GenerateDiff($id); echo ADOK_GetLastMessage($id);" }
+            ]
+        },
+        { "type": "Label", "caption": "Technik-Doku und Änderungsbericht als PDF: im Browser öffnen und über „Drucken / als PDF speichern“ ausgeben." }
+    ],
+    "status": [
+        { "code": 102, "icon": "active", "caption": "Bereit" },
+        { "code": 201, "icon": "error", "caption": "Exportverzeichnis nicht vorhanden oder nicht beschreibbar" }
+    ]
+}

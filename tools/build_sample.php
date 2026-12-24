@@ -1,0 +1,47 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Erzeugt Beispieldokumente aus der synthetischen Anlage:  php tools/build_sample.php [Zielordner]
+ */
+require __DIR__ . '/../tests/stubs.php';
+require __DIR__ . '/../tests/fixture.php';
+require __DIR__ . '/../libs/SecretFilter.php';
+require __DIR__ . '/../libs/Collector.php';
+require __DIR__ . '/../libs/Analyzer.php';
+require __DIR__ . '/../libs/Pdf.php';
+require __DIR__ . '/../libs/Renderer.php';
+require __DIR__ . '/../libs/Differ.php';
+
+$out = $argv[1] ?? __DIR__ . '/../docs/beispiel';
+@mkdir($out, 0777, true);
+
+$GLOBALS['FX'] = adok_fixture();
+$branding = [
+    'company' => 'Muster Solartechnik GmbH', 'address' => "Beispielweg 1\n12345 Musterstadt", 'contact' => "Tel. 01234 567890\ninfo@example.org",
+    'plant' => 'PV-Anlage Musterhof', 'location' => 'Musterhof 3, 12345 Musterstadt', 'operator' => 'Familie Beispiel',
+    'notes' => "Bei Störung zuerst die Sicherung F3 im Zählerschrank prüfen.\nWartung jährlich im März.",
+];
+$collect = fn () => json_decode(json_encode((new ADOK_Collector(new ADOK_SecretFilter(false, ['fernwartung'])))->collect(0, '0.1'), JSON_PRESERVE_ZERO_FRACTION), true);
+
+$old = $collect();
+$r = new ADOK_Renderer($old, $branding);
+file_put_contents("$out/technik-doku.html", $r->renderTechnik());
+file_put_contents("$out/betreiber-doku.html", $r->renderBetreiber());
+file_put_contents("$out/betreiber-doku.pdf", $r->renderBetreiberPdf());
+
+// Änderungen nach der Übergabe simulieren
+$fx = &$GLOBALS['FX'];
+$fx['objects'][20210]['ObjectName'] = 'Netzzähler (getauscht)';
+$fx['config'][20200]['Poller'] = 2000;
+$fx['instances'][20300]['InstanceStatus'] = 102;
+$fx['scriptContent'][40100] .= "// nachträglich geändert\n";
+$fx['events'][50400]['EventActive'] = true;
+$fx['libraries']['{LIB-EMS}']['Version'] = '1.0';
+unset($fx['objects'][51200], $fx['links'][51200]);
+unset($fx);
+$new = $collect();
+$new['meta']['created'] += 90 * 86400;
+file_put_contents("$out/aenderungsbericht.html", (new ADOK_Renderer($new, $branding))->renderDiff(ADOK_Differ::diff($old, $new)));
+echo "Beispiele in $out\n";

@@ -1,0 +1,57 @@
+<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Anlagendokumentation – PV-Anlage Musterhof</title><style>:root{--ink:#1c2430;--mute:#5d6875;--line:#d5dae0;--soft:#f3f5f7;--accent:#0b5c8a;--err:#b3261e;--note:#8a5a00}
+*{box-sizing:border-box}
+html{font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:#fff}
+body{margin:0 auto;padding:24px;max-width:1100px}
+h1{font-size:28px;margin:32px 0 8px}
+h2{font-size:18px;margin:32px 0 10px;padding-bottom:4px;border-bottom:2px solid var(--accent)}
+h3{font-size:15px;margin:20px 0 6px}
+p{margin:6px 0}
+a{color:var(--accent);text-decoration:none}
+.toolbar{text-align:right}
+.toolbar button{font:inherit;padding:6px 12px;border:1px solid var(--line);background:var(--soft);border-radius:4px;cursor:pointer}
+.brand{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;min-height:60px}
+.logo{max-height:80px;max-width:260px}
+.company{text-align:right;color:var(--mute);font-size:13px;margin-left:auto}
+.company b{color:var(--ink)}
+.class{color:var(--err);font-weight:600;font-size:12px;letter-spacing:.04em;text-transform:uppercase}
+nav ol{columns:2;padding-left:20px}
+.toch{border:0;margin-bottom:4px}
+table{border-collapse:collapse;width:100%;margin:8px 0 14px;font-size:12.5px}
+th,td{border:1px solid var(--line);padding:4px 7px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+thead th{background:var(--soft);font-weight:600;overflow-wrap:normal}
+table.kv{width:auto;min-width:50%}
+table.kv th{background:var(--soft);font-weight:600;white-space:nowrap;width:1%}
+table.small{font-size:11.5px;min-width:0;width:100%}
+.id{color:var(--mute);font-family:ui-monospace,Consolas,monospace;font-size:.92em;white-space:nowrap}
+.sub{color:var(--mute);font-size:.9em}
+.lvl{font-weight:600}.err{color:var(--err)}.note{color:var(--note)}
+.mask{color:var(--mute);font-style:italic}
+.hint{color:var(--mute);font-size:12.5px}
+.cfg{margin:6px 0 12px;break-inside:avoid}
+.cfgh{font-weight:600;font-size:12.5px;margin-bottom:2px}
+.cfg table{margin:0}
+.tree ul{list-style:none;margin:0;padding-left:18px;border-left:1px solid var(--line)}
+.tree>ul{border:0;padding-left:0}
+.tree li{margin:2px 0;font-size:12.5px}
+.ot{display:inline-block;min-width:70px;color:var(--mute);font-size:11px}
+@page{size:A4;margin:16mm 14mm 18mm;@bottom-left{content:"PV-Anlage Musterhof · Betreiber-Doku · 24.12.2026";font:8pt system-ui,Arial,sans-serif;color:#5d6875}@bottom-right{content:"Seite " counter(page) " / " counter(pages);font:8pt system-ui,Arial,sans-serif;color:#5d6875}}
+@media print{
+html{font-size:10pt}
+body{padding:0;max-width:none}
+.toolbar{display:none}
+.cover{break-after:page}
+h2{break-after:avoid}h3{break-after:avoid}
+thead{display:table-header-group}
+tr{break-inside:avoid}
+table{font-size:8.5pt}
+table.small{font-size:8pt}
+a{color:inherit}
+}</style></head><body><div class="toolbar"><button onclick="window.print()">Drucken / als PDF speichern</button></div><header class="cover"><div class="brand"><div class="company"><b>Muster Solartechnik GmbH</b><br>Beispielweg 1<br />
+12345 Musterstadt<br />
+Tel. 01234 567890<br />
+info@example.org</div></div><h1>Anlagendokumentation</h1><table class="kv"><tr><th>Anlage</th><td>PV-Anlage Musterhof</td></tr><tr><th>Standort</th><td>Musterhof 3, 12345 Musterstadt</td></tr><tr><th>Betreiber</th><td>Familie Beispiel</td></tr><tr><th>Erstellt am</th><td>24.12.2026</td></tr></table><nav><h2 class="toch">Inhalt</h2><ol><li><a href="#s1">Ihre Anlage in Kürze</a></li><li><a href="#s2">Geräte</a></li><li><a href="#s3">Automatiken</a></li><li><a href="#s4">Aufgezeichnete Werte</a></li><li><a href="#s5">Hinweise Ihres Installateurs</a></li><li><a href="#s6">Ansprechpartner</a></li></ol></nav></header><main><section id="s1"><h2>1&nbsp; Ihre Anlage in Kürze</h2><p>Diese Übersicht beschreibt, welche Geräte in Ihre Anlage eingebunden sind, was automatisch abläuft und welche Werte aufgezeichnet werden.</p><table class="kv"><tr><th>Eingebundene Geräte</th><td>6</td></tr><tr><th>Aktive Automatiken</th><td>4</td></tr><tr><th>Aufgezeichnete Werte</th><td>8</td></tr><tr><th>Stand</th><td>24.12.2026</td></tr></table></section><section id="s2"><h2>2&nbsp; Geräte</h2><h3>Automatik</h3><table><thead><tr><th>Gerät</th><th>Art</th><th>Zustand</th></tr></thead><tbody><tr><td>EMS Überschussregler</td><td>Beispiel EMS Regler</td><td>in Betrieb</td></tr></tbody></table><h3>PV-Anlage</h3><table><thead><tr><th>Gerät</th><th>Art</th><th>Zustand</th></tr></thead><tbody><tr><td>Netzzähler</td><td>ModBus Device</td><td>in Betrieb</td></tr><tr><td>Wechselrichter 1</td><td>ModBus Device</td><td>in Betrieb</td></tr></tbody></table><h3>Speicher</h3><table><thead><tr><th>Gerät</th><th>Art</th><th>Zustand</th></tr></thead><tbody><tr><td>Batteriespeicher</td><td>ModBus Device</td><td><span class="lvl err">Störung – bitte Installateur informieren</span></td></tr></tbody></table><h3>Technik</h3><table><thead><tr><th>Gerät</th><th>Art</th><th>Zustand</th></tr></thead><tbody><tr><td>Wetterprognose</td><td>Beispiel Wetter-Cloud</td><td>in Betrieb</td></tr></tbody></table><h3>Wärmepumpe</h3><table><thead><tr><th>Gerät</th><th>Art</th><th>Zustand</th></tr></thead><tbody><tr><td>Zähler Wärmepumpe</td><td>Shelly 3EM</td><td>in Betrieb</td></tr></tbody></table></section><section id="s3"><h2>3&nbsp; Automatiken</h2><table><thead><tr><th>Automatik</th><th>Wann</th><th>Betrifft</th></tr></thead><tbody><tr><td>Täglicher Bericht</td><td>Täglich, um 20:30 Uhr</td><td>Tagesbericht senden</td></tr><tr><td>Überschuss erkannt</td><td>Wenn „Netzzähler – Netzleistung“ unter -1500 fällt</td><td>Aktion Betriebsart</td></tr><tr><td>Speicher voll</td><td>Wenn „Batteriespeicher – Ladezustand“ den Wert 100 annimmt</td><td>Wärmepumpe – SG-Ready Freigabe</td></tr><tr><td>Leistung abfragen</td><td>Alle 5 Minuten</td><td>Aktion Betriebsart</td></tr></tbody></table></section><section id="s4"><h2>4&nbsp; Aufgezeichnete Werte</h2><table><thead><tr><th>Wert</th><th>Art</th><th>Aufzeichnung</th></tr></thead><tbody><tr><td>Batteriespeicher – Ladezustand</td><td>Messwert</td><td>seit 14.03.2025</td></tr><tr><td>Netzzähler – Bezug gesamt</td><td>Zählerstand</td><td>seit 14.03.2025</td></tr><tr><td>Netzzähler – Einspeisung gesamt</td><td>Zählerstand</td><td>seit 14.03.2025</td></tr><tr><td>Netzzähler – Netzleistung</td><td>Messwert</td><td>seit 14.03.2025</td></tr><tr><td>Wechselrichter 1 – Leistung AC</td><td>Messwert</td><td>seit 14.03.2025</td></tr><tr><td>Wechselrichter 1 – Tagesertrag</td><td>Zählerstand</td><td>seit 14.03.2025</td></tr><tr><td>Zähler Wärmepumpe – Energie gesamt</td><td>Zählerstand</td><td>seit 14.03.2025</td></tr><tr><td>Zähler Wärmepumpe – Leistung</td><td>Messwert</td><td>seit 14.03.2025</td></tr></tbody></table></section><section id="s5"><h2>5&nbsp; Hinweise Ihres Installateurs</h2><p>Bei Störung zuerst die Sicherung F3 im Zählerschrank prüfen.<br />
+Wartung jährlich im März.</p></section><section id="s6"><h2>6&nbsp; Ansprechpartner</h2><p>Bei Fragen oder Störungen:</p><p>Muster Solartechnik GmbH<br />
+Beispielweg 1<br />
+12345 Musterstadt<br />
+Tel. 01234 567890<br />
+info@example.org</p></section></main></body></html>

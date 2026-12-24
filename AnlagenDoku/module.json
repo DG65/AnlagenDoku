@@ -1,0 +1,15 @@
+{
+    "id": "{5BC93252-CA15-4BEA-B3C4-9490AF90BAB5}",
+    "name": "AnlagenDoku",
+    "type": 3,
+    "vendor": "DG65",
+    "aliases": [
+        "Anlagendokumentation",
+        "Anlagendoku-Generator"
+    ],
+    "parentRequirements": [],
+    "childRequirements": [],
+    "implemented": [],
+    "prefix": "ADOK",
+    "url": ""
+}
