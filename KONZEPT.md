@@ -170,7 +170,7 @@ Weitere Festlegungen:
 - Boolesche Werte werden nie maskiert (`UseAuth: true` bleibt lesbar).
 - Leere geheime Felder erscheinen als „(leer)“. Das zeigt, dass kein Passwort gesetzt ist – für die Technik-Doku gewollt.
 - Betreiber-Doku enthält gar keine Konfiguration.
-- Lizenznehmer-Adresse wird nicht ausgelesen.
+- Lizenznehmer-Adresse wird nicht ausgelesen. Die IPSView-Lizenz (`IVD_GetLicense`) enthält Name und E-Mail; der Collector löst nur das Ablaufdatum heraus und behält nichts anderes. Ob Standard oder Professional, ist dort nicht eindeutig erkennbar und wird von Hand eingetragen.
 - Objekt-Info (Beschreibungsfeld) und Aktionsparameter von Ereignissen laufen durch die Wertregeln.
 - Test: Die Beispieldaten enthalten markierte Geheimnisse („Canary“). Der Testlauf schlägt fehl, wenn eines davon in irgendeiner Ausgabe oder im Übergabestand auftaucht.
 

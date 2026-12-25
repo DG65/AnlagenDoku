@@ -619,12 +619,12 @@ $walk = function (array $items) use (&$walk): array {
     }
     return $all;
 };
-$subject = ['PanelCompany', 'PanelPlant', 'PanelOrder', 'PanelOperator', 'PanelParts', 'PanelScope', 'PanelSecrets', 'PanelOutput'];
+$subject = ['PanelCompany', 'PanelPlant', 'PanelOrder', 'PanelOperator', 'PanelTerms', 'PanelParts', 'PanelScope', 'PanelSecrets', 'PanelOutput'];
 $f = $form();
 check($panels($f) === array_merge(['PurposeIntroPanel', 'DocPanel'], $subject, ['LayoutPanel', '🧡  About this module']), 'Formular: Reihenfolge der Bereiche');
 $url = (new ReflectionClassConstant('AnlagenDoku', 'FORUM_URL'))->getValue();
 check(($panel($f, 'ForumHintPanel') !== []) === ($url !== ''), 'Formular: Feedback nur mit Forum-Thread');
-check(count($panel($f, 'LayoutPanel')['items'][2]['values']) === 8, 'Aufbau: alle Fachbereiche in der Liste');
+check(count($panel($f, 'LayoutPanel')['items'][2]['values']) === 9, 'Aufbau: alle Fachbereiche in der Liste');
 
 // Feedback-Bereich mit gesetztem Thread
 if (!class_exists('AnlagenDokuForum')) {
@@ -653,11 +653,11 @@ check($panel($f, 'PanelCompany')['expanded'] === false && $panel($f, 'PanelOutpu
 check(($panel($f, 'PanelScope')['visible'] ?? true) === false && $panel($f, 'PanelScope')['items'] !== [], 'Aufbau: ausgeblendet, aber mit Feldern');
 check($panel($f, 'LayoutPanel')['caption'] === '🪟  Formular: Aufbau (1 ausgeblendet)' && strpos($panel($f, 'LayoutPanel')['items'][0]['caption'], 'Umfang') !== false, 'Aufbau: Ausgeblendetes wird genannt');
 check(strpos($m->ResetFormLayout(), '✅') === 0 && in_array(['ReloadForm'], $m->formUpdates, true), 'Aufbau: Zurücksetzen meldet Ergebnis');
-check(array_slice($panels($form()), 1, 8) === $subject, 'Aufbau: Standard nach Zurücksetzen');
+check(array_slice($panels($form()), 1, 9) === $subject, 'Aufbau: Standard nach Zurücksetzen');
 $m->setProps(['FormLayout' => json_encode(array_slice($layout, 0, 1))]);
 check($panels($form())[2] === 'PanelOutput', 'Aufbau: neue Einstellung gilt wieder');
 $m->setProps(['FormLayout' => 'kein JSON']);
-check(array_slice($panels($form()), 1, 8) === $subject, 'Aufbau: unlesbare Einstellung schadet nicht');
+check(array_slice($panels($form()), 1, 9) === $subject, 'Aufbau: unlesbare Einstellung schadet nicht');
 
 // Beschriftungen, Erklärungen, Übersetzung
 $f = $form();
@@ -864,6 +864,63 @@ check($panel($form('de'), 'PanelOrder')['items'][2]['rowCount'] === count(ADOK_S
 check(strpos(end($panel($form('de'), 'PanelOrder')['items'])['caption'], '✅ Gefundene Mengen vom') === 0, 'Katalog: Statuszeile');
 foreach (ADOK_Survey::CATALOG as [$text]) {
     check(isset($locale[$text]), 'Katalog: deutsche Fassung für „' . $text . '“');
+}
+
+// ---- Lizenzen und Laufzeiten
+$noon = mktime(12, 0, 0, 12, 25, 2026);
+$day = fn (int $m, int $d, int $y) => mktime(0, 0, 0, $m, $d, $y);
+$states = array_map(fn ($t) => ADOK_Terms::state($t, $noon), [0, $day(12, 24, 2026), $day(12, 25, 2026), $day(3, 25, 2027), $day(3, 26, 2027)]);
+check($states === ['', 'expired', 'soon', 'soon', ''], 'Laufzeiten: letzter Tag zählt, 90 Tage Vorlauf: ' . json_encode($states));
+check(ADOK_Terms::rows([], []) === [] && ADOK_Terms::read('kein JSON') === [], 'Laufzeiten: leer');
+$read = ADOK_Terms::read(json_encode([['Key' => 'symcon', 'Name' => 'egal', 'Holder' => 'operator', 'Renewal' => 'installer', 'Expires' => ADOK_Terms::date($day(1, 1, 2020))],
+    ['Key' => 'ipsview', 'Edition' => 'Professional', 'Expires' => ADOK_Terms::date($day(2, 1, 2027)), 'After' => 'eigener Text'],
+    ['Name' => 'Klima-Cloud', 'Provider' => 'Hersteller', 'Holder' => 'unsinn', 'Expires' => ['year' => 2027, 'month' => 2, 'day' => 31], 'Renewal' => 'auto'], ['Name' => ' '], 'kaputt']));
+$rows = ADOK_Terms::rows(['subscription' => $day(12, 8, 2029), 'ipsview' => 0], $read);
+check(array_column($rows, 'key') === ['symcon', 'ipsview', ''] && $rows[0]['expires'] === $day(12, 8, 2029) && $rows[0]['holder'] === 'operator' && $rows[0]['name'] === 'Symcon-Subskription', 'Laufzeiten: erkanntes Datum vor gespeichertem, übrige Angaben bleiben');
+check($rows[1]['expires'] === $day(2, 1, 2027) && $rows[1]['edition'] === 'Professional' && $rows[1]['after'] === 'eigener Text', 'Laufzeiten: nicht lesbares Datum kommt aus dem Formular');
+check($rows[2]['holder'] === '' && $rows[2]['expires'] === 0 && $rows[2]['renewal'] === 'auto', 'Laufzeiten: Unbekanntes wird leer');
+check(count(ADOK_Terms::rows(['subscription' => 0], $read)) === 2, 'Laufzeiten: IPSView nur, wenn installiert');
+check(ADOK_Terms::rows(['demo' => $day(1, 5, 2027), 'subscription' => 0], [])[0]['name'] === 'Symcon-Testversion', 'Laufzeiten: Testversion');
+foreach (array_merge(ADOK_Terms::HOLDERS, ADOK_Terms::RENEWALS) as $text) {
+    check($text === '–' || isset($locale[$text]), 'Laufzeiten: deutsche Fassung für „' . $text . '“');
+}
+
+$GLOBALS['FX'] = adok_fixture();
+$snap = (new ADOK_Collector(new ADOK_SecretFilter(false, ['fernwartung'])))->collect(0, '');
+check($snap['system']['license']['ipsview'] === strtotime('today +60 days'), 'IPSView: Ablauf gelesen');
+noCanary(json_encode($snap, JSON_UNESCAPED_UNICODE), 'Snapshot mit IPSView-Lizenz');
+$sv = ADOK_Survey::measure($snap, []);
+check($sv['visuals'] === ['tilevisu' => ['Visualisierung Familie'], 'ipsview' => ['Tablet Flur']] && $sv['counts']['tilevisu'] === 1 && $sv['counts']['ipsview'] === 1, 'Aufmaß: Visualisierungen, Sicherungen zählen nicht');
+$GLOBALS['FX']['viewLicense'] = '';
+check((new ADOK_Collector(new ADOK_SecretFilter()))->collect(0, '')['system']['license']['ipsview'] === 0, 'IPSView: ohne Lizenz kein Datum');
+unset($GLOBALS['FX']['modules']['{62BF2392-753F-444F-B4B4-C6F657A22CD4}'], $GLOBALS['FX']['instances'][25200], $GLOBALS['FX']['objects'][25200]);
+check(!isset((new ADOK_Collector(new ADOK_SecretFilter()))->collect(0, '')['system']['license']['ipsview']), 'IPSView: nicht installiert');
+
+$GLOBALS['FX'] = adok_fixture();
+$GLOBALS['FX']['objects'][23900] = ['ObjectID' => 23900, 'ObjectType' => 1, 'ObjectName' => 'Anlagendoku', 'ParentID' => 10100, 'ObjectInfo' => '', 'ObjectIdent' => '', 'ObjectPosition' => 0, 'ObjectIsHidden' => false, 'ObjectIsDisabled' => false];
+$GLOBALS['FX']['instances'][23900] = ['InstanceID' => 23900, 'ConnectionID' => 0, 'InstanceStatus' => 102, 'InstanceChanged' => 0, 'ModuleInfo' => ['ModuleID' => '{5BC93252-CA15-4BEA-B3C4-9490AF90BAB5}']];
+$m = new AnlagenDoku(23900);
+$m->Create();
+$m->language = 'de';
+$list = fn () => $panel($form('de'), 'PanelTerms')['items'][0];
+check(array_column($list()['values'], 'Key') === ['symcon', 'ipsview'] && $list()['values'][0]['Expires'] === '{"year":2029,"month":12,"day":8}' && $list()['values'][1]['Expires'] === '{"year":0,"month":0,"day":0}', 'Formular: erkannte Laufzeiten, IPSView erst nach einem Lauf');
+$m->setProps(['RoomsRootID' => 10700, 'ExtraSecretKeywords' => 'fernwartung', 'Terms' => json_encode([['Key' => 'ipsview', 'Edition' => 'Standard <b>', 'Holder' => 'operator', 'Renewal' => 'installer'], ['Name' => 'Alarm-SIM', 'Provider' => 'Mobilfunk', 'Expires' => '{"year":2020,"month":1,"day":2}', 'Renewal' => 'auto']])]);
+$quiet(fn () => $m->Generate(), true, 'Doku erzeugt', 'Generate() mit Laufzeiten');
+$quiet(fn () => $m->GenerateServiceRecord(), true, 'Leistungsnachweis', 'GenerateServiceRecord() mit Laufzeiten');
+$soon = date('d.m.Y', strtotime('+60 days'));
+foreach (['BetreiberDoku', 'Leistungsnachweis'] as $ident) {
+    $html = $doc($ident);
+    check(strpos($html, 'Lizenzen und Laufzeiten') !== false && strpos($html, 'IPSView-Subskription (Standard &lt;b&gt;) läuft am ' . $soon . ' ab.') !== false && strpos($html, 'Alarm-SIM ist am 02.01.2020 abgelaufen.') !== false, $ident . ': Laufzeiten mit Hinweis');
+    check(strpos($html, '08.12.2029') !== false && strpos($html, 'verlängert sich selbst') !== false && strpos($html, '€') === false, $ident . ': Symcon-Datum, Verlängerung, keine Preise');
+    noCanary($html, $ident . ' mit Laufzeiten');
+}
+check(strpos($doc('Leistungsnachweis'), 'Tablet Flur</td>') !== false, 'Leistungsnachweis: Ansichten mit Namen');
+$rows = $list()['values'];
+check($rows[1]['Expires'] === ADOK_Terms::date(strtotime('+60 days')) && array_column($rows, 'deletable') === [false, false, true] && $rows[2]['Name'] === 'Alarm-SIM', 'Formular: IPSView-Datum nach dem Lauf, erkannte Zeilen fest');
+foreach ($list()['columns'] as $c) {
+    if (($c['edit']['type'] ?? '') === 'Select') {
+        check(count($c['edit']['options']) === count($c['name'] === 'Holder' ? ADOK_Terms::HOLDERS : ADOK_Terms::RENEWALS) && $c['edit']['options'][0]['value'] === '', 'Formular: Auswahl ' . $c['name']);
+    }
 }
 
 echo $fail === 0 ? "OK: $n Prüfungen bestanden\n" : "$fail von $n Prüfungen fehlgeschlagen\n";

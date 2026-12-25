@@ -69,6 +69,26 @@
             ]
         },
         {
+            "type": "ExpansionPanel", "name": "PanelTerms", "caption": "Licenses and terms",
+            "items": [
+                {
+                    "type": "List", "name": "Terms", "caption": "Licenses and services", "rowCount": 6, "add": true, "delete": true, "loadValuesFromConfiguration": false, "values": [],
+                    "columns": [
+                        { "caption": "License or service", "name": "Name", "width": "auto", "add": "", "edit": { "type": "ValidationTextBox" } },
+                        { "caption": "Key", "name": "Key", "width": "0px", "visible": false, "add": "", "save": true },
+                        { "caption": "Edition", "name": "Edition", "width": "120px", "add": "", "edit": { "type": "ValidationTextBox" } },
+                        { "caption": "Provider", "name": "Provider", "width": "150px", "add": "", "edit": { "type": "ValidationTextBox" } },
+                        { "caption": "Licensee", "name": "Holder", "width": "120px", "add": "", "edit": { "type": "Select", "options": [] } },
+                        { "caption": "Valid until", "name": "Expires", "width": "120px", "add": "{\"year\":0,\"month\":0,\"day\":0}", "edit": { "type": "SelectDate" } },
+                        { "caption": "Renewal by", "name": "Renewal", "width": "150px", "add": "", "edit": { "type": "Select", "options": [] } },
+                        { "caption": "After expiry", "name": "After", "width": "260px", "add": "", "edit": { "type": "ValidationTextBox" } }
+                    ]
+                },
+                { "type": "Label", "name": "TermsHint", "caption": "Appears in the operator manual and in the service record. Whatever ends within 90 days is highlighted there." },
+                { "type": "Label", "caption": "Symcon and IPSView are entered automatically, their expiry dates are read from the system. For IPSView this happens when a document is created. Please add everything else, for example cloud services of manufacturers." }
+            ]
+        },
+        {
             "type": "ExpansionPanel", "name": "PanelParts", "caption": "Parts list",
             "items": [
                 {

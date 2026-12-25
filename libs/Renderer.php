@@ -24,13 +24,13 @@ class ADOK_Renderer
     /**
      * @param array $snapshot Snapshot aus ADOK_Collector
      * @param array $branding company, address, contact, logo (data-URI), plant, location, operator, notes
-     * @param array $layout   rooms (aus ADOK_Rooms, null = aus dem Objektbaum ableiten), key ([['id' => Objekt, 'text' => Beschreibung], …]), parts (von Hand, siehe ADOK_Parts)
+     * @param array $layout   rooms (aus ADOK_Rooms, null = aus dem Objektbaum ableiten), key ([['id' => Objekt, 'text' => Beschreibung], …]), parts (von Hand, siehe ADOK_Parts), terms (aus ADOK_Terms::rows())
      */
     public function __construct(array $snapshot, array $branding = [], array $layout = [])
     {
         $this->s = $snapshot;
         $this->b = $branding + ['company' => '', 'address' => '', 'contact' => '', 'logo' => '', 'plant' => '', 'location' => '', 'operator' => '', 'notes' => ''];
-        $this->layout = $layout + ['rooms' => null, 'key' => [], 'parts' => []];
+        $this->layout = $layout + ['rooms' => null, 'key' => [], 'parts' => [], 'terms' => []];
         $this->usedBy = ADOK_Analyzer::usedBy($snapshot);
     }
 
@@ -528,6 +528,9 @@ class ADOK_Renderer
         if ($batteries) {
             $sec[] = [ADOK_Text::t('Devices with a battery'), $batteries];
         }
+        if ($this->layout['terms']) {
+            $sec[] = [ADOK_Text::t('Licenses and terms'), $this->termBlocks()];
+        }
         return $sec;
     }
 
@@ -594,9 +597,12 @@ class ADOK_Renderer
         }
 
         $sec[] = [ADOK_Text::t('Survey'), $this->surveyBlocks($survey)];
+        if ($this->layout['terms']) {
+            $sec[] = [ADOK_Text::t('Licenses and terms'), $this->termBlocks()];
+        }
         $sec[] = [ADOK_Text::t('Handover'), [
             ['t' => 'table', 'w' => [64, 18, 18], 'head' => [ADOK_Text::t('Confirmed at handover'), ADOK_Text::t('Yes'), ADOK_Text::t('No')], 'rows' => array_map(fn ($t) => [ADOK_Text::t($t), '', ''], [
-                'The functions were demonstrated.', 'The operator was instructed in the operation.', 'The operator manual was handed over.', 'Credentials were handed over separately.',
+                'The functions were demonstrated.', 'The operator was instructed in the operation.', 'The operator manual was handed over.', 'Licenses and their expiry dates were discussed.', 'Credentials were handed over separately.',
             ])],
             ['t' => 'table', 'w' => [100], 'head' => [ADOK_Text::t('Remarks and agreed remaining work')], 'rows' => [["\n\n\n\n\n"]]],
             ['t' => 'table', 'w' => [24, 38, 38], 'head' => ['', ADOK_Text::t('Installer'), ADOK_Text::t('Operator')], 'rows' => [
@@ -604,6 +610,31 @@ class ADOK_Renderer
             ]],
         ], true]; // eigene Seite zum Unterschreiben
         return $sec;
+    }
+
+    /** Wann welche Lizenz oder Subskription endet, wer sie verlängert und was danach fehlt. */
+    private function termBlocks(): array
+    {
+        $now = (int) $this->s['meta']['created'];
+        $urgent = [];
+        $rows = [];
+        foreach ($this->layout['terms'] as $r) {
+            $state = ADOK_Terms::state($r['expires'], $now);
+            $date = $this->d($r['expires']);
+            $name = $r['name'] . ($r['edition'] !== '' ? ' (' . $r['edition'] . ')' : '');
+            if ($state !== '') {
+                $urgent[] = $state === 'expired' ? ADOK_Text::t('%s has expired on %s.', $name, $date) : ADOK_Text::t('%s expires on %s.', $name, $date);
+                $date = ['text' => $date . "\n" . ADOK_Text::t($state === 'expired' ? 'expired' : 'expires soon'), 'err' => true];
+            }
+            $rows[] = [$name, $r['provider'] !== '' ? $r['provider'] : '–', ADOK_Text::t(ADOK_Terms::HOLDERS[$r['holder']]), $date,
+                ADOK_Text::t(ADOK_Terms::RENEWALS[$r['renewal']]), $r['after'] !== '' ? $r['after'] : '–'];
+        }
+        return array_merge(
+            [['t' => 'p', 'text' => ADOK_Text::t('Some licenses and services are limited in time. This table shows until when they are valid, who takes care of the renewal and what is missing afterwards.')]],
+            $urgent ? [['t' => 'p', 'text' => ADOK_Text::t('Please note:') . ' ' . implode(' ', $urgent)]] : [],
+            [['t' => 'table', 'w' => [20, 15, 14, 14, 14, 23], 'rows' => $rows,
+                'head' => [ADOK_Text::t('License or service'), ADOK_Text::t('Provider'), ADOK_Text::t('Licensee'), ADOK_Text::t('Valid until'), ADOK_Text::t('Renewal by'), ADOK_Text::t('After expiry')]]]
+        );
     }
 
     /** Womit die Anlage läuft: Betriebssystem, Symcon, Lizenz, Gateways. */
@@ -673,6 +704,11 @@ class ADOK_Renderer
             $blocks[] = ['t' => 'h', 'text' => ADOK_Text::t('Central equipment')];
             $blocks[] = ['t' => 'table', 'w' => [44, 12, 44], 'head' => [ADOK_Text::t('Service'), ADOK_Text::t('Quantity'), ADOK_Text::t('Name')],
                 'rows' => array_map(fn ($k) => [$name($k), (string) count($survey['central'][$k]), implode(', ', $survey['central'][$k])], array_keys($survey['central']))];
+        }
+        if ($survey['visuals']) {
+            $blocks[] = ['t' => 'h', 'text' => ADOK_Text::t('Visualization')];
+            $blocks[] = ['t' => 'table', 'w' => [44, 12, 44], 'head' => [ADOK_Text::t('Service'), ADOK_Text::t('Quantity'), ADOK_Text::t('Name')],
+                'rows' => array_map(fn ($k) => [$name($k), (string) count($survey['visuals'][$k]), implode(', ', $survey['visuals'][$k])], array_keys($survey['visuals']))];
         }
         return $blocks;
     }

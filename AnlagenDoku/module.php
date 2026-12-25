@@ -11,6 +11,7 @@ require_once __DIR__ . '/../libs/Rooms.php';
 require_once __DIR__ . '/../libs/Parts.php';
 require_once __DIR__ . '/../libs/Guide.php';
 require_once __DIR__ . '/../libs/Survey.php';
+require_once __DIR__ . '/../libs/Terms.php';
 require_once __DIR__ . '/../libs/Pdf.php';
 require_once __DIR__ . '/../libs/Renderer.php';
 require_once __DIR__ . '/../libs/Differ.php';
@@ -60,10 +61,12 @@ class AnlagenDoku extends IPSModule
         $this->RegisterPropertyString('OrderRef', '');
         $this->RegisterPropertyString('Orders', '[]');
         $this->RegisterPropertyString('OrderExtras', '[]');
+        $this->RegisterPropertyString('Terms', '[]');
 
         $this->registerPanels();
         $this->RegisterAttributeString('BaselineSchema', ''); // Aufbau, in dem der Übergabestand gespeichert wurde
         $this->RegisterAttributeString('LastSurvey', '{}'); // Zeitpunkt und Stückzahlen des letzten Aufmaßes
+        $this->RegisterAttributeInteger('ViewLicense', 0); // Ende der IPSView-Subskription laut letztem Lauf
         $this->RegisterAttributeString('LastRun', '{}'); // Ergebnis des letzten Laufs für die Statuszeilen im Formular
     }
 
@@ -89,6 +92,7 @@ class AnlagenDoku extends IPSModule
             'RunStatus'      => ['caption' => $this->runStatus()],
             'BaselineStatus' => ['caption' => $this->baselineStatus()],
             'Orders'         => ['values' => $this->orderRows(), 'rowCount' => count(ADOK_Survey::CATALOG)],
+            'Terms'          => ['values' => $this->termRows()],
             'SurveyStatus'   => ['caption' => $this->surveyStatus()],
             'ExportDirHere'  => ['caption' => ADOK_Text::t('ℹ️ On this system (%s): %s', IPS_GetKernelPlatform(), IPS_GetKernelDir() . 'doku')],
         ];
@@ -96,8 +100,9 @@ class AnlagenDoku extends IPSModule
             foreach ($items as &$item) {
                 $item = array_merge($item, $set[$item['name'] ?? ''] ?? []);
                 foreach (array_keys($item['columns'] ?? []) as $c) {
-                    if ($item['columns'][$c]['name'] === 'State') {
-                        $item['columns'][$c]['edit']['options'] = self::STATE_OPTIONS;
+                    $options = ['State' => self::STATE_OPTIONS, 'Holder' => self::options(ADOK_Terms::HOLDERS), 'Renewal' => self::options(ADOK_Terms::RENEWALS)][$item['columns'][$c]['name']] ?? null;
+                    if ($options !== null) {
+                        $item['columns'][$c]['edit']['options'] = $options;
                     }
                 }
                 if (isset($item['items'])) {
@@ -165,7 +170,7 @@ class AnlagenDoku extends IPSModule
     {
         $snapshot = $this->collect();
         $rooms = $this->rooms($snapshot);
-        $renderer = new ADOK_Renderer($snapshot, $this->branding(), ['rooms' => $rooms, 'key' => $this->keyDevices(), 'parts' => $this->parts()]);
+        $renderer = new ADOK_Renderer($snapshot, $this->branding(), ['rooms' => $rooms, 'key' => $this->keyDevices(), 'parts' => $this->parts(), 'terms' => $this->terms($snapshot)]);
 
         $this->store('TechnikDoku', ADOK_Text::t('Technical manual'), 'html', $renderer->renderTechnik($this->ReadPropertyBoolean('IncludeVariables')));
         $this->store('BetreiberDoku', ADOK_Text::t('Operator manual'), 'html', $renderer->renderBetreiber());
@@ -199,7 +204,7 @@ class AnlagenDoku extends IPSModule
         $compare = ADOK_Survey::compare($survey['counts'], $orders, $extras);
         $reference = trim((string) $this->ReadPropertyString('OrderRef'));
 
-        $renderer = new ADOK_Renderer($snapshot, $this->branding(), ['rooms' => $rooms]);
+        $renderer = new ADOK_Renderer($snapshot, $this->branding(), ['rooms' => $rooms, 'terms' => $this->terms($snapshot)]);
         $this->store('Leistungsnachweis', ADOK_Text::t('Service record'), 'html', $renderer->renderService($survey, $compare, $reference));
         $this->WriteAttributeString('LastSurvey', $this->encode(['time' => time(), 'counts' => $survey['counts']]));
         $hint = '';
@@ -236,6 +241,31 @@ class AnlagenDoku extends IPSModule
             ], array_values(array_filter(is_array($list) ? $list : [], 'is_array')));
         };
         return [$rows('Orders'), array_values(array_filter($rows('OrderExtras'), fn ($r) => $r['text'] !== ''))];
+    }
+
+    /** Lizenzen und Laufzeiten für die Dokumente. Das Datum von IPSView merkt sich das Modul für das Formular. */
+    private function terms(array $snapshot): array
+    {
+        $license = $snapshot['system']['license'];
+        $this->WriteAttributeInteger('ViewLicense', $license['ipsview'] ?? 0);
+        return ADOK_Terms::rows($license, ADOK_Terms::read((string) $this->ReadPropertyString('Terms')));
+    }
+
+    /** Dieselben Einträge für das Formular, ohne IPSView zu fragen. Erkannte Zeilen lassen sich nicht löschen. */
+    private function termRows(): array
+    {
+        $license = ADOK_Collector::license();
+        if (IPS_ModuleExists(ADOK_Collector::IPSVIEW_GUID) && IPS_GetInstanceListByModuleID(ADOK_Collector::IPSVIEW_GUID)) {
+            $license['ipsview'] = (int) $this->ReadAttributeInteger('ViewLicense');
+        }
+        return array_map(fn ($r) => ['Key' => $r['key'], 'Name' => $r['name'], 'Edition' => $r['edition'], 'Provider' => $r['provider'], 'Holder' => $r['holder'],
+            'Expires' => ADOK_Terms::date($r['expires']), 'Renewal' => $r['renewal'], 'After' => $r['after'], 'deletable' => $r['key'] === ''],
+            ADOK_Terms::rows($license, ADOK_Terms::read((string) $this->ReadPropertyString('Terms'))));
+    }
+
+    private static function options(array $list): array
+    {
+        return array_map(fn ($value, $caption) => ['caption' => $caption, 'value' => $value], array_map('strval', array_keys($list)), array_values($list));
     }
 
     /** Katalog für das Formular mit den Stückzahlen des letzten Aufmaßes. */

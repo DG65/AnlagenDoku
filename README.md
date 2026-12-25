@@ -40,6 +40,16 @@ Für den Änderungsbericht bei der Übergabe „Übergabestand festschreiben“ 
 
 Gezählt werden Funktionen, keine Leitungen, keine Montage und keine Arbeitszeit. Jedes Gerät zählt einmal, im ersten Raum, der es enthält, und mit seiner wichtigsten Funktion: Ein Bewegungsmelder, der auch die Helligkeit misst, ist ein Bewegungsmelder. Zur Infrastruktur nennt der Nachweis Betriebssystem, Symcon-Version, Lizenzumfang und jedes Gateway mit seiner Gerätezahl. Wer Rechner und Lizenzen geliefert hat, wählst du von Hand. Geräte ohne Raum fehlen, ausgenommen die zentrale Technik. Der Nachweis ersetzt kein Aufmaß nach Bauvertragsrecht.
 
+## Lizenzen und Laufzeiten
+
+Unter „Lizenzen und Laufzeiten“ steht, was befristet ist: Anbieter, Lizenznehmer, Ablaufdatum, wer verlängert und was danach fehlt. Die Tabelle erscheint in der Betreiber-Doku und im Leistungsnachweis. Was in den nächsten 90 Tagen endet, ist dort hervorgehoben. Preise kommen nicht vor.
+
+- Symcon und IPSView trägt das Modul selbst ein und liest das Ende der Subskription aus. Das ausgelesene Datum gilt immer, auch wenn im Formular ein anderes steht. Aus der IPSView-Lizenz verwendet es nur dieses Datum, nicht Name, E-Mail oder Schlüssel.
+- Die Ausgabe von IPSView (Standard oder Professional) bitte eintragen, sie ist nicht sicher erkennbar.
+- Andere Dienste, etwa Hersteller-Clouds, bitte von Hand ergänzen.
+
+Im Aufmaß zählen Symcon-Visualisierungen und IPSView-Ansichten. Ansichten mit „Sicherung“, „Backup“, „Kopie“ oder „Copy“ im Namen zählen nicht.
+
 ## Zugangsdaten
 
 Passwörter, Tokens und Schlüssel werden beim Auslesen entfernt. Erkannt werden sie am Feldtyp im Formular, am Feldnamen und am Aussehen des Wertes. Ein kurzes Geheimnis in einem unauffällig benannten Feld kann durchrutschen: Die Technik-Doku vor der Weitergabe bitte einmal durchsehen und fehlende Feldnamen unter „Weitere Filterwörter“ eintragen.

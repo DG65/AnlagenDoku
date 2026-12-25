@@ -40,6 +40,16 @@ For the change report, click “Save handover state” at handover and “Create
 
 Counted are functions, not cables, installation or working time. Each device counts once, in the first room that contains it and with its main function: a motion detector that also measures the brightness is a motion detector. For the infrastructure, the record lists operating system, Symcon version, license scope and each gateway with its number of devices. Who supplied computer and licenses is set by hand. Devices without a room are missing, except for the central equipment. The record does not replace a survey under construction contract law.
 
+## Licenses and terms
+
+“Licenses and terms” lists what is limited in time: provider, licensee, expiry date, who renews and what is missing afterwards. The table appears in the operator manual and in the service record. Whatever ends within 90 days is highlighted there. Prices are not included.
+
+- Symcon and IPSView are entered automatically, the end of the subscription is read from the system. The date read always applies, even if the form contains another one. From the IPSView license only this date is used, not the name, e-mail address or key.
+- Please enter the edition of IPSView (Standard or Professional), it cannot be recognized reliably.
+- Please add other services by hand, for example cloud services of manufacturers.
+
+The survey counts Symcon visualizations and IPSView views. Views with “Sicherung”, “Backup”, “Kopie” or “Copy” in their name do not count.
+
 ## Credentials
 
 Passwords, tokens and keys are removed while reading. They are recognized by the field type in the form, the field name and the look of the value. A short secret in an inconspicuously named field can slip through: please look through the technical manual once before passing it on and enter missing field names under “Further filter words”.

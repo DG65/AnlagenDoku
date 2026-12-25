@@ -11,6 +11,7 @@ class ADOK_Collector
 {
     public const SCHEMA = 2;
     public const ARCHIVE_GUID = '{43192F0B-135B-4CE7-A0A7-1475603F3060}';
+    public const IPSVIEW_GUID = '{62BF2392-753F-444F-B4B4-C6F657A22CD4}'; // IPSViewDesigner
 
     private const ADDRESS_KEY = '/^(host|hostname|ip|ipaddress|address|adresse|url|uri|port|baudrate|readaddress|writeaddress|deviceid|unitid|unit|slaveid|stationid|topic|mqtttopic|basetopic|serial(number)?|mac(address)?|channel|kanal|groupaddress|busaddress|nodeid)$/i';
 
@@ -212,12 +213,12 @@ class ADOK_Collector
             'kernelVersion' => function_exists('IPS_GetKernelVersion') ? (string) IPS_GetKernelVersion() : '',
             'platform'      => function_exists('IPS_GetKernelPlatform') ? (string) IPS_GetKernelPlatform() : '',
             'kernelDate'    => function_exists('IPS_GetKernelDate') ? (int) IPS_GetKernelDate() : 0,
-            'license'       => $this->license(),
+            'license'       => self::license() + $this->viewLicense(),
         ];
     }
 
     /** Umfang der Symcon-Lizenz, 0 = unbegrenzt bzw. ohne Ablauf. Lizenznehmer und Lizenzdatei bleiben außen vor. */
-    private function license(): array
+    public static function license(): array
     {
         $out = [];
         foreach (['variables' => 'IPS_GetLimitVariables', 'views' => 'IPS_GetLimitWebFront', 'demo' => 'IPS_GetDemoExpiration', 'subscription' => 'IPS_GetSubscriptionExpiration'] as $key => $function) {
@@ -226,6 +227,23 @@ class ADOK_Collector
             }
         }
         return $out;
+    }
+
+    /**
+     * Ende der IPSView-Subskription, 0 = nicht lesbar, leer ohne IPSView. Die Lizenz enthält auch Name und E-Mail,
+     * deshalb wird nur das Datum herausgelöst und nichts anderes behalten.
+     */
+    private function viewLicense(): array
+    {
+        $ids = IPS_ModuleExists(self::IPSVIEW_GUID) ? IPS_GetInstanceListByModuleID(self::IPSVIEW_GUID) : [];
+        if (!$ids) {
+            return [];
+        }
+        $found = !function_exists('IVD_GetLicense') ? null : $this->query(function () use ($ids) {
+            preg_match('/<SD>\s*(\d{4})(\d{2})(\d{2})\s*<\/SD>/', (string) IVD_GetLicense($ids[0]), $m);
+            return json_encode(array_map('intval', array_slice($m, 1)));
+        });
+        return ['ipsview' => $found && checkdate($found[1], $found[2], $found[0]) ? (int) mktime(0, 0, 0, $found[1], $found[2], $found[0]) : 0];
     }
 
     private function instance(int $id): array

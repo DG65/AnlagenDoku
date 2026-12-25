@@ -83,6 +83,7 @@ function IPS_GetLimitVariables(): int { return 1000; }
 function IPS_GetLimitWebFront(): int { return 0; }
 function IPS_GetDemoExpiration(): int { return 0; }
 function IPS_GetSubscriptionExpiration(): int { return mktime(0, 0, 0, 12, 8, 2029); }
+function IVD_GetLicense(int $id): string { return fx()['viewLicense'] ?? ''; }
 function IPS_GetKernelDate(): int { return mktime(0, 0, 0, 11, 3, 2026); }
 
 // Medien und Objektverwaltung für module.php
@@ -147,6 +148,9 @@ class IPSModule
     public string $language = 'de';
     protected function RegisterAttributeString(string $n, string $d) { $this->attributes[$n] = $d; }
     protected function RegisterAttributeBoolean(string $n, bool $d) { $this->attributes[$n] = $d; }
+    protected function RegisterAttributeInteger(string $n, int $d) { $this->attributes[$n] = $d; }
+    protected function ReadAttributeInteger(string $n) { return (int) $this->attributes[$n]; }
+    protected function WriteAttributeInteger(string $n, int $v) { $this->attributes[$n] = $v; }
     protected function ReadAttributeString(string $n) { return $this->attributes[$n]; }
     protected function ReadAttributeBoolean(string $n) { return $this->attributes[$n]; }
     protected function WriteAttributeString(string $n, string $v) { $this->attributes[$n] = $v; }

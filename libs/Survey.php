@@ -18,6 +18,7 @@ class ADOK_Survey
         'license'    => ['Symcon license', 'manual'],
         'upgrade'    => ['License extension or subscription', 'manual'],
         'addons'     => ['Licenses for add-on modules and services', 'manual'],
+        'ipslicense' => ['IPSView license', 'manual'],
         'gateway'    => ['Gateways and radio sticks', 'infra'],
         'network'    => ['Set up network and Wi-Fi', 'manual'],
         'backup'     => ['Set up data backup', 'manual'],
@@ -51,6 +52,8 @@ class ADOK_Survey
         'absence'    => ['Absence and holiday mode', 'manual'],
         'alarm'      => ['Alarm and notifications', 'manual'],
         'surplus'    => ['Use solar surplus', 'manual'],
+        'tilevisu'   => ['Set up Symcon visualizations', 'system'],
+        'ipsview'    => ['Set up IPSView views', 'system'],
         'visual'     => ['Operation by smartphone or tablet', 'manual'],
         'voice'      => ['Voice control', 'manual'],
         'remote'     => ['Remote access', 'manual'],
@@ -80,6 +83,11 @@ class ADOK_Survey
     public const SHORT = ['light' => 'Light', 'dim' => 'Dimmable light', 'blinds' => 'Blind', 'socket' => 'Socket', 'heating' => 'Room temperature', 'motion' => 'Motion detector',
         'opening' => 'Window/door contact', 'hazard' => 'Smoke/water detector', 'climate' => 'Sensor', 'camera' => 'Camera', 'sequence' => 'Sequence', 'other' => 'Other device'];
 
+    /** Kachel-Visualisierung und WebFront */
+    private const VISUALIZATION = ['{B5B875BB-9B76-45FD-4E67-2607E45B3AC4}', '{3565B1F2-8F7B-4311-A4B6-1BF1D868F39E}'];
+    /** Aufgehobene Zwischenstände einer IPSView-Ansicht sind keine Leistung */
+    private const VIEW_COPY = '/sicherung|\bbackup|\bkopie\b|\bcopy\b/iu';
+
     /** Nur der Übertragungsweg, sagt nichts über das Gerät */
     private const GENERIC_MODULE = '/z-?wave|zigbee|mqtt|modbus|knx|homematic|\bmodule?\b|\bdevice\b|\bger(ä|ae)t\b/iu';
 
@@ -92,7 +100,7 @@ class ADOK_Survey
      * und mit seiner wichtigsten Funktion (ein Bewegungsmelder, der auch die Helligkeit misst, ist ein Melder). Was in den meisten Räumen vorkommt, steht unter „ganzes Haus“.
      *
      * @param array $key zentrale Technik aus der Instanz, ergänzt die am Namen erkannte
-     * @return array{counts: array<string,int>, rooms: array<int, array{floor:string, name:string, kinds:array<string, string[]>}>, central: array<string, string[]>, gateways: array<int, array{name:string, kind:string, devices:int}>}
+     * @return array{counts: array<string,int>, rooms: array<int, array{floor:string, name:string, kinds:array<string, string[]>}>, central: array<string, string[]>, gateways: array<int, array{name:string, kind:string, devices:int}>, visuals: array<string, string[]>}
      */
     public static function measure(array $s, array $rooms, array $key = []): array
     {
@@ -185,7 +193,11 @@ class ADOK_Survey
         $counts['archive'] = count($s['archive']['variables']);
         $gateways = self::gateways($s);
         $counts['gateway'] = count($gateways);
-        return ['gateways' => $gateways, 'counts' => $counts, 'rooms' => $out, 'central' => array_intersect_key(array_replace(array_fill_keys(array_keys(self::CATALOG), null), $central), $central)];
+        $visuals = self::visuals($s);
+        foreach ($visuals as $kind => $names) {
+            $counts[$kind] = count($names);
+        }
+        return ['visuals' => array_filter($visuals), 'gateways' => $gateways, 'counts' => $counts, 'rooms' => $out, 'central' => array_intersect_key(array_replace(array_fill_keys(array_keys(self::CATALOG), null), $central), $central)];
     }
 
     /**
@@ -224,6 +236,28 @@ class ADOK_Survey
             }
         }
         return ['ordered' => $ordered, 'additional' => $additional];
+    }
+
+    /** @return array{tilevisu: string[], ipsview: string[]} Namen der Visualisierungen und IPSView-Ansichten */
+    private static function visuals(array $s): array
+    {
+        $out = ['tilevisu' => [], 'ipsview' => []];
+        foreach ($s['instances'] as $id => $i) {
+            if (in_array($i['moduleId'] ?? '', self::VISUALIZATION, true) && empty($s['objects'][$id]['outOfScope'])) {
+                $out['tilevisu'][] = ADOK_Rooms::clean($s['objects'][$id]['name']) ?: ADOK_Text::t('without name');
+            }
+        }
+        foreach ($s['media'] ?? [] as $id => $m) {
+            $name = $s['objects'][$id]['name'];
+            if (preg_match('/\.ipsView$/i', $m['file']) && !preg_match(self::VIEW_COPY, $name)) {
+                $out['ipsview'][] = (string) preg_replace('/\.ipsView$/i', '', $name) ?: ADOK_Text::t('without name');
+            }
+        }
+        foreach ($out as &$names) {
+            natcasesort($names);
+            $names = array_values($names);
+        }
+        return $out;
     }
 
     /**

@@ -20,6 +20,8 @@ const ADOK_CANARIES = [
     'CANARY-query-token',
     'CANARY-info-pass',
     'CANARY-custom-field',
+    'CANARY-licensee@example.org',
+    'CANARY-license-key',
 ];
 
 function adok_fixture(): array
@@ -246,6 +248,17 @@ function adok_fixture(): array
     $link(51333, 'Versteckter Wert', 10712, 30201, 7);
     $fx['objects'][51333]['ObjectIsHidden'] = true;
     $event(50600, 'Nachtlicht', 31105, ['TriggerType' => 1, 'TriggerVariableID' => 31115]);
+
+    // Visualisierung: Kacheln, IPSView mit einer Ansicht und einer Sicherung davon
+    $fx['modules']['{B5B875BB-9B76-45FD-4E67-2607E45B3AC4}'] = ['ModuleName' => 'Tile Visualization', 'ModuleType' => 6, 'LibraryID' => '{LIB-CORE}'];
+    $fx['modules']['{62BF2392-753F-444F-B4B4-C6F657A22CD4}'] = ['ModuleName' => 'IPSViewDesigner', 'ModuleType' => 0, 'LibraryID' => '{LIB-EMS}'];
+    $inst(25100, 'Visualisierung Familie', 10600, '{B5B875BB-9B76-45FD-4E67-2607E45B3AC4}', 102, 0);
+    $inst(25200, 'IPSViewDesigner', 10100, '{62BF2392-753F-444F-B4B4-C6F657A22CD4}', 102, 0);
+    foreach ([52200 => 'Tablet Flur.ipsView', 52201 => 'Tablet Flur (Sicherung 01.12.2026)'] as $id => $name) {
+        $obj($id, 5, $name, 10600);
+        $fx['media'][$id] = ['MediaType' => 0, 'MediaFile' => 'media/' . $id . '.ipsView', 'MediaSize' => 2048];
+    }
+    $fx['viewLicense'] = '<?xml version="1.0"?><License><LicenseName>CANARY-licensee@example.org</LicenseName><SD>' . date('Ymd', strtotime('+60 days')) . '</SD><LicenseView>CANARY-license-key</LicenseView></License>';
 
     return $fx;
 }
