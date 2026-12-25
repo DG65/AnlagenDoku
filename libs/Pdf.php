@@ -35,6 +35,7 @@ class ADOK_Pdf
 
     private string $title;
     private string $footer;
+    private string $pageLabel;
     private int $created;
     /** @var string[] Inhalt je Seite */
     private array $pages = [];
@@ -48,10 +49,11 @@ class ADOK_Pdf
     /** @var array<string, string> */
     private array $chars = [];
 
-    public function __construct(string $title, string $footer, int $created)
+    public function __construct(string $title, string $footer, int $created, string $pageLabel = 'Page')
     {
         $this->title = $title;
         $this->footer = $footer;
+        $this->pageLabel = $pageLabel;
         $this->created = $created;
         $this->widths = ['F1' => array_map('intval', explode(' ', self::REGULAR)), 'F2' => array_map('intval', explode(' ', self::BOLD))];
         $this->newPage();
@@ -225,7 +227,7 @@ class ADOK_Pdf
         $outlineBase = 10 + 2 * $count;
         foreach ($this->pages as $p => $content) {
             $foot = $this->fit($this->encode($this->footer), 'F1', 8, $this->innerWidth() - 90);
-            $no = $this->encode('Seite ' . ($p + 1) . ' / ' . $count);
+            $no = $this->encode($this->pageLabel . ' ' . ($p + 1) . ' / ' . $count);
             $content .= $this->textOp(self::LEFT, self::H - 30, $foot, 'F1', 8, self::MUTE)
                 . $this->textOp(self::W - self::RIGHT - $this->width($no, 'F1', 8), self::H - 30, $no, 'F1', 8, self::MUTE);
             $kids[] = $page($p) . ' 0 R';

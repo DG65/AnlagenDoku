@@ -7,6 +7,7 @@ declare(strict_types=1);
  */
 require __DIR__ . '/../tests/stubs.php';
 require __DIR__ . '/../tests/fixture.php';
+require __DIR__ . '/../libs/Text.php';
 require __DIR__ . '/../libs/SecretFilter.php';
 require __DIR__ . '/../libs/Collector.php';
 require __DIR__ . '/../libs/Analyzer.php';
@@ -20,6 +21,8 @@ require __DIR__ . '/../libs/Differ.php';
 $out = $argv[1] ?? __DIR__ . '/../docs/beispiel';
 @mkdir($out, 0777, true);
 
+// Zweiter Parameter „en“ erzeugt die englische Fassung
+ADOK_Text::use(($argv[2] ?? 'de') === 'de' ? 'adok_german' : null);
 $GLOBALS['FX'] = adok_fixture();
 $branding = [
     'company' => 'Muster Solartechnik GmbH', 'address' => "Beispielweg 1\n12345 Musterstadt", 'contact' => "Tel. 01234 567890\ninfo@example.org",

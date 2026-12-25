@@ -18,69 +18,76 @@ class ADOK_Guide
 
     /** Bedeutung reiner Anzeigen nach Namen, der erste Treffer gilt */
     private const READ = [
-        '/sabotage/iu'                 => 'meldet, wenn das Gehäuse geöffnet wird',
-        '/bewegung|motion/iu'          => 'meldet Bewegung',
-        '/anwesenheit|präsenz/iu'      => 'zeigt, ob jemand da ist',
-        '/helligkeit/iu'               => 'misst die Helligkeit',
-        '/feuchte|feuchtigkeit/iu'     => 'misst die Feuchtigkeit',
-        '/temperatur/iu'               => 'misst die Temperatur',
-        '/rauch/iu'                    => 'meldet Rauch',
-        '/leckage|wassermelder/iu'     => 'meldet austretendes Wasser',
-        '/co2|luftqualit/iu'           => 'misst die Luftqualität',
-        '/fenster|tür/iu'              => 'zeigt, ob offen oder geschlossen ist',
-        '/batterie/iu'                 => 'zeigt den Zustand der Batterie',
-        '/leistung/iu'                 => 'zeigt die aktuelle Leistung',
-        '/verbrauch|energie|zähler/iu' => 'zeigt den Verbrauch',
+        '/sabotage/iu'                 => 'reports when the housing is opened',
+        '/bewegung|motion/iu'          => 'reports motion',
+        '/anwesenheit|präsenz|presence|occupancy/iu'      => 'shows whether someone is present',
+        '/helligkeit|brightness|illumina/iu'               => 'measures the brightness',
+        '/feuchte|feuchtigkeit|humidity|moisture/iu'     => 'measures the humidity',
+        '/temperatur/iu'               => 'measures the temperature',
+        '/rauch|smoke/iu'                    => 'reports smoke',
+        '/leckage|wassermelder|\bleak/iu'     => 'reports leaking water',
+        '/co2|luftqualit|air quality/iu'           => 'measures the air quality',
+        '/fenster|tür|window|\bdoor/iu'              => 'shows whether it is open or closed',
+        '/batterie|battery/iu'                 => 'shows the state of the battery',
+        '/leistung|\bpower\b/iu'                 => 'shows the current power',
+        '/verbrauch|energie|zähler|consumption|energy|\bmeter\b/iu' => 'shows the consumption',
     ];
 
     /** Zentrale Technik nach Namen von Modul und Instanz, der erste Treffer gilt */
     private const CENTRAL = [
-        ['/messung|zähler|smartmeter|3em/iu', 'Zähler', 'misst Strom oder Energie'],
-        ['/wechselrichter|inverter/iu', 'Wechselrichter', 'macht den Solarstrom im Haus nutzbar'],
-        ['/batteriespeicher|stromspeicher/iu', 'Stromspeicher', 'speichert Strom für später'],
-        ['/wärmepumpe|heishamon|\bwphub/iu', 'Wärmepumpe', 'erzeugt Wärme für das Haus'],
-        ['/wallbox|charger|\bgo-?e\b/iu', 'Wallbox', 'lädt das Elektroauto'],
-        ['/klima(anlage|gerät)|midea/iu', 'Klimaanlage', 'klimatisiert Räume'],
-        ['/lüftungs(anlage|gerät)/iu', 'Lüftung', 'sorgt für frische Luft'],
-        ['/wetterstation/iu', 'Wetterstation', 'misst das Wetter am Haus'],
+        ['/messung|zähler|smartmeter|3em|\bmeter\b/iu', 'Meter', 'measures electricity or energy'],
+        ['/wechselrichter|inverter/iu', 'Inverter', 'makes solar power usable in the house'],
+        ['/batteriespeicher|stromspeicher|battery storage/iu', 'Battery storage', 'stores electricity for later'],
+        ['/wärmepumpe|heat pump|heishamon|\bwphub/iu', 'Heat pump', 'generates heat for the house'],
+        ['/wallbox|charger|\bgo-?e\b/iu', 'Wallbox', 'charges the electric car'],
+        ['/klima(anlage|gerät)|air condition|midea/iu', 'Air conditioning', 'cools and heats rooms'],
+        ['/lüftungs(anlage|gerät)|ventilation/iu', 'Ventilation', 'provides fresh air'],
+        ['/wetterstation|weather station/iu', 'Weather station', 'measures the weather at the house'],
     ];
     private const NOT_CENTRAL = '/airplay|abrechnung|fahrtenbuch|kachel|tile$|gauge|monitor|demo|suche|discovery|virtual/iu';
+
+    private const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
     /** Was ein Eintrag aus ADOK_Rooms bedeutet. */
     public static function meaning(array $s, array $item): string
     {
         $id = $item['target'];
+        if (!empty($item['socket'])) {
+            return ADOK_Text::t('only switches the power supply, not the device itself');
+        }
         $type = $s['objects'][$id]['type'];
         if ($type === 3) {
-            return 'startet einen Ablauf';
+            return ADOK_Text::t('starts a sequence');
         }
         if ($type === 5) {
-            return 'zeigt das Kamerabild';
+            return ADOK_Text::t('shows the camera image');
         }
         if ($type === 1) {
             $names = array_values(array_unique(array_filter($item['controls'] ?? [])));
             $switch = !empty($item['switch']);
+            $verb = preg_match('/jalousie|rollladen|rollo|markise|raffstore|\bblinds?\b|shutter|awning/iu', $item['label']) ? ADOK_Text::t('open and close') : ADOK_Text::t('switch on and off');
             if ($switch && !$names) {
-                return 'ein- und ausschalten';
+                return $verb;
             }
             if ($names) {
                 $more = count($names) - 6;
-                return ($switch ? 'ein- und ausschalten, ' : '') . 'einstellbar: ' . implode(', ', $more > 1 ? array_slice($names, 0, 6) : $names) . ($more > 1 ? " und $more weitere" : '');
+                $list = implode(', ', $more > 1 ? array_slice($names, 0, 6) : $names) . ($more > 1 ? ' ' . ADOK_Text::t('and %d more', $more) : '');
+                return $switch ? ADOK_Text::t('%s, adjustable: %s', $verb, $list) : ADOK_Text::t('adjustable: %s', $list);
             }
-            return self::byName($item['label']) ?: 'zeigt mehrere Werte an';
+            return self::byName($item['label']) ?: ADOK_Text::t('shows several values');
         }
         $var = $s['variables'][$id]['type'] ?? 0;
         if ($item['control']) {
-            return $var === 0 ? 'ein- und ausschalten' : ($var === 3 ? 'Text oder Auswahl ändern' : 'Wert oder Stufe einstellen');
+            return $var === 0 ? ADOK_Text::t('switch on and off') : ($var === 3 ? ADOK_Text::t('change text or selection') : ADOK_Text::t('set value or level'));
         }
-        return self::byName($item['label']) ?: ($var === 0 ? 'zeigt einen Zustand' : ($var === 3 ? 'zeigt einen Text' : 'zeigt einen Wert'));
+        return self::byName($item['label']) ?: ($var === 0 ? ADOK_Text::t('shows a state') : ($var === 3 ? ADOK_Text::t('shows a text') : ADOK_Text::t('shows a value')));
     }
 
     private static function byName(string $label): string
     {
         foreach (self::READ as $re => $text) {
             if (preg_match($re, $label)) {
-                return $text;
+                return ADOK_Text::t($text);
             }
         }
         return '';
@@ -112,7 +119,7 @@ class ADOK_Guide
                     }
                     $seen[$same] = true;
                     // Zähler zuletzt
-                    $out[] = ['id' => $id, 'text' => $kind . ', ' . $what, 'order' => $order === 0 ? 99 : $order];
+                    $out[] = ['id' => $id, 'text' => ADOK_Text::t($kind) . ', ' . ADOK_Text::t($what), 'order' => $order === 0 ? 99 : $order];
                     break;
                 }
             }
@@ -142,9 +149,10 @@ class ADOK_Guide
         return $out;
     }
 
-    /** Schaltzeiten eines Wochenplans, z. B. „Mo–Fr: 06:00 Ein, 22:00 Aus“. Leer, wenn keine hinterlegt sind. */
-    public static function schedule(array $e): string
+    /** Schaltzeiten eines Wochenplans, z. B. „Mo–Fr: 06:00 Ein, 22:00 Aus“. Leer, wenn keine hinterlegt sind. $busy: ein Tag hat zu viele Schaltpunkte zum Aufzählen. */
+    public static function schedule(array $e, ?bool &$busy = null): string
     {
+        $busy = false;
         $parts = [];
         foreach ($e['schedule'] ?? [] as $g) {
             $points = [];
@@ -156,7 +164,8 @@ class ADOK_Guide
                 $last = $action;
             }
             if ($points) {
-                $parts[] = self::days((int) $g['days']) . ': ' . (count($points) > 6 ? 'wechselt mehrmals am Tag' : implode(', ', $points));
+                $busy = $busy || count($points) > 6;
+                $parts[] = self::days((int) $g['days']) . ': ' . (count($points) > 6 ? ADOK_Text::t('changes several times a day') : implode(', ', $points));
             }
         }
         return implode('; ', $parts);
@@ -166,9 +175,9 @@ class ADOK_Guide
     private static function days(int $mask): string
     {
         if (($mask & 127) === 127) {
-            return 'Täglich';
+            return ADOK_Text::t('Daily');
         }
-        $names = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+        $names = array_map(['ADOK_Text', 't'], self::WEEKDAYS);
         $out = [];
         for ($d = 0; $d < 7; $d++) {
             if (!($mask >> $d & 1)) {

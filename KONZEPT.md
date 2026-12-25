@@ -45,7 +45,7 @@ Lücken gegenüber unserem Ziel:
 
 ### Module Store
 
-Geprüft über die Liste „Module A–Z“ auf symcon.de (A bis W gelesen, Rest X–Z nicht einsehbar). Kein Modul, das die Installation als Ganzes dokumentiert. Thematisch benachbart:
+Geprüft über die Liste „Module A–Z“ auf symcon.de (A bis W gelesen, Rest X–Z nicht einsehbar). Dort fand sich kein Modul, das die Installation als Ganzes dokumentiert. Nachtrag 25.12.2026: Im Beta-Kanal gibt es „Symdoc“ mit PDF-Ausgabe, es steht nicht in der Webliste. Thematisch benachbart:
 
 - **Homematic Inventory Module** (bumaas): HTML-Übersicht, aber nur Homematic-Geräte einer CCU.
 - **Symcon Integrity-Check** (Ch. Damsky): findet Inkonsistenzen (fehlende Objekte/Skripte), keine Dokumentation.
@@ -82,7 +82,7 @@ Einschränkung: Store-Suche in der Konsole selbst wurde nicht geprüft, nur die 
 3. Ansprechpartner und Hinweise des Installateurs, gestörte Geräte.
 4. Erste Hilfe: Was der Betreiber selbst prüfen kann.
 5. Zentrale Technik ohne Raum (Liste in der Instanz, mit Kurzbeschreibung). Ist die Liste leer, werden Wärmepumpe, Wechselrichter, Wallbox, Zähler usw. am Namen erkannt.
-6. Räume je Etage: je Raum eine Tabelle mit Art (Bedienen/Ablesen) und Bedeutung. Ab 200 Einträgen stattdessen eine Zeile je Raum. Verknüpfungen zählen wie Geräte.
+6. Räume je Etage: je Raum eine Tabelle mit Art (Bedienen/Steckdose/Ablesen) und Bedeutung. Schalter mit eigener Strommessung und ohne weitere Einstellungen gelten als Steckdose: Sie schalten nur den Strom, nicht das Gerät. Ab 200 Einträgen stattdessen eine Zeile je Raum. Verknüpfungen zählen wie Geräte.
 7. Automatiken: feste Uhrzeiten, Wochenpläne mit Schaltzeiten und alles, was in den Räumen auslöst oder schaltet, höchstens 25. Der Rest wird nur gezählt.
 8. Geräte mit Batterie: Raum und Stand zum Erstellungszeitpunkt, schwache zuerst, seit 90 Tagen stumme zuletzt, höchstens 80.
 
@@ -207,7 +207,7 @@ Nur `Collector.php` und `module.php` rufen Symcon-Funktionen auf. Filter, Auswer
 6. **Tags wie bei SymDoc** (`#Wohnzimmer` in der Objekt-Info) für die Gruppierung in der Betreiber-Doku – gewünscht? Jetzt wird nach Räumen gruppiert (siehe Abschnitt Betreiber-Doku).
 7. **Automatisches PDF**: für die Betreiber-Doku umgesetzt, für die Technik-Doku nicht vorgesehen.
 8. **Abruf im Browser**: Webhook zum direkten Öffnen der Doku wäre bequem, braucht aber Zugriffsschutz. Jetzt nicht enthalten.
-9. **Lizenz/Vertrieb**: kostenpflichtiges Modul im Store oder eigener Vertrieb? Beeinflusst Lizenzprüfung und ob eine LGPL-PDF-Bibliothek beiliegen darf.
+9. **Lizenz**: entschieden, PolyForm Noncommercial 1.0.0 wie alle DG65-Module.
 10. **Änderungen an Geheimnissen** sind im Vergleich nicht sichtbar, weil sie nicht gespeichert werden. Ein Hash wäre bei kurzen Passwörtern erratbar – deshalb bewusst weggelassen. So lassen?
 11. **Blockierte Instanzen**: Instanzen von AnlagenDoku werden nie abgefragt (auch keine zweite, die gerade selbst sammelt). Nach zwei Abfragen mit mindestens 15 s Wartezeit werden keine weiteren Konfigurationen gelesen, der Rest der Doku entsteht trotzdem. Konfiguratoren und Discovery kommen zuletzt, weil ihre Formulare normal bis etwa 5 s brauchen (gemessen am 24.12.2026 an 639 Instanzen: alle Formulare zusammen rund 30 s). Eine einzelne belegte Instanz kann den Lauf weiterhin verzögern. Am echten System prüfen.
 12. **Laufzeit**: Bei großen Anlagen kann der Lauf das Skript-Zeitlimit reißen. Noch nicht an einer großen Installation gemessen.
@@ -218,7 +218,8 @@ Nur `Collector.php` und `module.php` rufen Symcon-Funktionen auf. Filter, Auswer
 |---|---|---|
 | Gerüst, Filter, Collector, Renderer, Vergleich, Tests mit Beispieldaten | v0.1 in diesem Repo | – |
 | Test an echter Installation (Medien-Ablage, Archivfelder, Laufzeit, Formulare fremder Module) | offen | 0,5–1 Tag |
-| Variablen-Darstellungen (8.x), Wochenplan im Detail, Übersetzung EN | offen | 1–2 Tage |
+| Formular nach DG65-Konvention, Deutsch und Englisch | umgesetzt (0.2.0) | – |
+| Variablen-Darstellungen (8.x), Wochenplan im Detail | offen | 1–2 Tage |
 | PDF der Betreiber-Doku | umgesetzt | Lauf an echter Installation |
 | Store-Einreichung (Doku, Screenshots, Lokalisierung, Review) | offen | 1 Tag |
 

@@ -8,8 +8,8 @@ declare(strict_types=1);
  */
 class ADOK_SecretFilter
 {
-    public const MASK = '*** gefiltert ***';
-    public const EMPTY = '(leer)';
+    public const MASK = '*** filtered ***';
+    public const EMPTY = '(empty)';
 
     private const SECRET_KEY = '/pass|pwd|kennwort|secret|token|credential|auth|bearer|cookie|session|psk|private|cert|signature|salt|hash|(api|access|shared|license|lizenz|app|client)[_\-]?key|key$|(installer|service|access|zugangs|unlock|security|sicherheits|grid[_\-]?guard)[_\-]?code|(^|[_\-])pin($|[_\-])|pin(code)?$|schl(ü|Ü|ue)ssel|(alarm|t(ü|ue)r|door|key)[_\-]?code|^code$|(^|[_\-])pw($|[_\-])|pw$/i';
     private const IDENTITY_KEY = '/user|login|benutzer|account|e?mail|client[_\-]?id/i';
@@ -282,18 +282,18 @@ class ADOK_SecretFilter
     private function keyRule(string $key, array $pw): ?string
     {
         if (isset($pw[$key])) {
-            return 'Formular (PasswordTextBox)';
+            return 'Form (PasswordTextBox)';
         }
         if (preg_match(self::SECRET_KEY, $key)) {
-            return 'Feldname (Geheimnis)';
+            return 'Field name (secret)';
         }
         if (!$this->showUsernames && preg_match(self::IDENTITY_KEY, $key)) {
-            return 'Feldname (Benutzer/Login)';
+            return 'Field name (user/login)';
         }
         $lk = strtolower($key);
         foreach ($this->extra as $e) {
             if (strpos($lk, $e) !== false) {
-                return 'Eigenes Muster';
+                return 'Custom pattern';
             }
         }
         return null;
@@ -305,31 +305,31 @@ class ADOK_SecretFilter
             return $value;
         }
         if (strpos($value, '-----BEGIN') !== false) {
-            $this->hit('Wert (PEM-Block)');
+            $this->hit('Value (PEM block)');
             return self::MASK;
         }
         if (preg_match('/\beyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]*/', $value)) {
-            $this->hit('Wert (JWT)');
+            $this->hit('Value (JWT)');
             return self::MASK;
         }
         $out = preg_replace('/\b(Bearer|Basic)\s+[A-Za-z0-9+\/=._\-]{6,}/i', '$1 ' . self::MASK, $value, -1, $n);
         if ($n > 0) {
-            $this->hit('Wert (Authorization)');
+            $this->hit('Value (authorization)');
         }
         // Zugangsdaten in URLs, Passwort darf / und @ enthalten: scheme://user:pa/ss@host
         $out = preg_replace('#([a-z][a-z0-9+.\-]*://)[^\s/@:]*:[^\s]*@#i', '$1***@', $out, -1, $n);
         if ($n > 0) {
-            $this->hit('Wert (Zugangsdaten in URL)');
+            $this->hit('Value (credentials in URL)');
         }
         // Nur Benutzer in der URL: scheme://user@host
         $out = preg_replace('#([a-z][a-z0-9+.\-]*://)(?!\*\*\*@)[^/\s@]+@#i', '$1***@', $out, -1, $n);
         if ($n > 0) {
-            $this->hit('Wert (Zugangsdaten in URL)');
+            $this->hit('Value (credentials in URL)');
         }
         // Geheime Query-Parameter
         $out = preg_replace_callback('/([?&])([^=&\s#]+)=([^&\s#]*)/', function ($m) {
             if ($m[3] !== '' && (preg_match(self::SECRET_QUERY, $m[2]) || preg_match(self::SECRET_KEY, $m[2]))) {
-                $this->hit('Wert (URL-Parameter)');
+                $this->hit('Value (URL parameter)');
                 return $m[1] . $m[2] . '=***';
             }
             return $m[0];
@@ -343,7 +343,7 @@ class ADOK_SecretFilter
                 return $s; // GUID
             }
             if (preg_match('/[0-9]/', $s) && preg_match('/[A-Za-z]/', $s)) {
-                $this->hit('Wert (lange Zufallszeichenkette)');
+                $this->hit('Value (long random string)');
                 return self::MASK;
             }
             return $s;
@@ -359,7 +359,7 @@ class ADOK_SecretFilter
             if ($plain === '' || preg_match('/^(true|false|null|ja|nein)$/i', $plain) || strncmp($plain, '***', 3) === 0) {
                 return $value;
             }
-            $this->hit('Wert (Zuweisung im Text)');
+            $this->hit('Value (assignment in text)');
             return self::MASK;
         };
         $out = preg_replace_callback(self::TEXT_SECRET, function ($m) use ($mask) {
@@ -374,7 +374,7 @@ class ADOK_SecretFilter
         }, $text);
         if ($out === null) {
             // Kein gültiges UTF-8 oder Musterfehler: lieber alles entfernen
-            $this->hit('Wert (nicht prüfbar)');
+            $this->hit('Value (cannot be checked)');
             return self::MASK;
         }
         return (string) preg_replace_callback(self::TEXT_OPTION, fn ($m) => $m[1] . $mask($m[2]), $out);

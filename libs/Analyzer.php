@@ -5,11 +5,11 @@ declare(strict_types=1);
 /** Auswertungen auf dem Snapshot. Reines PHP. */
 class ADOK_Analyzer
 {
-    public const OBJECT_TYPES = ['Kategorie', 'Instanz', 'Variable', 'Skript', 'Ereignis', 'Medium', 'Link'];
-    public const MODULE_TYPES = ['Kern', 'I/O', 'Splitter', 'Gerät', 'Konfigurator', 'Discovery', 'Visualisierung'];
+    public const OBJECT_TYPES = ['Category', 'Instance', 'Variable', 'Script', 'Event', 'Medium', 'Link'];
+    public const MODULE_TYPES = ['Core', 'I/O', 'Splitter', 'Device', 'Configurator', 'Discovery', 'Visualization'];
     public const VARIABLE_TYPES = ['Boolean', 'Integer', 'Float', 'String'];
-    public const EVENT_TYPES = ['Auslöser', 'Zyklisch', 'Wochenplan'];
-    public const AGGREGATION = ['Standard', 'Zähler'];
+    public const EVENT_TYPES = ['Trigger', 'Cyclic', 'Weekly schedule'];
+    public const AGGREGATION = ['Standard', 'Counter'];
 
     /**
      * Index „wird verwendet von“.
@@ -28,37 +28,37 @@ class ADOK_Analyzer
         $archiveId = (int) ($s['archive']['instanceId'] ?? 0);
 
         foreach ($s['events'] as $id => $e) {
-            $add((int) $e['triggerVar'], $id, 'Auslöser');
+            $add((int) $e['triggerVar'], $id, ADOK_Text::t('Trigger'));
             foreach ($e['conditionVars'] as $v) {
-                $add((int) $v, $id, 'Bedingung');
+                $add((int) $v, $id, ADOK_Text::t('Condition variable'));
             }
             $parent = (int) ($s['objects'][$id]['parent'] ?? 0);
             if ($parent > 0 && isset($s['objects'][$parent]) && $s['objects'][$parent]['type'] !== 0) {
-                $add($parent, $id, 'Ziel (Elternobjekt)');
+                $add($parent, $id, ADOK_Text::t('Target (parent object)'));
             }
             foreach (self::idsIn($e['actionParams'], $s) as $t) {
-                $add($t, $id, 'Aktionsparameter');
+                $add($t, $id, ADOK_Text::t('Action parameter'));
             }
         }
         foreach ($s['scripts'] as $id => $sc) {
             foreach ($sc['refs'] as $t) {
-                $add((int) $t, $id, 'Skript (Textsuche)');
+                $add((int) $t, $id, ADOK_Text::t('Script (text search)'));
             }
         }
         foreach ($s['links'] as $id => $l) {
-            $add((int) $l['target'], $id, 'Link');
+            $add((int) $l['target'], $id, ADOK_Text::t('Link'));
         }
         foreach ($s['instances'] as $id => $i) {
             if ($id === $archiveId) {
                 continue; // referenziert alle geloggten Variablen, steht im Archiv-Kapitel
             }
             foreach ($i['references'] as $t) {
-                $add((int) $t, $id, 'Instanz-Referenz');
+                $add((int) $t, $id, ADOK_Text::t('Instance reference'));
             }
-            $add((int) $i['connectionId'], $id, 'Datenverbindung');
+            $add((int) $i['connectionId'], $id, ADOK_Text::t('Data connection'));
         }
         foreach ($s['variables'] as $id => $v) {
-            $add((int) $v['customAction'], $id, 'Aktionsskript');
+            $add((int) $v['customAction'], $id, ADOK_Text::t('Action script'));
         }
         ksort($idx);
         return array_map('array_values', $idx);
@@ -92,32 +92,32 @@ class ADOK_Analyzer
         $exists = fn (int $id) => isset($s['objects'][$id]);
         foreach ($s['instances'] as $id => $i) {
             if ($i['status'] >= 200) {
-                $f[] = ['level' => 'Fehler', 'id' => $id, 'text' => 'Instanz meldet Fehlerstatus ' . $i['status']];
+                $f[] = ['level' => 'Error', 'id' => $id, 'text' => ADOK_Text::t('Instance reports error status %d', $i['status'])];
             } elseif ($i['status'] === 104) {
-                $f[] = ['level' => 'Hinweis', 'id' => $id, 'text' => 'Instanz ist inaktiv'];
+                $f[] = ['level' => 'Note', 'id' => $id, 'text' => ADOK_Text::t('Instance is inactive')];
             }
             $note = $i['configNote'] ?? '';
             if ($note !== '' && $note !== ADOK_Collector::NOTE_OWN) {
-                $f[] = ['level' => 'Hinweis', 'id' => $id, 'text' => 'Konfiguration weggelassen: ' . $note];
+                $f[] = ['level' => 'Note', 'id' => $id, 'text' => ADOK_Text::t('Configuration omitted: %s', ADOK_Text::t($note))];
             }
         }
         foreach ($s['scripts'] as $id => $sc) {
             if ($sc['broken']) {
-                $f[] = ['level' => 'Fehler', 'id' => $id, 'text' => 'Skript ist als defekt markiert'];
+                $f[] = ['level' => 'Error', 'id' => $id, 'text' => ADOK_Text::t('Script is marked as broken')];
             }
         }
         $fullScope = (int) ($s['meta']['root'] ?? 0) === 0;
         foreach ($s['links'] as $id => $l) {
             if ($fullScope && !$exists((int) $l['target'])) {
-                $f[] = ['level' => 'Fehler', 'id' => $id, 'text' => 'Link zeigt auf nicht vorhandenes Objekt #' . $l['target']];
+                $f[] = ['level' => 'Error', 'id' => $id, 'text' => ADOK_Text::t('Link points to missing object #%d', $l['target'])];
             }
         }
         foreach ($s['events'] as $id => $e) {
             if ($e['type'] === 0 && $fullScope && !$exists((int) $e['triggerVar'])) {
-                $f[] = ['level' => 'Fehler', 'id' => $id, 'text' => 'Auslöser-Variable #' . $e['triggerVar'] . ' existiert nicht'];
+                $f[] = ['level' => 'Error', 'id' => $id, 'text' => ADOK_Text::t('Trigger variable #%d does not exist', $e['triggerVar'])];
             }
             if (!$e['active']) {
-                $f[] = ['level' => 'Hinweis', 'id' => $id, 'text' => 'Ereignis ist inaktiv'];
+                $f[] = ['level' => 'Note', 'id' => $id, 'text' => ADOK_Text::t('Event is inactive')];
             }
         }
         usort($f, fn ($a, $b) => [$a['level'], $a['id']] <=> [$b['level'], $b['id']]);
@@ -153,15 +153,15 @@ class ADOK_Analyzer
     public static function statusText(int $status): string
     {
         switch (true) {
-            case $status === 101: return 'wird angelegt';
-            case $status === 102: return 'aktiv';
-            case $status === 103: return 'wird gelöscht';
-            case $status === 104: return 'inaktiv';
-            case $status === 105: return 'nicht angelegt';
-            case $status === 106: return 'Standby';
-            case $status >= 200:  return 'Fehler (' . $status . ')';
+            case $status === 101: return ADOK_Text::t('being created');
+            case $status === 102: return ADOK_Text::t('active');
+            case $status === 103: return ADOK_Text::t('being deleted');
+            case $status === 104: return ADOK_Text::t('inactive');
+            case $status === 105: return ADOK_Text::t('not created');
+            case $status === 106: return ADOK_Text::t('Standby');
+            case $status >= 200:  return ADOK_Text::t('Error (%d)', $status);
         }
-        return 'unbekannt (' . $status . ')';
+        return ADOK_Text::t('unknown (%d)', $status);
     }
 
     /** Ereignis als Satz. $name liefert die Bezeichnung eines Objekts. */
@@ -170,28 +170,28 @@ class ADOK_Analyzer
         switch ($e['type']) {
             case 0:
                 $var = $name((int) $e['triggerVar']);
-                $val = is_bool($e['triggerValue']) ? ($e['triggerValue'] ? 'wahr' : 'falsch') : (string) $e['triggerValue'];
+                $val = is_bool($e['triggerValue']) ? ($e['triggerValue'] ? ADOK_Text::t('true') : ADOK_Text::t('false')) : (string) $e['triggerValue'];
                 switch ($e['triggerType']) {
-                    case 0: return 'Bei Aktualisierung von ' . $var;
-                    case 1: return 'Bei Änderung von ' . $var;
-                    case 2: return 'Wenn ' . $var . ' über ' . $val . ' steigt';
-                    case 3: return 'Wenn ' . $var . ' unter ' . $val . ' fällt';
-                    case 4: return 'Wenn ' . $var . ' den Wert ' . $val . ' annimmt';
+                    case 0: return ADOK_Text::t('When %s is updated', $var);
+                    case 1: return ADOK_Text::t('When %s changes', $var);
+                    case 2: return ADOK_Text::t('When %s rises above %s', $var, $val);
+                    case 3: return ADOK_Text::t('When %s falls below %s', $var, $val);
+                    case 4: return ADOK_Text::t('When %s reaches the value %s', $var, $val);
                 }
-                return 'Auslöser auf ' . $var;
+                return ADOK_Text::t('Trigger on %s', $var);
             case 1:
                 $n = max(1, (int) $e['dateValue']);
                 $date = [
-                    0 => 'Täglich', 1 => 'Einmalig', 2 => $n > 1 ? "Alle $n Tage" : 'Täglich',
-                    3 => $n > 1 ? "Alle $n Wochen" : 'Wöchentlich', 4 => $n > 1 ? "Alle $n Monate" : 'Monatlich',
-                    5 => 'Jährlich',
-                ][$e['dateType']] ?? 'Zyklisch';
+                    0 => ADOK_Text::t('Daily'), 1 => ADOK_Text::t('Once'), 2 => $n > 1 ? ADOK_Text::t('Every %d days', $n) : ADOK_Text::t('Daily'),
+                    3 => $n > 1 ? ADOK_Text::t('Every %d weeks', $n) : ADOK_Text::t('Weekly'), 4 => $n > 1 ? ADOK_Text::t('Every %d months', $n) : ADOK_Text::t('Monthly'),
+                    5 => ADOK_Text::t('Yearly'),
+                ][$e['dateType']] ?? ADOK_Text::t('Cyclic');
                 $t = max(1, (int) $e['timeValue']);
                 $time = [
-                    0 => 'um ' . substr((string) $e['timeFrom'], 0, 5) . ' Uhr',
-                    1 => $t > 1 ? "alle $t Sekunden" : 'jede Sekunde',
-                    2 => $t > 1 ? "alle $t Minuten" : 'jede Minute',
-                    3 => $t > 1 ? "alle $t Stunden" : 'jede Stunde',
+                    0 => ADOK_Text::t('at %s', substr((string) $e['timeFrom'], 0, 5)),
+                    1 => $t > 1 ? ADOK_Text::t('every %d seconds', $t) : ADOK_Text::t('every second'),
+                    2 => $t > 1 ? ADOK_Text::t('every %d minutes', $t) : ADOK_Text::t('every minute'),
+                    3 => $t > 1 ? ADOK_Text::t('every %d hours', $t) : ADOK_Text::t('every hour'),
                 ][$e['timeType']] ?? '';
                 if ($e['timeType'] > 0 && in_array($e['dateType'], [0, 2], true) && $n === 1) {
                     return ucfirst($time); // „Alle 5 Minuten“ statt „Täglich, alle 5 Minuten“
@@ -199,9 +199,9 @@ class ADOK_Analyzer
                 return trim($date . ', ' . $time, ', ');
             case 2:
                 $a = array_filter($e['scheduleActions'], fn ($x) => $x !== '');
-                return 'Wochenplan' . ($a ? ' (' . implode(' / ', $a) . ')' : '');
+                return ADOK_Text::t('Weekly schedule') . ($a ? ' (' . implode(' / ', $a) . ')' : '');
         }
-        return 'Ereignis';
+        return ADOK_Text::t('Event');
     }
 
     /** Ziel eines Ereignisses: Aktionsparameter TARGET, sonst Elternobjekt. */

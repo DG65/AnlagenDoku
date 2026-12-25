@@ -15,6 +15,8 @@ require __DIR__ . '/stubs.php';
 require __DIR__ . '/fixture.php';
 require __DIR__ . '/../AnlagenDoku/module.php';
 
+ADOK_Text::use('adok_german');
+
 $fail = 0;
 $n = 0;
 function check(bool $ok, string $what): void
@@ -221,7 +223,7 @@ $quiet = function (callable $call, bool $expect, string $message, string $what) 
     $r = $call();
     $out = ob_get_clean();
     check($r === $expect && $out === '', $what . ': Rückgabewert ohne Ausgabe');
-    check(strpos($m->GetLastMessage(), $message) === 0, $what . ': Meldung');
+    check(preg_match('/^(✅|⚠️) ' . preg_quote($message, '/') . '/u', $m->GetLastMessage()) === 1, $what . ': Meldung');
 };
 $quiet(fn () => @$m->GenerateDiff(), false, 'Kein Übergabestand', 'GenerateDiff() ohne Übergabestand');
 $quiet(fn () => $m->Generate(), true, 'Doku erzeugt', 'Generate()');
@@ -330,7 +332,7 @@ $pt = ADOK_Parts::build($rs);
 check(array_keys($pt['vendors']) === ['Beispiel Wetterdienst', 'Shelly'], 'Stückliste: Hersteller, Übertragungswege zählen nicht');
 check($pt['vendors']['Shelly'][0]['label'] === 'Pro 3EM' && $pt['vendors']['Shelly'][0]['devices'][0]['serial'] === 'SH3-0815-4711', 'Stückliste: Modell und Seriennummer aus Variablen');
 check(count($pt['unknown']) === 1 && $pt['unknown'][0]['via'] === 'ModBus' && $pt['unknown'][0]['count'] === 3, 'Stückliste: Hersteller nicht auslesbar');
-check(($pt['plain']['Beispiel Aktor'] ?? 0) === 11, 'Stückliste: ohne Angabe nur gezählt');
+check(($pt['plain']['Beispiel Aktor'] ?? 0) === 12, 'Stückliste: ohne Angabe nur gezählt');
 $man = [['id' => 20200, 'vendor' => 'SMA', 'model' => 'Tripower', 'count' => 1], ['id' => 0, 'vendor' => 'sma', 'model' => 'Home Manager', 'count' => 2],
     ['id' => 22100, 'vendor' => '', 'model' => '', 'count' => 0], ['id' => 30301, 'vendor' => 'BYD', 'model' => '', 'count' => 1], ['id' => 99999, 'vendor' => 'Weg', 'model' => '', 'count' => 1]];
 $pm = ADOK_Parts::build($rs, $man);
@@ -379,7 +381,7 @@ $eq = ADOK_Rooms::equip($rs, $rooms);
 check(array_map(fn ($r) => $r['floor'] . '/' . $r['name'], $eq['rooms']) === ['Erdgeschoss/Wohnzimmer', 'Erdgeschoss/Küche', 'Erdgeschoss/Hauswirtschaftsraum', 'Obergeschoss/Schlafzimmer', 'Obergeschoss/Bad'], 'Räume: Etagen und Reihenfolge');
 check(array_column($eq['common'], 'label') === ['Anwesenheit'], 'Räume: überall Vorhandenes nur einmal, ohne Platzhaltername');
 check(array_column($eq['rooms'][0]['items'], 'control', 'label') === ['Licht' => true, 'Temperatur' => false, 'Licht Wohnzimmer' => true], 'Räume: bedienbar, unbenannt, tote Verknüpfung');
-check(array_column($eq['rooms'][1]['items'], 'label') === ['Licht', 'Temperatur'], 'Räume: ohne Diagramme und Ausgeblendetes');
+check(array_column($eq['rooms'][1]['items'], 'label') === ['Licht', 'Temperatur', 'Kaffeemaschine'], 'Räume: ohne Diagramme und Ausgeblendetes');
 $st = ['levels' => [['key' => 'og', 'label' => 'OG', 'order' => 2], ['key' => 'eg', 'label' => 'EG', 'order' => 1]], 'rooms' => [
     ['label' => 'Bad', 'level' => 'og', 'order' => 1, 'categoryID' => 10725], ['label' => 'Küche', 'level' => 'eg', 'order' => 2, 'categoryID' => 10712],
     ['label' => 'Wohnen', 'level' => 'eg', 'order' => 1, 'categoryID' => 10711], ['label' => 'Weg', 'level' => 'eg', 'order' => 3, 'categoryID' => 99999], ['label' => 'Garten', 'categoryID' => 10713]]];
@@ -415,8 +417,58 @@ foreach ([31901 => 'Kindersicherung', 31902 => 'Position'] as $vid => $name) {
     $sw['variables'][$vid] = ['type' => 1] + $sw['variables'][31101];
 }
 check($bedeutung($sw) === [true, 'ein- und ausschalten, einstellbar: Position'], 'Bedeutung: ohne technische Einstellungen');
+$ja = $sw;
+$ja['objects'][51301]['name'] = 'Jalousie';
+check(strpos((new ADOK_Renderer($ja, [], ['rooms' => $rooms]))->renderBetreiber(), 'öffnen und schließen, einstellbar: Position') !== false, 'Bedeutung: Jalousie');
+$ja = $sw;
+$ja['objects'][31101]['name'] = 'Spannungsversorgung';
+$ja['variables'][31101]['type'] = 1;
+$ja['objects'][31902]['name'] = 'Status';
+check($bedeutung($ja) === [true, 'ein- und ausschalten'], 'Bedeutung: Gerät schaltet selbst, Status ohne Aussage');
 unset($sw['objects'][31902], $sw['variables'][31902], $sw['objects'][31101], $sw['variables'][31101]);
 check($bedeutung($sw)[0] === false, 'Bedeutung: nur technische Einstellungen heißt nicht bedienbar');
+$so = $rs;
+$so['links'][51301]['target'] = 24101;
+$so['objects'][51301]['name'] = 'Toaster';
+$so['objects'][24101]['name'] = 'Toaster';
+$art = function (array $s) use ($rooms) {
+    $i = array_values(array_filter(ADOK_Rooms::equip($s, $rooms)['rooms'][0]['items'], fn ($x) => $x['label'] === 'Toaster'));
+    return array_map(fn ($x) => $x['socket'], $i);
+};
+check($art($so) === [false], 'Steckdose: ohne Messung nicht erkannt');
+foreach ([31903 => 'Wirkleistung Original', 31904 => 'Wirkenergie'] as $vid => $name) {
+    $so['objects'][$vid] = ['name' => $name] + $rs['objects'][31111];
+    $so['objects'][$vid]['parent'] = 24101;
+    $so['variables'][$vid] = $rs['variables'][31111];
+}
+check($art($so) === [true], 'Steckdose: an eigener Messung erkannt');
+$none = $rs;
+unset($none['objects'][51340], $none['links'][51340]);
+$nt = (new ADOK_Renderer($none, [], ['rooms' => $rooms]))->renderBetreiber();
+$sh = (new ADOK_Renderer($so, [], ['rooms' => $rooms]))->renderBetreiber();
+check(strpos($sh, 'schaltet nur die Stromzufuhr, nicht das Gerät selbst') !== false && strpos($sh, 'Bei „Steckdose“') !== false && strpos($nt, 'Bei „Steckdose“') === false, 'Steckdose: Beschreibung und Hinweis nur bei Bedarf');
+$so['links'][51301]['target'] = 31101;
+check($art($so) === [true], 'Steckdose: auch bei Verknüpfung auf den Schalter');
+$same = $so;
+$same['links'][51330]['target'] = 24102;
+$same['objects'][51330]['name'] = 'Toaster';
+check(count($art($same)) === 2, 'Steckdose: gleichnamiges Gerät bleibt daneben stehen');
+$more = $so;
+$more['links'][51301]['target'] = 24101;
+$more['objects'][31905] = ['name' => 'Soll-Temperatur'] + $so['objects'][31101];
+$more['variables'][31905] = ['type' => 2] + $so['variables'][31101];
+check($art($more) === [false], 'Steckdose: Gerät mit eigenen Einstellungen ist keine');
+$so['objects'][24101]['name'] = 'Licht Flur';
+check($art($so) === [false], 'Steckdose: Licht mit Messung ist keine');
+$ra = $rs;
+$ra['objects'][51301]['name'] = 'Rauchalarm';
+$ra['objects'][31101]['name'] = 'Daten (Boolean)';
+$ri = array_values(array_filter(ADOK_Rooms::equip($ra, $rooms)['rooms'][0]['items'], fn ($x) => $x['label'] === 'Rauchalarm'));
+check($ri && !$ri[0]['control'] && ADOK_Guide::meaning($ra, $ri[0]) === 'meldet Rauch', 'Bedeutung: Rauchmelder wird abgelesen, nicht bedient');
+$GLOBALS['FX']['vanished'] = [59999];
+$van = (new ADOK_Collector(new ADOK_SecretFilter()))->collect();
+unset($GLOBALS['FX']['vanished']);
+check(!isset($van['objects'][59999]) && isset($van['objects'][24101]), 'Erfassung: verschwundenes Objekt wird übersprungen');
 $veh = $rs;
 $veh['instances'][24112]['moduleName'] = 'Beispiel Vehicle';
 check(count(ADOK_Guide::batteries($veh)) === 2, 'Batterien: Fahrzeug-Akku zählt nicht');
@@ -538,6 +590,160 @@ $t3 = $doc('TechnikDoku');
 check(strpos($t3, 'Wechselrichter 1') !== false && strpos($t3, 'Wetterprognose') === false, 'Teilbaum: nur PV-Anlage');
 check(strpos($t3, 'Modbus TCP Wechselrichter') !== false, 'Teilbaum: Verbindungskette nachgezogen');
 noCanary($t3, 'Technik-Doku Teilbaum');
+
+// ---- Formular
+$GLOBALS['FX'] = adok_fixture();
+$GLOBALS['FX']['objects'][23900] = ['ObjectID' => 23900, 'ObjectType' => 1, 'ObjectName' => 'Anlagendoku', 'ParentID' => 10100, 'ObjectInfo' => '',
+    'ObjectIdent' => '', 'ObjectPosition' => 0, 'ObjectIsHidden' => false, 'ObjectIsDisabled' => false];
+$m = new AnlagenDoku(23900);
+$m->Create();
+$locale = json_decode((string) file_get_contents(__DIR__ . '/../AnlagenDoku/locale.json'), true)['translations']['de'];
+$form = function (string $language = 'en') use ($m): array {
+    $m->language = $language;
+    return json_decode($m->GetConfigurationForm(), true);
+};
+$panels = fn (array $f) => array_map(fn ($p) => $p['name'] ?? $p['caption'], $f['elements']);
+$panel = function (array $f, string $name): array {
+    foreach ($f['elements'] as $p) {
+        if (($p['name'] ?? '') === $name) {
+            return $p;
+        }
+    }
+    return [];
+};
+$walk = function (array $items) use (&$walk): array {
+    $all = [];
+    foreach ($items as $i) {
+        $all[] = $i;
+        $all = array_merge($all, $walk($i['items'] ?? []));
+    }
+    return $all;
+};
+$subject = ['PanelCompany', 'PanelPlant', 'PanelOperator', 'PanelParts', 'PanelScope', 'PanelSecrets', 'PanelOutput'];
+$f = $form();
+check($panels($f) === array_merge(['PurposeIntroPanel', 'DocPanel'], $subject, ['LayoutPanel', '🧡  About this module']), 'Formular: Reihenfolge der Bereiche');
+$url = (new ReflectionClassConstant('AnlagenDoku', 'FORUM_URL'))->getValue();
+check(($panel($f, 'ForumHintPanel') !== []) === ($url !== ''), 'Formular: Feedback nur mit Forum-Thread');
+check(count($panel($f, 'LayoutPanel')['items'][2]['values']) === 7, 'Aufbau: alle Fachbereiche in der Liste');
+
+// Feedback-Bereich mit gesetztem Thread
+if (!class_exists('AnlagenDokuForum')) {
+    $code = (string) file_get_contents(__DIR__ . '/../AnlagenDoku/module.php');
+    $code = str_replace(["FORUM_URL = ''", 'class AnlagenDoku ', '__DIR__'], ["FORUM_URL = 'https://community.symcon.de/t/1'", 'class AnlagenDokuForum ', var_export(realpath(__DIR__ . '/../AnlagenDoku'), true)], $code);
+    eval(substr($code, strpos($code, 'class AnlagenDokuForum ')));
+}
+$mf = new AnlagenDokuForum(23900);
+$mf->Create();
+$mf->language = 'en';
+$ff = json_decode($mf->GetConfigurationForm(), true);
+$fp = $panel($ff, 'ForumHintPanel');
+check(array_column($fp['items'] ?? [], 'type') === ['Label', 'Button', 'Button'] && array_slice($panels($ff), -3) === ['LayoutPanel', 'ForumHintPanel', '🧡  About this module'], 'Feedback: ein Satz, zwei Knöpfe, vor „Über dieses Modul“');
+$mf->AckForumHint();
+check($panel(json_decode($mf->GetConfigurationForm(), true), 'ForumHintPanel') === [], 'Feedback: bleibt nach „Verstanden“ weg');
+
+$m->AckPurposeIntro();
+check($panels($form())[0] === 'DocPanel' && in_array(['PurposeIntroPanel', 'visible', false], $m->formUpdates, true), 'Formular: „Wozu“ bleibt nach „Verstanden“ weg');
+
+// Aufbau
+$layout = [['Key' => 'PanelOutput', 'Pos' => 1, 'Opened' => true], ['Key' => 'PanelCompany', 'Pos' => 1, 'Closed' => true, 'Opened' => true], ['Key' => 'PanelScope', 'Hidden' => true, 'Closed' => true, 'Pos' => 5], ['Key' => 'Gibtsnicht'], 'kaputt'];
+$m->setProps(['FormLayout' => json_encode($layout)]);
+$f = $form('de');
+check(array_slice($panels($f), 1, 3) === ['PanelCompany', 'PanelOutput', 'PanelPlant'], 'Aufbau: Position, bei Gleichstand Standardfolge');
+check($panel($f, 'PanelCompany')['expanded'] === false && $panel($f, 'PanelOutput')['expanded'] === true, 'Aufbau: zugeklappt vor aufgeklappt');
+check(($panel($f, 'PanelScope')['visible'] ?? true) === false && $panel($f, 'PanelScope')['items'] !== [], 'Aufbau: ausgeblendet, aber mit Feldern');
+check($panel($f, 'LayoutPanel')['caption'] === '🪟  Formular: Aufbau (1 ausgeblendet)' && strpos($panel($f, 'LayoutPanel')['items'][0]['caption'], 'Umfang') !== false, 'Aufbau: Ausgeblendetes wird genannt');
+check(strpos($m->ResetFormLayout(), '✅') === 0 && in_array(['ReloadForm'], $m->formUpdates, true), 'Aufbau: Zurücksetzen meldet Ergebnis');
+check(array_slice($panels($form()), 1, 7) === $subject, 'Aufbau: Standard nach Zurücksetzen');
+$m->setProps(['FormLayout' => json_encode(array_slice($layout, 0, 1))]);
+check($panels($form())[2] === 'PanelOutput', 'Aufbau: neue Einstellung gilt wieder');
+$m->setProps(['FormLayout' => 'kein JSON']);
+check(array_slice($panels($form()), 1, 7) === $subject, 'Aufbau: unlesbare Einstellung schadet nicht');
+
+// Beschriftungen, Erklärungen, Übersetzung
+$f = $form();
+$inputs = ['ValidationTextBox', 'SelectFile', 'SelectCategory', 'SelectObject', 'CheckBox', 'NumberSpinner', 'Select', 'List'];
+foreach ($walk(array_merge($f['elements'], $f['actions'])) as $i) {
+    $texts = array_merge([$i['caption'] ?? '', $i['confirm'] ?? ''], array_column($i['columns'] ?? [], 'caption'));
+    foreach (array_filter($texts) as $text) {
+        $dynamic = strpos($text, 'Version ') === 0 || preg_match('/^(✅|⚠️|ℹ️|🔗|✏️)/u', $text);
+        check(isset($locale[$text]) || $dynamic, 'Formular: deutsche Fassung für „' . $text . '“');
+    }
+    if (in_array($i['type'], $inputs, true)) {
+        check(mb_strlen($i['caption']) <= 40 && mb_strlen($locale[$i['caption']]) <= 40, 'Formular: Beschriftung höchstens 40 Zeichen: ' . $i['caption']);
+    }
+}
+foreach ($f['elements'] as $p) {
+    foreach ($p['items'] ?? [] as $n => $i) {
+        if (substr($i['name'] ?? '', -4) === 'Hint') {
+            $before = array_column(array_slice($p['items'], max(0, $n - 2), min($n, 2)), 'name');
+            check(in_array(substr($i['name'], 0, -4), $before, true), 'Formular: ' . $i['name'] . ' steht beim Feld');
+        }
+    }
+}
+foreach (array_merge(glob(__DIR__ . '/../libs/*.php'), glob(__DIR__ . '/../AnlagenDoku/*.php')) as $file) {
+    $tokens = array_values(array_filter(token_get_all((string) file_get_contents($file)), fn ($t) => !is_array($t) || $t[0] !== T_WHITESPACE));
+    foreach ($tokens as $n => $t) {
+        if (!is_array($t) || $t[0] !== T_CONSTANT_ENCAPSED_STRING) {
+            continue;
+        }
+        $text = stripslashes(substr($t[1], 1, -1));
+        if (is_array($tokens[$n - 2] ?? 0) && $tokens[$n - 2][1] === 't' && $tokens[$n - 1] === '(') {
+            check(isset($locale[$text]), basename($file) . ':' . $t[2] . ' deutsche Fassung für „' . $text . '“');
+        }
+        $regex = in_array($text[0] ?? '', ['/', '#'], true) || basename($file) === 'Pdf.php' || $text === 'spannungsversorgung';
+        check($regex || !preg_match('/[äöüßÄÖÜ]|\b(nicht|keine|wird|und|der|die|das)\b/u', $text) || basename($file) === 'Rooms.php' || basename($file) === 'Guide.php', basename($file) . ':' . $t[2] . ' kein deutscher Text im Code: ' . $text);
+    }
+}
+foreach ([ADOK_Analyzer::OBJECT_TYPES ?? [], [ADOK_SecretFilter::MASK, ADOK_SecretFilter::EMPTY, ADOK_Collector::NOTE_OWN, ADOK_Collector::NOTE_FORM, ADOK_Collector::NOTE_CONFIG, ADOK_Collector::NOTE_BLOCKED]] as $set) {
+    foreach ($set as $text) {
+        check(isset($locale[$text]), 'deutsche Fassung für „' . $text . '“');
+    }
+}
+foreach ($locale as $en => $de) {
+    preg_match_all('/%[sd]/', $en, $a);
+    preg_match_all('/%[sd]/', $de, $b);
+    check($a[0] === $b[0], 'Platzhalter gleich in „' . $en . '“');
+}
+
+// Statuszeilen
+$m->language = 'de';
+$status = function (int $id) use ($m): string {
+    $m->formUpdates = [];
+    $m->RequestAction('RoomsStatus', $id);
+    return $m->formUpdates[0][2];
+};
+check(strpos($status(0), 'ℹ️ Keine Kategorie gewählt') === 0, 'Statuszeile: keine Räume');
+check(strpos($status(99999), '⚠️ Die gewählte Kategorie gibt es nicht mehr') === 0, 'Statuszeile: Kategorie fehlt');
+check(strpos($status(10100), '⚠️') === 0 || strpos($status(10100), '✏️ Eigene Auswahl') === 0, 'Statuszeile: eigene Auswahl');
+$GLOBALS['FX']['instances'][23900] = ['InstanceID' => 23900, 'ConnectionID' => 0, 'InstanceStatus' => 102, 'InstanceChanged' => 0, 'ModuleInfo' => ['ModuleID' => '{5BC93252-CA15-4BEA-B3C4-9490AF90BAB5}']];
+$m->setProps(['FormLayout' => '[]']);
+$m->ApplyChanges();
+$m->formUpdates = [];
+ob_start();
+$ok = $m->Generate();
+ob_end_clean();
+$progress = array_values(array_filter($m->formUpdates, fn ($u) => $u[0] === 'RunProgress'));
+check(strpos($form('de')['actions'][3]['caption'], 'ℹ️ Noch kein Übergabestand') === 0, 'Statuszeile: kein Übergabestand');
+ob_start();
+$m->SaveBaseline();
+ob_end_clean();
+check(strpos($form('de')['actions'][3]['caption'], '✅ Übergabestand vom') === 0, 'Statuszeile: Übergabestand');
+$write = new ReflectionMethod($m, 'WriteAttributeString');
+$write->invoke($m, 'BaselineSchema', '');
+check(strpos($form('de')['actions'][3]['caption'], '⚠️ Der Übergabestand') === 0, 'Statuszeile: Übergabestand aus älterer Fassung');
+check($ok && $progress === [['RunProgress', 'visible', true], ['RunProgress', 'visible', false]], 'Fortschritt: erscheint und verschwindet');
+check(strpos($form('de')['actions'][0]['caption'], '✅ Doku zuletzt erzeugt am') === 0, 'Statuszeile: letzter Lauf');
+
+// Englische Ausgabe
+$m->setProps(['ExtraSecretKeywords' => 'fernwartung']);
+$m->language = 'en';
+ob_start();
+$m->Generate();
+ob_end_clean();
+check(strpos($m->GetLastMessage(), '✅ Documentation created') === 0, 'Englisch: Meldung');
+$html = $doc('BetreiberDoku');
+check(strpos($html, 'lang="en"') !== false && strpos($html, 'Your system at a glance') !== false && strpos($html, 'Ihre Anlage') === false, 'Englisch: Betreiber-Doku');
+noCanary($html . $doc('TechnikDoku'), 'Englische Dokumente');
 
 echo $fail === 0 ? "OK: $n Prüfungen bestanden\n" : "$fail von $n Prüfungen fehlgeschlagen\n";
 exit($fail === 0 ? 0 : 1);

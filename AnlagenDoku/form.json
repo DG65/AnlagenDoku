@@ -1,100 +1,103 @@
 {
     "elements": [
         {
-            "type": "ExpansionPanel",
-            "caption": "Firmenkopf",
-            "expanded": true,
+            "type": "ExpansionPanel", "name": "PanelCompany", "caption": "Letterhead", "expanded": true,
             "items": [
-                { "type": "ValidationTextBox", "name": "CompanyName", "caption": "Firma", "width": "400px" },
-                { "type": "ValidationTextBox", "name": "CompanyAddress", "caption": "Anschrift", "multiline": true, "width": "400px" },
-                { "type": "ValidationTextBox", "name": "CompanyContact", "caption": "Kontakt (Telefon, E-Mail)", "multiline": true, "width": "400px" },
-                { "type": "SelectFile", "name": "Logo", "caption": "Logo (PNG, JPEG oder GIF)", "extensions": ".png,.jpg,.jpeg,.gif" }
+                { "type": "ValidationTextBox", "name": "CompanyName", "caption": "Company", "width": "400px" },
+                { "type": "ValidationTextBox", "name": "CompanyAddress", "caption": "Postal address", "multiline": true, "width": "400px" },
+                { "type": "ValidationTextBox", "name": "CompanyContact", "caption": "Contact (phone, e-mail)", "multiline": true, "width": "400px" },
+                { "type": "SelectFile", "name": "Logo", "caption": "Company logo", "extensions": ".png,.jpg,.jpeg,.gif" },
+                { "type": "Label", "name": "LogoHint", "caption": "PNG, JPEG or GIF. All details are optional and appear on the first page and as the contact in case of faults." }
             ]
         },
         {
-            "type": "ExpansionPanel",
-            "caption": "Anlage",
-            "expanded": true,
+            "type": "ExpansionPanel", "name": "PanelPlant", "caption": "Installation", "expanded": true,
             "items": [
-                { "type": "ValidationTextBox", "name": "PlantName", "caption": "Bezeichnung der Anlage", "width": "400px" },
-                { "type": "ValidationTextBox", "name": "PlantLocation", "caption": "Standort", "multiline": true, "width": "400px" },
-                { "type": "ValidationTextBox", "name": "Operator", "caption": "Betreiber", "width": "400px" },
-                { "type": "ValidationTextBox", "name": "Notes", "caption": "Hinweise für den Betreiber", "multiline": true, "width": "600px" }
+                { "type": "ValidationTextBox", "name": "PlantName", "caption": "System name", "width": "400px" },
+                { "type": "ValidationTextBox", "name": "PlantLocation", "caption": "Location", "multiline": true, "width": "400px" },
+                { "type": "ValidationTextBox", "name": "Operator", "caption": "Operator", "width": "400px" },
+                { "type": "ValidationTextBox", "name": "Notes", "caption": "Notes for the operator", "multiline": true, "width": "600px" },
+                { "type": "Label", "name": "NotesHint", "caption": "Appear as a separate section in the operator manual, for example maintenance dates or the location of the fuses." }
             ]
         },
         {
-            "type": "ExpansionPanel",
-            "caption": "Umfang",
+            "type": "ExpansionPanel", "name": "PanelOperator", "caption": "Operator manual",
             "items": [
-                { "type": "SelectObject", "name": "RootID", "caption": "Startobjekt (oberste Ebene = gesamte Installation)", "width": "400px" },
-                { "type": "CheckBox", "name": "IncludeVariables", "caption": "Variablenliste in die Technik-Doku aufnehmen" },
-                { "type": "CheckBox", "name": "IncludeConfig", "caption": "Instanz-Konfiguration in die Technik-Doku aufnehmen (gefiltert)" }
-            ]
-        },
-        {
-            "type": "ExpansionPanel",
-            "caption": "Betreiber-Doku",
-            "items": [
-                { "type": "SelectCategory", "name": "RoomsRootID", "caption": "Kategorie mit den Räumen (optional)", "width": "400px" },
-                { "type": "Label", "caption": "Ohne Auswahl kommen die Räume aus dem Modul Raumstruktur, sonst gliedert der Objektbaum. In der gewählten Kategorie gelten Kategorien mit Unterkategorien als Etagen, die übrigen als Räume. Geräte und Verknüpfungen darin erscheinen als Ausstattung, ausgeblendete nicht." },
+                { "type": "SelectCategory", "name": "RoomsRootID", "caption": "Category with the rooms", "width": "400px", "onChange": "IPS_RequestAction($id, 'RoomsStatus', $RoomsRootID);" },
+                { "type": "Label", "name": "RoomsStatus", "caption": "" },
+                { "type": "Label", "name": "RoomsRootIDHint", "caption": "Optional. In the selected category, categories with subcategories count as floors and all others as rooms. Devices and links in them appear as equipment, hidden ones do not." },
                 {
-                    "type": "List", "name": "KeyDevices", "caption": "Zentrale Technik ohne Raum (leer = automatisch erkannt)", "rowCount": 5, "add": true, "delete": true, "changeOrder": true,
+                    "type": "List", "name": "KeyDevices", "caption": "Central equipment", "rowCount": 5, "add": true, "delete": true, "changeOrder": true,
                     "columns": [
-                        { "caption": "Gerät", "name": "ObjectID", "width": "350px", "add": 1, "edit": { "type": "SelectObject" } },
-                        { "caption": "Kurzbeschreibung für den Betreiber", "name": "Text", "width": "auto", "add": "", "edit": { "type": "ValidationTextBox" } }
+                        { "caption": "Device", "name": "ObjectID", "width": "350px", "add": 1, "edit": { "type": "SelectObject" } },
+                        { "caption": "Short description for the operator", "name": "Text", "width": "auto", "add": "", "edit": { "type": "ValidationTextBox" } }
                     ]
-                }
+                },
+                { "type": "Label", "name": "KeyDevicesHint", "caption": "Devices without a room, for example inverter or heat pump. If the list is empty, the module recognizes them by their names." }
             ]
         },
         {
-            "type": "ExpansionPanel",
-            "caption": "Stückliste",
+            "type": "ExpansionPanel", "name": "PanelParts", "caption": "Parts list",
             "items": [
-                { "type": "Label", "caption": "Die Technik-Doku listet Geräte nach Hersteller, soweit er auslesbar ist. Hier lässt sich ergänzen und berichtigen. Leere Felder behalten den ausgelesenen Wert." },
                 {
-                    "type": "List", "name": "Parts", "caption": "Ergänzungen (ohne Gerät = zusätzliche Zeile, Anzahl 0 = nicht aufführen)", "rowCount": 6, "add": true, "delete": true, "changeOrder": true,
+                    "type": "List", "name": "Parts", "caption": "Additions and corrections", "rowCount": 6, "add": true, "delete": true, "changeOrder": true,
                     "columns": [
-                        { "caption": "Gerät", "name": "ObjectID", "width": "300px", "add": 1, "edit": { "type": "SelectObject" } },
-                        { "caption": "Hersteller", "name": "Vendor", "width": "200px", "add": "", "edit": { "type": "ValidationTextBox" } },
-                        { "caption": "Modell", "name": "Model", "width": "auto", "add": "", "edit": { "type": "ValidationTextBox" } },
-                        { "caption": "Anzahl", "name": "Count", "width": "90px", "add": 1, "edit": { "type": "NumberSpinner", "minimum": 0 } }
+                        { "caption": "Device", "name": "ObjectID", "width": "300px", "add": 1, "edit": { "type": "SelectObject" } },
+                        { "caption": "Manufacturer", "name": "Vendor", "width": "200px", "add": "", "edit": { "type": "ValidationTextBox" } },
+                        { "caption": "Model", "name": "Model", "width": "auto", "add": "", "edit": { "type": "ValidationTextBox" } },
+                        { "caption": "Quantity", "name": "Count", "width": "90px", "add": 1, "edit": { "type": "NumberSpinner", "minimum": 0 } }
                     ]
-                }
+                },
+                { "type": "Label", "name": "PartsHint", "caption": "The technical manual lists devices by manufacturer as far as it can be read. Empty fields keep the value read. A row without a device is an additional entry, quantity 0 leaves the device out." }
             ]
         },
         {
-            "type": "ExpansionPanel",
-            "caption": "Geheimnis-Filter",
+            "type": "ExpansionPanel", "name": "PanelScope", "caption": "Scope",
             "items": [
-                { "type": "Label", "caption": "Passwörter, Tokens und Schlüssel werden immer entfernt. Das lässt sich nicht abschalten." },
-                { "type": "CheckBox", "name": "ShowUsernames", "caption": "Benutzernamen und Logins anzeigen" },
-                { "type": "Label", "caption": "Zusätzlich lassen sich alle Felder entfernen, deren Name eines dieser Wörter enthält." },
-                { "type": "ValidationTextBox", "name": "ExtraSecretKeywords", "caption": "Weitere Filterwörter (durch Komma getrennt)", "width": "600px" }
+                { "type": "SelectObject", "name": "RootID", "caption": "Start object", "width": "400px" },
+                { "type": "Label", "name": "RootIDHint", "caption": "Only this branch is documented. Without a selection it is the entire installation." },
+                { "type": "CheckBox", "name": "IncludeVariables", "caption": "List of variables" },
+                { "type": "Label", "name": "IncludeVariablesHint", "caption": "Adds a chapter with all variables to the technical manual." },
+                { "type": "CheckBox", "name": "IncludeConfig", "caption": "Configuration of the instances" },
+                { "type": "Label", "name": "IncludeConfigHint", "caption": "Adds the settings of every instance to the technical manual. Credentials are removed." }
             ]
         },
         {
-            "type": "ExpansionPanel",
-            "caption": "Ausgabe",
+            "type": "ExpansionPanel", "name": "PanelSecrets", "caption": "Protection of credentials",
             "items": [
-                { "type": "CheckBox", "name": "CreatePdf", "caption": "Betreiber-Doku zusätzlich als PDF erzeugen (abgeschaltet bleibt ein vorhandenes PDF auf altem Stand)" },
-                { "type": "Label", "caption": "Die Dokumente liegen als Medienobjekte unter dieser Instanz. Zusätzlich können sie in ein Verzeichnis geschrieben werden." },
-                { "type": "ValidationTextBox", "name": "ExportDir", "caption": "Exportverzeichnis (optional, muss existieren)", "width": "600px" }
+                { "type": "Label", "caption": "Passwords, tokens and keys are always removed. This cannot be switched off." },
+                { "type": "CheckBox", "name": "ShowUsernames", "caption": "Show user names and logins" },
+                { "type": "ValidationTextBox", "name": "ExtraSecretKeywords", "caption": "Further filter words", "width": "600px" },
+                { "type": "Label", "name": "ExtraSecretKeywordsHint", "caption": "Separated by commas. All fields whose name contains one of these words are removed as well." }
+            ]
+        },
+        {
+            "type": "ExpansionPanel", "name": "PanelOutput", "caption": "Output",
+            "items": [
+                { "type": "Label", "caption": "The documents are stored as media objects below this instance." },
+                { "type": "CheckBox", "name": "CreatePdf", "caption": "Operator manual as PDF" },
+                { "type": "Label", "name": "CreatePdfHint", "caption": "If switched off, an existing PDF keeps its old content." },
+                { "type": "ValidationTextBox", "name": "ExportDir", "caption": "Export directory", "width": "600px" },
+                { "type": "Label", "name": "ExportDirHint", "caption": "Optional. The documents are additionally written to this directory on the Symcon server. It must already exist." }
             ]
         }
     ],
     "actions": [
-        { "type": "Button", "caption": "Doku erzeugen", "onClick": "ADOK_Generate($id); echo ADOK_GetLastMessage($id);" },
+        { "type": "Label", "name": "RunStatus", "caption": "" },
+        { "type": "ProgressBar", "name": "RunProgress", "caption": "Documentation is being created …", "indeterminate": true, "visible": false, "width": "400px" },
+        { "type": "Button", "caption": "Create documentation", "onClick": "ADOK_Generate($id); echo ADOK_GetLastMessage($id);" },
+        { "type": "Label", "name": "BaselineStatus", "caption": "" },
         {
             "type": "RowLayout",
             "items": [
-                { "type": "Button", "caption": "Übergabestand festschreiben", "confirm": "Der aktuelle Stand wird als Übergabestand gespeichert. Ein vorhandener Übergabestand wird überschrieben.", "onClick": "ADOK_SaveBaseline($id); echo ADOK_GetLastMessage($id);" },
-                { "type": "Button", "caption": "Änderungsbericht erzeugen", "onClick": "ADOK_GenerateDiff($id); echo ADOK_GetLastMessage($id);" }
+                { "type": "Button", "caption": "Save handover state", "confirm": "The current state is saved as the handover state. An existing handover state is overwritten.", "onClick": "ADOK_SaveBaseline($id); echo ADOK_GetLastMessage($id);" },
+                { "type": "Button", "caption": "Create change report", "onClick": "ADOK_GenerateDiff($id); echo ADOK_GetLastMessage($id);" }
             ]
         },
-        { "type": "Label", "caption": "Technik-Doku und Änderungsbericht als PDF: im Browser öffnen und über „Drucken / als PDF speichern“ ausgeben." }
+        { "type": "Label", "caption": "Technical manual and change report as PDF: open them in the browser and use “Print / save as PDF”." }
     ],
     "status": [
-        { "code": 102, "icon": "active", "caption": "Bereit" },
-        { "code": 201, "icon": "error", "caption": "Exportverzeichnis nicht vorhanden oder nicht beschreibbar" }
+        { "code": 102, "icon": "active", "caption": "Ready" },
+        { "code": 201, "icon": "error", "caption": "Export directory missing or not writable" }
     ]
 }

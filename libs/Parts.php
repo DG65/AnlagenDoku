@@ -71,7 +71,7 @@ class ADOK_Parts
                 $plain[$e['module']] = ($plain[$e['module']] ?? 0) + 1;
                 continue;
             }
-            $label = $e['model'] !== '' ? $e['model'] : ($e['module'] !== '' ? $e['module'] : 'ohne Bezeichnung');
+            $label = $e['model'] !== '' ? $e['model'] : ($e['module'] !== '' ? $e['module'] : ADOK_Text::t('without designation'));
             $row = mb_strtolower($label . '|' . $e['module']);
             if ($e['vendor'] === '') {
                 $list = &$unknown;

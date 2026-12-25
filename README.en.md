@@ -1,0 +1,55 @@
+# DG65-Toolkit Anlagendoku (system documentation)
+
+[![Symcon](https://img.shields.io/badge/Symcon-PHPModul-blue.svg)](https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/)
+[![Modul Version](https://img.shields.io/badge/Modul%20Version-0.2.0-blue.svg)](https://github.com/DG65/AnlagenDoku)
+[![Symcon Version](https://img.shields.io/badge/Symcon%20Version-7.0%2B-blue.svg)](https://www.symcon.de/de/service/dokumentation/installation/)
+[![License](https://img.shields.io/badge/License-PolyForm%20Noncommercial%201.0.0-green.svg)](LICENSE)
+[![PayPal](https://img.shields.io/badge/PayPal-Donate-00457C.svg)](https://paypal.me/DietmarGureth)
+
+🇩🇪 [Deutsche Version](README.md)
+
+Part of the **DG65-Toolkit** — tools unrelated to energy, for any Symcon installation.
+
+Creates handover documentation of the Symcon installation at the push of a button:
+
+- **Technical manual**: complete, with object IDs, connection chains, filtered configuration, parts list by manufacturer, dependencies, archive and module versions. For installers and professionals.
+- **Operator manual**: easy to understand, sorted by rooms, with explanations, switching times, battery list and help in case of faults. Without IDs and configuration, to be handed to the residents.
+- **Change report**: compares the saved handover state with the current state.
+
+The documents are self-contained HTML files. The operator manual is also created as a PDF (can be switched off), the others can be saved from the browser via “Print / save as PDF”. Form and documents appear in the language of the Symcon console, German or English.
+
+Status: v0.2.0, see [CHANGELOG.md](CHANGELOG.md) (German). Not published yet.
+
+## First steps
+
+1. Create an instance “DG65-Toolkit Anlagendoku”.
+2. Fill in letterhead and installation.
+3. Select the category with the rooms under “Operator manual”. This is not needed with the module Raumstruktur. The line below shows where the rooms come from.
+4. Click “Apply”, then “Create documentation”. A run takes up to a minute on large installations.
+5. The documents are stored as media objects below the instance and, if desired, also in the export directory.
+
+For the change report, click “Save handover state” at handover and “Create change report” later.
+
+## Credentials
+
+Passwords, tokens and keys are removed while reading. They are recognized by the field type in the form, the field name and the look of the value. A short secret in an inconspicuously named field can slip through: please look through the technical manual once before passing it on and enter missing field names under “Further filter words”.
+
+## Limits
+
+- The module only reads. It changes nothing in the installation.
+- Sockets are recognized by their own power and energy measurement or by the name. A socket without measurement that is simply called “Lamp” appears as a lamp.
+- Script contents are not included. The change report only shows that a script has changed.
+- Changed passwords cannot be detected because they are not stored.
+
+## Functions
+
+```php
+ADOK_Generate(int $InstanceID): bool;         // create technical and operator manual
+ADOK_SaveBaseline(int $InstanceID): bool;     // save handover state
+ADOK_GenerateDiff(int $InstanceID): bool;     // create change report
+ADOK_GetLastMessage(int $InstanceID): string; // message of the last run
+```
+
+## License
+
+[PolyForm Noncommercial 1.0.0](LICENSE): free for private and non-commercial use. Commercial use, including by installation companies, requires a license: dietmar@gureth.eu.

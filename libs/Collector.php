@@ -9,7 +9,7 @@ declare(strict_types=1);
  */
 class ADOK_Collector
 {
-    public const SCHEMA = 1;
+    public const SCHEMA = 2;
     public const ARCHIVE_GUID = '{43192F0B-135B-4CE7-A0A7-1475603F3060}';
 
     private const ADDRESS_KEY = '/^(host|hostname|ip|ipaddress|address|adresse|url|uri|port|baudrate|readaddress|writeaddress|deviceid|unitid|unit|slaveid|stationid|topic|mqtttopic|basetopic|serial(number)?|mac(address)?|channel|kanal|groupaddress|busaddress|nodeid)$/i';
@@ -24,10 +24,10 @@ class ADOK_Collector
     /** So viele blockierte Abfragen, dann werden keine weiteren Instanzen mehr befragt */
     private const MAX_BLOCKED = 2;
 
-    public const NOTE_OWN = 'eigene Instanz, wird nicht abgefragt';
-    public const NOTE_FORM = 'Formular nicht lesbar, Passwortfelder nicht erkennbar';
-    public const NOTE_CONFIG = 'Konfiguration nicht lesbar';
-    public const NOTE_BLOCKED = 'nicht abgefragt, weil zuvor mehrere Instanzen blockiert waren';
+    public const NOTE_OWN = 'own instance, not queried';
+    public const NOTE_FORM = 'form not readable, password fields not recognizable';
+    public const NOTE_CONFIG = 'configuration not readable';
+    public const NOTE_BLOCKED = 'not queried because several instances were blocked before';
 
     /** Modul-GUID, deren Instanzen nie befragt werden (sie könnten gerade selbst sammeln und sich gegenseitig blockieren) */
     private string $ownModule;
@@ -103,6 +103,10 @@ class ADOK_Collector
         ];
 
         foreach (array_keys($scope) as $id) {
+            // Kurzlebige Objekte (z. B. von einem Skript angelegt) können seit dem Auflisten verschwunden sein
+            if ($id !== 0 && !IPS_ObjectExists($id)) {
+                continue;
+            }
             $o = IPS_GetObject($id);
             $snap['objects'][$id] = [
                 'id'       => $id,
@@ -149,7 +153,7 @@ class ADOK_Collector
             $todo = array_column($snap['instances'], 'connectionId');
             while ($todo) {
                 $cid = (int) array_pop($todo);
-                if ($cid <= 0 || isset($snap['instances'][$cid]) || !isset($idSet[$cid])) {
+                if ($cid <= 0 || isset($snap['instances'][$cid]) || !isset($idSet[$cid]) || !IPS_ObjectExists($cid)) {
                     continue;
                 }
                 $o = IPS_GetObject($cid);
@@ -195,7 +199,7 @@ class ADOK_Collector
                 continue;
             }
             $scope[$id] = true;
-            foreach (IPS_GetChildrenIDs($id) as $c) {
+            foreach (@IPS_GetChildrenIDs($id) ?: [] as $c) {
                 $stack[] = $c;
             }
         }
@@ -518,7 +522,7 @@ class ADOK_Collector
         // Skriptcode in Aktionsparametern nicht übernehmen
         foreach ($params as $k => $v) {
             if (is_string($v) && (stripos((string) $k, 'script') !== false || strlen($v) > 200)) {
-                $params[$k] = '(' . strlen($v) . ' Zeichen, nicht ausgegeben)';
+                $params[$k] = '… (' . strlen($v) . ')';
             }
         }
 

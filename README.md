@@ -1,44 +1,65 @@
-# AnlagenDoku – Anlagendokumentation für Symcon
+# DG65-Toolkit Anlagendoku
+
+[![Symcon](https://img.shields.io/badge/Symcon-PHPModul-blue.svg)](https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/)
+[![Modul Version](https://img.shields.io/badge/Modul%20Version-0.2.0-blue.svg)](https://github.com/DG65/AnlagenDoku)
+[![Symcon Version](https://img.shields.io/badge/Symcon%20Version-7.0%2B-blue.svg)](https://www.symcon.de/de/service/dokumentation/installation/)
+[![License](https://img.shields.io/badge/License-PolyForm%20Noncommercial%201.0.0-green.svg)](LICENSE)
+[![PayPal](https://img.shields.io/badge/PayPal-Spenden-00457C.svg)](https://paypal.me/DietmarGureth)
+
+🇬🇧 [English version](README.en.md)
+
+Teil des **DG65-Toolkit** — Werkzeuge ohne Energiebezug, für jede Symcon-Installation.
 
 Erzeugt auf Knopfdruck eine Übergabedokumentation der Symcon-Installation:
 
-- **Technik-Doku** – vollständig, mit IDs, Verbindungsketten, gefilterter Konfiguration, Stückliste nach Hersteller, Abhängigkeiten, Archiv, Modulversionen.
-- **Betreiber-Doku** – verständlich, nach Räumen geordnet, mit Erklärungen, Schaltzeiten, Batterieliste und Hilfe bei Störungen, ohne IDs, ohne Konfiguration.
-- **Änderungsbericht** – Vergleich „Übergabestand“ gegen den aktuellen Stand.
+- **Technik-Doku**: vollständig, mit Objekt-IDs, Verbindungsketten, gefilterter Konfiguration, Stückliste nach Hersteller, Abhängigkeiten, Archiv und Modulversionen. Für Installateure und Fachleute.
+- **Betreiber-Doku**: verständlich, nach Räumen geordnet, mit Erklärungen, Schaltzeiten, Batterieliste und Hilfe bei Störungen. Ohne IDs und ohne Konfiguration, zum Übergeben an die Bewohner.
+- **Änderungsbericht**: vergleicht den festgeschriebenen Übergabestand mit dem aktuellen Stand.
 
-Ausgabe als eigenständige HTML-Dateien mit Druck-CSS. Die Betreiber-Doku entsteht zusätzlich als fertiges PDF (abschaltbar), die übrigen Dokumente lassen sich im Browser über „Drucken → Als PDF speichern“ ausgeben.
-Passwörter, Tokens und Schlüssel werden beim Auslesen entfernt (siehe `KONZEPT.md`, Abschnitt 6).
+Die Dokumente sind eigenständige HTML-Dateien. Die Betreiber-Doku entsteht zusätzlich als PDF (abschaltbar), die übrigen lassen sich im Browser über „Drucken / als PDF speichern“ ausgeben. Formular und Dokumente erscheinen in der Sprache der Symcon-Konsole, Deutsch oder Englisch.
 
-Stand: v0.1, getestet mit synthetischen Daten und einem Probelauf an einer echten Installation (24.12.2026, 7.633 Objekte).
+Stand: v0.2.0, siehe [CHANGELOG.md](CHANGELOG.md). Noch nicht veröffentlicht. Hintergrund und offene Fragen: [KONZEPT.md](KONZEPT.md).
 
-## Installation
+## Erste Schritte
 
-1. Repo in den Modulordner von Symcon bringen: Module Control → Repository-URL hinzufügen, oder den Ordner nach `modules/` kopieren und Symcon neu starten.
-2. Instanz „AnlagenDoku“ anlegen.
-3. Firmenkopf und Anlage eintragen, unter „Betreiber-Doku“ die Kategorie mit den Räumen wählen (entfällt mit dem Modul Raumstruktur), „Doku erzeugen“ klicken.
-4. Die Dokumente liegen als Medienobjekte unter der Instanz, optional zusätzlich im Exportverzeichnis.
+1. Instanz „DG65-Toolkit Anlagendoku“ anlegen.
+2. Firmenkopf und Anlage ausfüllen.
+3. Unter „Betreiber-Doku“ die Kategorie mit den Räumen wählen. Mit dem Modul Raumstruktur entfällt das. Die Zeile darunter zeigt, woher die Räume kommen.
+4. „Übernehmen“, danach „Doku erzeugen“ klicken. Ein Lauf dauert bei großen Anlagen bis zu einer Minute.
+5. Die Dokumente liegen als Medienobjekte unter der Instanz, auf Wunsch zusätzlich im Exportverzeichnis.
+
+Für den Änderungsbericht bei der Übergabe „Übergabestand festschreiben“ klicken, später „Änderungsbericht erzeugen“.
+
+## Zugangsdaten
+
+Passwörter, Tokens und Schlüssel werden beim Auslesen entfernt. Erkannt werden sie am Feldtyp im Formular, am Feldnamen und am Aussehen des Wertes. Ein kurzes Geheimnis in einem unauffällig benannten Feld kann durchrutschen: Die Technik-Doku vor der Weitergabe bitte einmal durchsehen und fehlende Feldnamen unter „Weitere Filterwörter“ eintragen.
+
+## Grenzen
+
+- Das Modul liest nur. Es ändert nichts an der Installation.
+- Steckdosen erkennt es an der eigenen Messung von Leistung und Energie oder am Namen. Heißt eine Steckdose ohne Messung nur „Lampe“, erscheint sie wie eine Lampe.
+- Der Inhalt von Skripten wird nicht ausgegeben, auch der Änderungsbericht zeigt nur, dass sich ein Skript geändert hat.
+- Geänderte Passwörter sind nicht erkennbar, weil sie nicht gespeichert werden.
 
 ## Funktionen
 
 ```php
-ADOK_Generate(int $InstanzID);      // Technik- und Betreiber-Doku
-ADOK_SaveBaseline(int $InstanzID);  // Übergabestand festschreiben
-ADOK_GenerateDiff(int $InstanzID);  // Änderungsbericht
-ADOK_GetLastMessage(int $InstanzID); // Meldung des letzten Laufs
+ADOK_Generate(int $InstanzID): bool;         // Technik- und Betreiber-Doku erzeugen
+ADOK_SaveBaseline(int $InstanzID): bool;     // Übergabestand festschreiben
+ADOK_GenerateDiff(int $InstanzID): bool;     // Änderungsbericht erzeugen
+ADOK_GetLastMessage(int $InstanzID): string; // Meldung des letzten Laufs
 ```
 
 ## Entwicklung ohne Symcon
 
 ```
-php tests/run.php            # Testlauf mit Beispielanlage, inkl. Geheimnis-Prüfung
-php tools/build_sample.php   # Beispieldokumente nach docs/beispiel/
+php tests/run.php                          # Prüfungen mit Beispielanlage, auch auf durchgerutschte Zugangsdaten
+php tools/build_sample.php                 # Beispieldokumente nach docs/beispiel/
+php tools/build_sample.php <Ordner> en     # dieselben auf Englisch
 ```
 
-`tests/stubs.php` bildet die benötigten `IPS_*`-Funktionen nach, `tests/fixture.php` enthält eine erfundene PV-Anlage mit absichtlich eingebauten Test-Geheimnissen. Der Test schlägt fehl, wenn eines davon in einer Ausgabe landet.
+`tests/fixture.php` enthält eine erfundene Anlage mit absichtlich eingebauten Test-Geheimnissen. Landet eines davon in einer Ausgabe, schlagen die Prüfungen fehl.
 
-## Vor dem ersten echten Einsatz prüfen
+## Lizenz
 
-- Ablage als Medienobjekt Typ Dokument mit `.html`/`.json` (`store()` in `module.php`).
-- Rückgabefelder von `AC_GetAggregationVariables`.
-- Laufzeit bei großer Installation.
-- Konfigurationsblöcke in der Technik-Doku auf durchgerutschte Zugangsdaten durchsehen; fehlende Feldnamen unter „Zusätzlich filtern“ eintragen.
+[PolyForm Noncommercial 1.0.0](LICENSE): privat und nicht-kommerziell frei nutzbar. Für gewerbliche Nutzung, auch durch Installationsbetriebe, ist eine Lizenz nötig: dietmar@gureth.eu.

@@ -1,0 +1,14 @@
+# Änderungen
+
+## 0.2.0 (25.12.2026)
+
+- Name „DG65-Toolkit Anlagendoku“, Lizenz PolyForm Noncommercial 1.0.0.
+- Formular nach der gemeinsamen Regel der DG65-Module: Wozu, Dokumentation & Hilfe, wählbarer Aufbau, Über dieses Modul. Kurze Beschriftungen, die Erklärung steht darunter.
+- Statuszeilen zeigen, woher die Räume kommen, wann zuletzt eine Doku erzeugt wurde und ob ein Übergabestand gespeichert ist. Während eines Laufs erscheint eine Fortschrittsanzeige.
+- Formular, Meldungen und Dokumente auf Deutsch und Englisch.
+- Steckdosen heißen in der Betreiber-Doku „Steckdose“, denn geschaltet wird nur der Strom, nicht das Gerät.
+- Ein mit 0.1 gespeicherter Übergabestand ist nicht mehr lesbar und muss neu festgeschrieben werden.
+
+## 0.1 (24.12.2026)
+
+- Erste Fassung: Technik-Doku, Betreiber-Doku als HTML und PDF, Stückliste, Änderungsbericht, Schutz der Zugangsdaten.

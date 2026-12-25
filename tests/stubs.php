@@ -9,7 +9,7 @@ declare(strict_types=1);
 const KL_WARNING = 10204;
 
 function fx(): array { return $GLOBALS['FX']; }
-function IPS_GetObjectList(): array { return array_keys(fx()['objects']); }
+function IPS_GetObjectList(): array { return array_merge(array_keys(fx()['objects']), fx()['vanished'] ?? []); }
 function IPS_GetObject(int $id): array { return fx()['objects'][$id]; }
 function IPS_GetName(int $id): string { return fx()['objects'][$id]['ObjectName']; }
 function IPS_ObjectExists(int $id): bool { return isset(fx()['objects'][$id]); }
@@ -62,6 +62,7 @@ function IPS_GetEvent(int $id): array { return fx()['events'][$id]; }
 function IPS_GetLink(int $id): array { return fx()['links'][$id]; }
 function IPS_GetMedia(int $id): array { return fx()['media'][$id]; }
 function IPS_GetLibraryList(): array { return array_keys(fx()['libraries']); }
+function IPS_LibraryExists(string $id): bool { return isset(fx()['libraries'][$id]); }
 function IPS_GetLibrary(string $id): array { return fx()['libraries'][$id]; }
 function IPS_GetLibraryModules(string $id): array
 {
@@ -95,7 +96,7 @@ function IPS_CreateMedia(int $type): int
     $id = $GLOBALS['FX']['nextId']++;
     $GLOBALS['FX']['objects'][$id] = ['ObjectID' => $id, 'ObjectType' => 5, 'ObjectName' => 'Medium', 'ParentID' => 0, 'ObjectInfo' => '',
         'ObjectIdent' => '', 'ObjectPosition' => 0, 'ObjectIsHidden' => false, 'ObjectIsDisabled' => false];
-    $GLOBALS['FX']['media'][$id] = ['MediaType' => $type, 'MediaFile' => '', 'MediaSize' => 0];
+    $GLOBALS['FX']['media'][$id] = ['MediaType' => $type, 'MediaFile' => '', 'MediaSize' => 0, 'MediaUpdated' => 0];
     return $id;
 }
 function IPS_SetParent(int $id, int $parent): bool { $GLOBALS['FX']['objects'][$id]['ParentID'] = $parent; return true; }
@@ -105,10 +106,19 @@ function IPS_SetMediaFile(int $id, string $file, bool $exists): bool { $GLOBALS[
 function IPS_SetMediaContent(int $id, string $b64): bool
 {
     $GLOBALS['FX']['mediaContent'][$id] = $b64;
+    $GLOBALS['FX']['media'][$id]['MediaUpdated'] = time();
     $GLOBALS['FX']['media'][$id]['MediaSize'] = strlen(base64_decode($b64));
     return true;
 }
 function IPS_GetMediaContent(int $id): string { return fx()['mediaContent'][$id]; }
+
+/** Deutsche Fassung aus locale.json, wie Translate() auf einem deutschen System */
+function adok_german(string $text): string
+{
+    static $de = null;
+    $de = $de ?? json_decode((string) file_get_contents(__DIR__ . '/../AnlagenDoku/locale.json'), true)['translations']['de'];
+    return $de[$text] ?? $text;
+}
 
 class IPSModule
 {
@@ -126,6 +136,19 @@ class IPSModule
     protected function ReadPropertyString(string $n) { return (string) $this->props[$n]; }
     protected function ReadPropertyInteger(string $n) { return (int) $this->props[$n]; }
     protected function ReadPropertyBoolean(string $n) { return (bool) $this->props[$n]; }
+    private array $attributes = [];
+    /** Aufrufe von UpdateFormField und ReloadForm */
+    public array $formUpdates = [];
+    public string $language = 'de';
+    protected function RegisterAttributeString(string $n, string $d) { $this->attributes[$n] = $d; }
+    protected function RegisterAttributeBoolean(string $n, bool $d) { $this->attributes[$n] = $d; }
+    protected function ReadAttributeString(string $n) { return $this->attributes[$n]; }
+    protected function ReadAttributeBoolean(string $n) { return $this->attributes[$n]; }
+    protected function WriteAttributeString(string $n, string $v) { $this->attributes[$n] = $v; }
+    protected function WriteAttributeBoolean(string $n, bool $v) { $this->attributes[$n] = $v; }
+    protected function UpdateFormField(string $n, string $p, $v) { $this->formUpdates[] = [$n, $p, $v]; }
+    protected function ReloadForm() { $this->formUpdates[] = ['ReloadForm']; }
+    public function Translate(string $t): string { return $this->language === 'de' ? adok_german($t) : $t; }
     private array $buffers = [];
     protected function SetBuffer(string $n, string $v) { $this->buffers[$n] = $v; }
     protected function GetBuffer(string $n) { return $this->buffers[$n] ?? ''; }

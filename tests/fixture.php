@@ -235,6 +235,11 @@ function adok_fixture(): array
         $fx['objects'][$vid]['ObjectIdent'] = $ident;
         $fx['values'][$vid] = $value;
     }
+    $inst(24120, 'Kaffeemaschine', 10800, '{11111111-2222-4333-8444-555555555505}', 102, 0);
+    $var(31210, 'Status', 24120, 0, '~Switch', 40100);
+    $var(31211, 'Wirkleistung', 24120, 2, '~Watt');
+    $var(31212, 'Wirkenergie', 24120, 2, '~Electricity');
+    $link(51340, '', 10712, 24120, 4);
     $link(51330, '', 10711, 24101, 4);             // ohne Namen: Name des Ziels
     $link(51331, 'Alte Lampe', 10711, 38889, 5);   // Ziel fehlt
     $link(51332, 'Diagramm Küche', 10712, 52100, 6); // kein Kamerabild

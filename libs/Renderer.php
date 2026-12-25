@@ -55,23 +55,23 @@ class ADOK_Renderer
     {
         $s = $this->s;
         $sec = [];
-        $sec[] = ['System', $this->tSystem()];
-        $sec[] = ['Auffälligkeiten', $this->tFindings()];
-        $sec[] = ['Schnittstellen und Gateways', $this->tGateways()];
-        $sec[] = ['Geräte', $this->tInstances([3])];
-        $sec[] = ['Stückliste nach Hersteller', $this->tParts()];
-        $sec[] = ['Weitere Instanzen', $this->tInstances([0, 4, 5, 6])];
+        $sec[] = [ADOK_Text::t('System'), $this->tSystem()];
+        $sec[] = [ADOK_Text::t('Findings'), $this->tFindings()];
+        $sec[] = [ADOK_Text::t('Interfaces and gateways'), $this->tGateways()];
+        $sec[] = [ADOK_Text::t('Devices'), $this->tInstances([3])];
+        $sec[] = [ADOK_Text::t('Parts list by manufacturer'), $this->tParts()];
+        $sec[] = [ADOK_Text::t('Further instances'), $this->tInstances([0, 4, 5, 6])];
         if ($withVariables) {
-            $sec[] = ['Variablen', $this->tVariables()];
+            $sec[] = [ADOK_Text::t('Variables'), $this->tVariables()];
         }
-        $sec[] = ['Ereignisse', $this->tEvents()];
-        $sec[] = ['Skripte', $this->tScripts()];
-        $sec[] = ['Abhängigkeiten', $this->tDependencies()];
-        $sec[] = ['Archiv', $this->tArchive()];
-        $sec[] = ['Installierte Module', $this->tLibraries()];
-        $sec[] = ['Objektbaum', $this->tTree()];
-        $sec[] = ['Filterprotokoll', $this->tFilterLog()];
-        return $this->page('Technische Anlagendokumentation', 'Technik-Doku', $sec, 'Vertraulich – für Installateur und Fachpersonal');
+        $sec[] = [ADOK_Text::t('Events'), $this->tEvents()];
+        $sec[] = [ADOK_Text::t('Scripts'), $this->tScripts()];
+        $sec[] = [ADOK_Text::t('Dependencies'), $this->tDependencies()];
+        $sec[] = [ADOK_Text::t('Archive'), $this->tArchive()];
+        $sec[] = [ADOK_Text::t('Installed modules'), $this->tLibraries()];
+        $sec[] = [ADOK_Text::t('Object tree'), $this->tTree()];
+        $sec[] = [ADOK_Text::t('Filter log'), $this->tFilterLog()];
+        return $this->page(ADOK_Text::t('Technical system documentation'), ADOK_Text::t('Technical manual'), $sec, ADOK_Text::t('Confidential – for installers and qualified personnel'));
     }
 
     private function tSystem(): string
@@ -79,15 +79,15 @@ class ADOK_Renderer
         $s = $this->s;
         $counts = array_count_values(array_column($s['objects'], 'type'));
         $rows = [
-            ['Symcon-Version', $s['system']['kernelVersion']],
-            ['Plattform', $s['system']['platform']],
-            ['Stand der Doku', $this->dt($s['meta']['created'])],
-            ['Umfang', $s['meta']['root'] > 0 ? 'ab „' . $s['meta']['rootName'] . '“ #' . $s['meta']['root'] : 'gesamte Installation'],
+            [ADOK_Text::t('Symcon version'), $s['system']['kernelVersion']],
+            [ADOK_Text::t('Platform'), $s['system']['platform']],
+            [ADOK_Text::t('Documentation as of'), $this->dt($s['meta']['created'])],
+            [ADOK_Text::t('Scope'), $s['meta']['root'] > 0 ? ADOK_Text::t('from “%s” #%d', $s['meta']['rootName'], $s['meta']['root']) : ADOK_Text::t('entire installation')],
         ];
         foreach (ADOK_Analyzer::OBJECT_TYPES as $t => $label) {
-            $rows[] = [$label . ' (Anzahl)', (string) ($counts[$t] ?? 0)];
+            $rows[] = [ADOK_Text::t('%s (count)', ADOK_Text::t($label)), (string) ($counts[$t] ?? 0)];
         }
-        $rows[] = ['Geloggte Variablen', (string) count($s['archive']['variables'])];
+        $rows[] = [ADOK_Text::t('Logged variables'), (string) count($s['archive']['variables'])];
         $h = '<table class="kv">';
         foreach ($rows as $r) {
             $h .= '<tr><th>' . $this->h($r[0]) . '</th><td>' . $this->h($r[1]) . '</td></tr>';
@@ -99,13 +99,13 @@ class ADOK_Renderer
     {
         $f = ADOK_Analyzer::findings($this->s);
         if (!$f) {
-            return '<p>Keine Auffälligkeiten gefunden.</p>';
+            return '<p>' . ADOK_Text::t('No findings.') . '</p>';
         }
         $rows = [];
         foreach ($f as $x) {
-            $rows[] = ['<span class="lvl ' . ($x['level'] === 'Fehler' ? 'err' : 'note') . '">' . $this->h($x['level']) . '</span>', $this->ref($x['id'], true), $this->h($x['text'])];
+            $rows[] = ['<span class="lvl ' . ($x['level'] === 'Error' ? 'err' : 'note') . '">' . $this->h(ADOK_Text::t($x['level'])) . '</span>', $this->ref($x['id'], true), $this->h($x['text'])];
         }
-        return $this->table(['Stufe', 'Objekt', 'Befund'], $rows);
+        return $this->table([ADOK_Text::t('Level'), ADOK_Text::t('Object'), ADOK_Text::t('Finding')], $rows);
     }
 
     private function tGateways(): string
@@ -113,7 +113,7 @@ class ADOK_Renderer
         $s = $this->s;
         $ids = array_keys(array_filter($s['instances'], fn ($i) => in_array($i['moduleType'], [1, 2], true)));
         if (!$ids) {
-            return '<p>Keine I/O- oder Splitter-Instanzen vorhanden.</p>';
+            return '<p>' . ADOK_Text::t('No I/O or splitter instances present.') . '</p>';
         }
         usort($ids, fn ($a, $b) => [$s['instances'][$a]['moduleType'], $this->name($a)] <=> [$s['instances'][$b]['moduleType'], $this->name($b)]);
         $rows = [];
@@ -122,14 +122,14 @@ class ADOK_Renderer
             $children = array_map(fn ($c) => $this->ref($c), ADOK_Analyzer::childrenOf($s, $id));
             $rows[] = [
                 $this->ref($id),
-                $this->h(ADOK_Analyzer::MODULE_TYPES[$i['moduleType']] ?? '') . '<br><span class="sub">' . $this->h($i['moduleName']) . '</span>',
+                $this->h(ADOK_Text::t(ADOK_Analyzer::MODULE_TYPES[$i['moduleType']] ?? '')) . '<br><span class="sub">' . $this->h($i['moduleName']) . '</span>',
                 $this->h($i['address']),
                 $i['connectionId'] ? $this->ref($i['connectionId']) : '–',
                 $this->status($i['status']),
                 $children ? implode('<br>', $children) : '–',
             ];
         }
-        $h = $this->table(['Instanz', 'Typ / Modul', 'Adresse', 'Übergeordnet', 'Status', 'Angeschlossen'], $rows);
+        $h = $this->table([ADOK_Text::t('Instance'), ADOK_Text::t('Type / module'), ADOK_Text::t('Address'), ADOK_Text::t('Parent'), ADOK_Text::t('Status'), ADOK_Text::t('Connected')], $rows);
         foreach ($ids as $id) {
             $h .= $this->configBlock($id);
         }
@@ -141,7 +141,7 @@ class ADOK_Renderer
         $s = $this->s;
         $ids = array_keys(array_filter($s['instances'], fn ($i) => in_array($i['moduleType'], $types, true)));
         if (!$ids) {
-            return '<p>Keine Einträge.</p>';
+            return '<p>' . ADOK_Text::t('No entries.') . '</p>';
         }
         usort($ids, fn ($a, $b) => strcasecmp($s['objects'][$a]['location'], $s['objects'][$b]['location']));
         $rows = [];
@@ -150,13 +150,13 @@ class ADOK_Renderer
             $chain = array_map(fn ($c) => $this->ref($c), ADOK_Analyzer::chain($s, $id));
             $rows[] = [
                 $this->ref($id) . '<br><span class="sub">' . $this->h($this->parentPath($id)) . '</span>',
-                $this->h($i['moduleName']) . '<br><span class="sub">' . $this->h(ADOK_Analyzer::MODULE_TYPES[$i['moduleType']] ?? '') . ' ' . $this->h($i['moduleId']) . '</span>',
+                $this->h($i['moduleName']) . '<br><span class="sub">' . $this->h(ADOK_Text::t(ADOK_Analyzer::MODULE_TYPES[$i['moduleType']] ?? '')) . ' ' . $this->h($i['moduleId']) . '</span>',
                 $chain ? implode(' → ', $chain) : '–',
                 $this->h($i['address']),
                 $this->status($i['status']),
             ];
         }
-        $h = $this->table(['Instanz / Ort', 'Modul', 'Verbindung', 'Adresse', 'Status'], $rows);
+        $h = $this->table([ADOK_Text::t('Instance / location'), ADOK_Text::t(ADOK_Text::t('Modules')), ADOK_Text::t('Connection'), ADOK_Text::t('Address'), ADOK_Text::t('Status')], $rows);
         foreach ($ids as $id) {
             $h .= $this->configBlock($id);
         }
@@ -171,38 +171,38 @@ class ADOK_Renderer
             foreach ($list as $r) {
                 $dev = [];
                 foreach ($r['devices'] as $d) {
-                    $extra = array_filter([$d['serial'] !== '' ? 'SN ' . $d['serial'] : '', $d['firmware'] !== '' ? 'Firmware ' . $d['firmware'] : '']);
-                    $dev[] = ($d['id'] > 0 ? $this->ref($d['id']) : 'von Hand eingetragen') . ($extra ? ' <span class="sub">' . $this->h(implode(', ', $extra)) . '</span>' : '');
+                    $extra = array_filter([$d['serial'] !== '' ? ADOK_Text::t('SN %s', $d['serial']) : '', $d['firmware'] !== '' ? ADOK_Text::t('Firmware %s', $d['firmware']) : '']);
+                    $dev[] = ($d['id'] > 0 ? $this->ref($d['id']) : ADOK_Text::t('entered manually')) . ($extra ? ' <span class="sub">' . $this->h(implode(', ', $extra)) . '</span>' : '');
                 }
                 $more = count($dev) - 25;
                 if ($more > 0) {
-                    $dev = array_merge(array_slice($dev, 0, 25), ['und ' . $more . ' weitere, siehe Kapitel „Geräte“']);
+                    $dev = array_merge(array_slice($dev, 0, 25), [ADOK_Text::t('and %d more, see chapter “Devices”', $more)]);
                 }
                 $out[] = array_merge($via ? [$this->h($r['via'] !== '' ? $r['via'] : '–')] : [], [
-                    $this->h($r['label']) . ($r['module'] !== '' && $r['module'] !== $r['label'] ? '<br><span class="sub">Modul ' . $this->h($r['module']) . '</span>' : ''),
+                    $this->h($r['label']) . ($r['module'] !== '' && $r['module'] !== $r['label'] ? '<br><span class="sub">' . $this->h(ADOK_Text::t('Module %s', $r['module'])) . '</span>' : ''),
                     (string) $r['count'],
                     implode('<br>', $dev),
                 ]);
             }
             return $out;
         };
-        $h = '<p class="hint">Gezählt werden Instanzen. Ein Gerät mit mehreren Instanzen erscheint mehrfach, wenn keine Seriennummer bekannt ist. Hersteller, Modell und Anzahl lassen sich in der Instanz unter „Stückliste“ berichtigen.</p>';
+        $h = '<p class="hint">' . ADOK_Text::t('Instances are counted. A device with several instances appears more than once if no serial number is known. Manufacturer, model and quantity can be corrected in the instance under “Parts list”.') . '</p>';
         foreach ($p['vendors'] as $vendor => $list) {
-            $h .= '<h3>' . $this->h((string) $vendor) . ' (' . array_sum(array_column($list, 'count')) . ')</h3>' . $this->table(['Gerät / Modell', 'Anzahl', 'Eingebunden als'], $rows($list, false));
+            $h .= '<h3>' . $this->h((string) $vendor) . ' (' . array_sum(array_column($list, 'count')) . ')</h3>' . $this->table([ADOK_Text::t('Device / model'), ADOK_Text::t('Quantity'), ADOK_Text::t('Integrated as')], $rows($list, false));
         }
         if (!$p['vendors']) {
-            $h .= '<p>Keine Herstellerangaben gefunden.</p>';
+            $h .= '<p>' . ADOK_Text::t('No manufacturer information found.') . '</p>';
         }
         if ($p['unknown']) {
-            $h .= '<h3>Hersteller nicht auslesbar</h3><p>Hier ist nur der Übertragungsweg oder das Modell bekannt. Gerade bei MQTT und Modbus gehören oft viele Instanzen zu einem Gerät.</p>'
-                . $this->table(['Übertragung', 'Gerät / Modell', 'Instanzen', 'Eingebunden als'], $rows($p['unknown'], true));
+            $h .= '<h3>' . ADOK_Text::t('Manufacturer not readable') . '</h3><p>' . ADOK_Text::t('Only the transmission path or the model is known here. With MQTT and Modbus in particular, many instances often belong to one device.') . '</p>'
+                . $this->table([ADOK_Text::t('Transmission'), ADOK_Text::t('Device / model'), ADOK_Text::t('Instances'), ADOK_Text::t('Integrated as')], $rows($p['unknown'], true));
         }
         if ($p['plain']) {
             $names = [];
             foreach ($p['plain'] as $name => $n) {
                 $names[] = $this->h((string) $name) . ($n > 1 ? ' (' . $n . ')' : '');
             }
-            $h .= '<h3>Ohne Herstellerangabe</h3><p>Meist Software-Funktionen und Kacheln: ' . implode(', ', $names) . '.</p>';
+            $h .= '<h3>' . ADOK_Text::t('Without manufacturer information') . '</h3><p>' . ADOK_Text::t('Mostly software functions and tiles: %s.', implode(', ', $names)) . '</p>';
         }
         return $h;
     }
@@ -212,12 +212,12 @@ class ADOK_Renderer
         $cfg = $this->s['instances'][$id]['config'];
         $note = $this->s['instances'][$id]['configNote'] ?? '';
         if ($note !== '') {
-            return '<div class="cfg"><div class="cfgh">Konfiguration ' . $this->ref($id) . '</div><p class="hint">Weggelassen: ' . $this->h($note) . '</p></div>';
+            return '<div class="cfg"><div class="cfgh">' . ADOK_Text::t('Configuration') . ' ' . $this->ref($id) . '</div><p class="hint">' . $this->h(ADOK_Text::t('Omitted: %s', ADOK_Text::t($note))) . '</p></div>';
         }
         if (!$cfg) {
             return '';
         }
-        $h = '<div class="cfg"><div class="cfgh">Konfiguration ' . $this->ref($id) . '</div><table class="kv small">';
+        $h = '<div class="cfg"><div class="cfgh">' . ADOK_Text::t('Configuration') . ' ' . $this->ref($id) . '</div><table class="kv small">';
         foreach ($cfg as $k => $v) {
             $h .= '<tr><th>' . $this->h((string) $k) . '</th><td>' . $this->value($v) . '</td></tr>';
         }
@@ -227,12 +227,17 @@ class ADOK_Renderer
     private function value($v): string
     {
         if (is_bool($v)) {
-            return $v ? 'ja' : 'nein';
+            return $v ? ADOK_Text::t('yes') : ADOK_Text::t('no');
         }
         if (is_array($v)) {
             $v = json_encode($v, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         }
         $v = (string) $v;
+        if ($v === ADOK_SecretFilter::EMPTY) {
+            return $this->h(ADOK_Text::t($v));
+        }
+        // Leere Geheimnisse in Listen stehen im JSON-Text
+        $v = str_replace('"' . ADOK_SecretFilter::EMPTY . '"', '"' . ADOK_Text::t(ADOK_SecretFilter::EMPTY) . '"', $v);
         if ($v === ADOK_SecretFilter::MASK) {
             return '<span class="mask">' . $this->h($v) . '</span>';
         }
@@ -251,14 +256,14 @@ class ADOK_Renderer
             $action = $v['customAction'] > 0 ? $this->ref($v['customAction']) : ($v['action'] > 0 ? $this->ref($v['action']) : '–');
             $rows[] = [
                 $this->ref($id) . '<br><span class="sub">' . $this->h($this->parentPath($id)) . '</span>',
-                $this->h(ADOK_Analyzer::VARIABLE_TYPES[$v['type']] ?? '?'),
-                $this->h($v['customProfile'] !== '' ? $v['customProfile'] . ' (eigenes)' : $v['profile']),
+                $this->h(ADOK_Text::t(ADOK_Analyzer::VARIABLE_TYPES[$v['type']] ?? '?')),
+                $this->h($v['customProfile'] !== '' ? ADOK_Text::t('%s (custom)', $v['customProfile']) : $v['profile']),
                 $action,
-                $v['logged'] ? 'ja' : '–',
+                $v['logged'] ? ADOK_Text::t('yes') : '–',
                 (string) count($this->usedBy[$id] ?? []),
             ];
         }
-        return $rows ? $this->table(['Variable / Ort', 'Typ', 'Profil', 'Aktion', 'Archiv', 'Verwendungen'], $rows) : '<p>Keine Variablen.</p>';
+        return $rows ? $this->table([ADOK_Text::t('Variable / location'), ADOK_Text::t('Type'), ADOK_Text::t('Profile'), ADOK_Text::t('Action'), ADOK_Text::t('Archive'), ADOK_Text::t('Uses')], $rows) : '<p>' . ADOK_Text::t('No variables.') . '</p>';
     }
 
     private function tEvents(): string
@@ -268,19 +273,19 @@ class ADOK_Renderer
         foreach ($s['events'] as $id => $e) {
             $desc = ADOK_Analyzer::describeEvent($e, fn ($x) => $this->nameId($x));
             if ($e['hasConditions']) {
-                $desc .= ' (mit Bedingungen)';
+                $desc = ADOK_Text::t('%s (with conditions)', $desc);
             }
             $target = ADOK_Analyzer::eventTarget($s, $id);
             $rows[] = [
                 $this->ref($id),
-                $this->h(ADOK_Analyzer::EVENT_TYPES[$e['type']] ?? '?'),
+                $this->h(ADOK_Text::t(ADOK_Analyzer::EVENT_TYPES[$e['type']] ?? '?')),
                 $this->h($desc),
-                ($target > 0 ? $this->ref($target, true) : '–') . ($e['actionId'] !== '' ? '<br><span class="sub">' . $this->h($e['actionId']) . '</span>' : '') . ($e['hasInlineCode'] ? '<br><span class="sub">eigener PHP-Code</span>' : ''),
-                $e['active'] ? 'ja' : '<span class="lvl note">nein</span>',
+                ($target > 0 ? $this->ref($target, true) : '–') . ($e['actionId'] !== '' ? '<br><span class="sub">' . $this->h($e['actionId']) . '</span>' : '') . ($e['hasInlineCode'] ? '<br><span class="sub">' . ADOK_Text::t('custom PHP code') . '</span>' : ''),
+                $e['active'] ? ADOK_Text::t('yes') : '<span class="lvl note">' . ADOK_Text::t('no') . '</span>',
                 $this->dt($e['lastRun']) . '<br>' . $this->dt($e['nextRun']),
             ];
         }
-        return $rows ? $this->table(['Ereignis', 'Typ', 'Auslöser', 'Ziel / Aktion', 'Aktiv', 'Letzter / nächster Lauf'], $rows) : '<p>Keine Ereignisse.</p>';
+        return $rows ? $this->table([ADOK_Text::t('Event'), ADOK_Text::t('Type'), ADOK_Text::t('Trigger'), ADOK_Text::t('Target / action'), ADOK_Text::t('Active'), ADOK_Text::t('Last / next run')], $rows) : '<p>' . ADOK_Text::t('No events.') . '</p>';
     }
 
     private function tScripts(): string
@@ -293,13 +298,13 @@ class ADOK_Renderer
                 $this->ref($id) . '<br><span class="sub">' . $this->h($this->parentPath($id)) . '</span>',
                 $this->h($sc['file']),
                 (string) $sc['lines'],
-                $sc['broken'] ? '<span class="lvl err">defekt</span>' : 'ok',
+                $sc['broken'] ? '<span class="lvl err">' . ADOK_Text::t('broken') . '</span>' : ADOK_Text::t('ok'),
                 $this->dt($sc['executed']),
                 $refs ? implode(', ', $refs) : '–',
             ];
         }
-        $note = '<p class="hint">Skriptinhalte werden nicht ausgegeben. „Verwendet“ beruht auf einer Textsuche nach Objekt-IDs im Quelltext: Fehltreffer sind möglich, zur Laufzeit berechnete IDs fehlen.</p>';
-        return $rows ? $note . $this->table(['Skript / Ort', 'Datei', 'Zeilen', 'Status', 'Letzter Lauf', 'Verwendet'], $rows) : '<p>Keine Skripte.</p>';
+        $note = '<p class="hint">' . ADOK_Text::t('Script contents are not included. “Uses” is based on a text search for object IDs in the source code: false hits are possible, IDs calculated at runtime are missing.') . '</p>';
+        return $rows ? $note . $this->table([ADOK_Text::t('Script / location'), ADOK_Text::t('File'), ADOK_Text::t('Lines'), ADOK_Text::t('Status'), ADOK_Text::t('Last run'), ADOK_Text::t('Uses objects')], $rows) : '<p>' . ADOK_Text::t('No scripts.') . '</p>';
     }
 
     private function tDependencies(): string
@@ -315,7 +320,7 @@ class ADOK_Renderer
             }
             $rows[] = [$this->ref($target, true) . '<br><span class="sub">' . $this->h($this->parentPath($target)) . '</span>', implode('<br>', $list)];
         }
-        return $rows ? $this->table(['Objekt', 'Wird verwendet von'], $rows) : '<p>Keine Abhängigkeiten gefunden.</p>';
+        return $rows ? $this->table([ADOK_Text::t('Object'), ADOK_Text::t('Is used by')], $rows) : '<p>' . ADOK_Text::t('No dependencies found.') . '</p>';
     }
 
     private function tArchive(): string
@@ -325,14 +330,14 @@ class ADOK_Renderer
         foreach ($s['archive']['variables'] as $vid => $a) {
             $rows[] = [
                 $this->ref($vid) . '<br><span class="sub">' . $this->h($this->parentPath($vid)) . '</span>',
-                $this->h(ADOK_Analyzer::AGGREGATION[$a['aggregationType']] ?? (string) $a['aggregationType']),
-                $a['visible'] ? 'ja' : 'nein',
+                $this->h(ADOK_Text::t(ADOK_Analyzer::AGGREGATION[$a['aggregationType']] ?? (string) $a['aggregationType'])),
+                $a['visible'] ? ADOK_Text::t('yes') : ADOK_Text::t('no'),
                 $this->d($a['firstTime']) . ' – ' . $this->d($a['lastTime']),
-                $a['recordCount'] > 0 ? number_format($a['recordCount'], 0, ',', '.') : '–',
+                $a['recordCount'] > 0 ? number_format($a['recordCount'], 0, '', ADOK_Text::t(',')) : '–',
             ];
         }
-        $head = $s['archive']['instanceId'] ? '<p>Archive Control: #' . (int) $s['archive']['instanceId'] . '</p>' : '';
-        return $rows ? $head . $this->table(['Variable / Ort', 'Aggregation', 'In Visualisierung', 'Zeitraum', 'Datensätze'], $rows) : '<p>Keine geloggten Variablen.</p>';
+        $head = $s['archive']['instanceId'] ? '<p>' . ADOK_Text::t('Archive Control: #%d', (int) $s['archive']['instanceId']) . '</p>' : '';
+        return $rows ? $head . $this->table([ADOK_Text::t('Variable / location'), ADOK_Text::t('Aggregation'), ADOK_Text::t('In visualization'), ADOK_Text::t('Period'), ADOK_Text::t('Records')], $rows) : '<p>' . ADOK_Text::t('No logged variables.') . '</p>';
     }
 
     private function tLibraries(): string
@@ -341,18 +346,18 @@ class ADOK_Renderer
         foreach ($this->s['libraries'] as $l) {
             $mods = [];
             foreach ($l['modules'] as $m) {
-                $mods[] = $this->h($m['name']) . ' <span class="sub">' . $this->h(ADOK_Analyzer::MODULE_TYPES[$m['type']] ?? '') . ', ' . (int) $m['instances'] . ' Inst.</span>';
+                $mods[] = $this->h($m['name']) . ' <span class="sub">' . $this->h(ADOK_Text::t(ADOK_Analyzer::MODULE_TYPES[$m['type']] ?? '')) . ', ' . ADOK_Text::t('%d inst.', (int) $m['instances']) . '</span>';
             }
             $rows[] = [
                 '<b>' . $this->h($l['name']) . '</b><br><span class="sub">' . $this->h($l['id']) . '</span>',
                 $this->h($l['author']),
-                $this->h($l['version']) . ($l['build'] ? ' <span class="sub">Build ' . (int) $l['build'] . '</span>' : ''),
+                $this->h($l['version']) . ($l['build'] ? ' <span class="sub">' . ADOK_Text::t('Build %d', (int) $l['build']) . '</span>' : ''),
                 $this->d($l['date']),
                 $this->h($l['url']),
                 implode('<br>', $mods),
             ];
         }
-        return $rows ? $this->table(['Bibliothek', 'Autor', 'Version', 'Datum', 'URL', 'Module'], $rows) : '<p>Keine Bibliotheken ermittelt.</p>';
+        return $rows ? $this->table([ADOK_Text::t('Library'), ADOK_Text::t('Author'), ADOK_Text::t('Version'), ADOK_Text::t('Date'), ADOK_Text::t('URL'), ADOK_Text::t('Modules')], $rows) : '<p>' . ADOK_Text::t('No libraries determined.') . '</p>';
     }
 
     private function tTree(): string
@@ -379,7 +384,7 @@ class ADOK_Renderer
             $h = '<ul>';
             foreach ($children[$id] as $c) {
                 $o = $this->s['objects'][$c];
-                $h .= '<li><span class="ot t' . $o['type'] . '">' . $this->h(ADOK_Analyzer::OBJECT_TYPES[$o['type']] ?? '') . '</span> ' . $this->ref($c) . $render($c) . '</li>';
+                $h .= '<li><span class="ot t' . $o['type'] . '">' . $this->h(ADOK_Text::t(ADOK_Analyzer::OBJECT_TYPES[$o['type']] ?? '')) . '</span> ' . $this->ref($c) . $render($c) . '</li>';
             }
             return $h . '</ul>';
         };
@@ -388,13 +393,13 @@ class ADOK_Renderer
 
     private function tFilterLog(): string
     {
-        $h = '<p>Zugangsdaten werden beim Auslesen entfernt und sind in dieser Dokumentation nicht enthalten. Treffer je Regel:</p>';
+        $h = '<p>' . ADOK_Text::t('Credentials are removed while reading and are not contained in this documentation. Hits per rule:') . '</p>';
         $rows = [];
         foreach ($this->s['filterLog'] as $rule => $n) {
-            $rows[] = [$this->h($rule), (string) $n];
+            $rows[] = [$this->h(ADOK_Text::t($rule)), (string) $n];
         }
-        $h .= $rows ? $this->table(['Regel', 'Gefilterte Felder'], $rows) : '<p>Keine Treffer.</p>';
-        return $h . '<p class="hint">Der Filter erkennt Geheimnisse an Formularfeldtyp, Feldname und Wertmuster. Ein Geheimnis in einem unauffällig benannten Feld mit kurzem Wert kann durchrutschen. Vor Weitergabe an Dritte bitte die Konfigurationsblöcke durchsehen.</p>';
+        $h .= $rows ? $this->table([ADOK_Text::t('Rule'), ADOK_Text::t('Filtered fields')], $rows) : '<p>' . ADOK_Text::t('No hits.') . '</p>';
+        return $h . '<p class="hint">' . ADOK_Text::t('The filter recognizes secrets by form field type, field name and value pattern. A secret with a short value in an inconspicuously named field can slip through. Please check the configuration blocks before passing this on to third parties.') . '</p>';
     }
 
     // -------------------------------------------------------------- Betreiber
@@ -405,7 +410,7 @@ class ADOK_Renderer
         foreach ($this->betreiberSections() as [$head, $blocks]) {
             $sec[] = [$head, implode('', array_map(fn ($b) => $this->blockHtml($b), $blocks))];
         }
-        return $this->page('Anlagendokumentation', 'Betreiber-Doku', $sec, '');
+        return $this->page(ADOK_Text::t('System documentation'), ADOK_Text::t('Operator manual'), $sec, '');
     }
 
     /** Gleicher Inhalt wie renderBetreiber() als PDF. $logoOk ist false, wenn das Logo nicht übernommen werden konnte. */
@@ -414,14 +419,15 @@ class ADOK_Renderer
         $b = $this->b;
         $created = $this->d($this->s['meta']['created']);
         $pdf = new ADOK_Pdf(
-            'Anlagendokumentation' . ($b['plant'] !== '' ? ' – ' . $b['plant'] : ''),
-            ($b['plant'] !== '' ? $b['plant'] . ' · ' : '') . 'Betreiber-Doku · ' . $created,
-            (int) $this->s['meta']['created']
+            ADOK_Text::t('System documentation') . ($b['plant'] !== '' ? ' – ' . $b['plant'] : ''),
+            ($b['plant'] !== '' ? $b['plant'] . ' · ' : '') . ADOK_Text::t('Operator manual') . ' · ' . $created,
+            (int) $this->s['meta']['created'],
+            ADOK_Text::t('Page')
         );
         $logo = preg_match('#^data:image/\w+;base64,#', $b['logo'], $m) ? (string) base64_decode(substr($b['logo'], strlen($m[0]))) : '';
         $logoOk = $pdf->brand($logo, $b['company'], trim($b['address'] . "\n" . $b['contact']));
-        $pdf->title('Anlagendokumentation');
-        $meta = [['Anlage', $b['plant']], ['Standort', $b['location']], ['Betreiber', $b['operator']], ['Erstellt am', $created]];
+        $pdf->title(ADOK_Text::t('System documentation'));
+        $meta = [[ADOK_Text::t('System name'), $b['plant']], [ADOK_Text::t('Location'), $b['location']], [ADOK_Text::t('Operator'), $b['operator']], [ADOK_Text::t('Created on'), $created]];
         $pdf->keyValues(array_values(array_filter($meta, fn ($r) => trim((string) $r[1]) !== '')));
         foreach ($this->betreiberSections() as $n => [$head, $blocks]) {
             $pdf->heading(($n + 1) . '  ' . $head);
@@ -469,30 +475,30 @@ class ADOK_Renderer
 
         $since = array_filter(array_column($s['archive']['variables'], 'firstTime'));
         $recorded = count($s['archive']['variables']);
-        $sec = [['Ihre Anlage in Kürze', [
-            ['t' => 'p', 'text' => 'Diese Übersicht zeigt, was Sie in welchem Raum bedienen und ablesen können, was automatisch abläuft und an wen Sie sich bei Störungen wenden.'],
+        $sec = [[ADOK_Text::t('Your system at a glance'), [
+            ['t' => 'p', 'text' => ADOK_Text::t('This overview shows what you can operate and read in which room, what runs automatically and whom to contact in case of faults.')],
             ['t' => 'kv', 'rows' => [
-                [$derived ? 'Bereiche' : 'Räume', (string) count($plan['rooms'])],
-                ['Eingebundene Geräte', (string) count($devices)],
-                ['Aktive Automatiken', (string) count(array_filter($s['events'], fn ($e) => $e['active']))],
-                ['Aufgezeichnete Werte', $recorded . ($since ? ', die ältesten seit ' . $this->d((int) min($since)) : '')],
-                ['Stand', $this->d($s['meta']['created'])],
+                [$derived ? ADOK_Text::t('Areas') : ADOK_Text::t('Rooms'), (string) count($plan['rooms'])],
+                [ADOK_Text::t('Integrated devices'), (string) count($devices)],
+                [ADOK_Text::t('Active automations'), (string) count(array_filter($s['events'], fn ($e) => $e['active']))],
+                [ADOK_Text::t('Recorded values'), $since ? ADOK_Text::t('%d, the oldest since %s', $recorded, $this->d((int) min($since))) : (string) $recorded],
+                [ADOK_Text::t('As of'), $this->d($s['meta']['created'])],
             ]],
-            ['t' => 'p', 'text' => 'Die vollständige Liste aller Geräte und Werte steht in der Technik-Doku Ihres Installateurs.'],
+            ['t' => 'p', 'text' => ADOK_Text::t('The complete list of all devices and values is in the technical manual kept by your installer.')],
         ]]];
 
         $contact = trim($this->b['company'] . "\n" . $this->b['address'] . "\n" . $this->b['contact']);
         if ($contact !== '') {
-            $sec[] = ['Ansprechpartner bei Störungen', [['t' => 'p', 'text' => $contact]]];
+            $sec[] = [ADOK_Text::t('Contact in case of faults'), [['t' => 'p', 'text' => $contact]]];
         }
         if (trim($this->b['notes']) !== '') {
-            $sec[] = ['Hinweise Ihres Installateurs', [['t' => 'p', 'text' => $this->b['notes']]]];
+            $sec[] = [ADOK_Text::t('Notes from your installer'), [['t' => 'p', 'text' => $this->b['notes']]]];
         }
         $faults = $this->faults($plan, $key);
         if ($faults) {
-            $sec[] = ['Derzeit gestört', $faults];
+            $sec[] = [ADOK_Text::t('Currently faulty'), $faults];
         }
-        $sec[] = ['Wenn etwas nicht funktioniert', $this->helpBlocks($contact !== '')];
+        $sec[] = [ADOK_Text::t('If something does not work'), $this->helpBlocks($contact !== '')];
 
         if ($key) {
             $rows = [];
@@ -500,17 +506,17 @@ class ADOK_Renderer
                 $dev = ADOK_Rooms::deviceOf($s, $k['id']);
                 $rows[] = [ADOK_Rooms::clean($this->longName($k['id'])), trim($k['text']) !== '' ? trim($k['text']) : '–', $dev > 0 ? $this->plainStatus($s['instances'][$dev]['status']) : '–'];
             }
-            $sec[] = ['Zentrale Technik', array_merge(
-                $found ? [['t' => 'p', 'text' => 'Diese Geräte wurden anhand ihrer Bezeichnung erkannt.']] : [],
-                [['t' => 'table', 'head' => ['Gerät', 'Beschreibung', 'Zustand'], 'rows' => $rows, 'w' => [30, 45, 25]]]
+            $sec[] = [ADOK_Text::t('Central equipment'), array_merge(
+                $found ? [['t' => 'p', 'text' => ADOK_Text::t('These devices were recognized by their names.')]] : [],
+                [['t' => 'table', 'head' => [ADOK_Text::t('Device'), ADOK_Text::t('Description'), ADOK_Text::t('Condition')], 'rows' => $rows, 'w' => [30, 45, 25]]]
             )];
         }
 
-        $sec[] = [$derived ? 'Bereiche' : 'Räume', $this->roomBlocks($plan, $derived)];
-        $sec[] = ['Automatiken', $this->automationBlocks($plan)];
+        $sec[] = [$derived ? ADOK_Text::t('Areas') : ADOK_Text::t('Rooms'), $this->roomBlocks($plan, $derived)];
+        $sec[] = [ADOK_Text::t('Automations'), $this->automationBlocks($plan)];
         $batteries = $this->batteryBlocks($plan);
         if ($batteries) {
-            $sec[] = ['Geräte mit Batterie', $batteries];
+            $sec[] = [ADOK_Text::t('Devices with a battery'), $batteries];
         }
         return $sec;
     }
@@ -518,14 +524,14 @@ class ADOK_Renderer
     private function helpBlocks(bool $hasContact): array
     {
         return [
-            ['t' => 'table', 'head' => ['Was Sie bemerken', 'Was Sie tun können'], 'w' => [35, 65], 'rows' => [
-                ['Ein einzelnes Gerät reagiert nicht', 'Prüfen, ob es Strom hat. Bei Geräten mit Batterie die Batterie wechseln.'],
-                ['Mehrere Geräte reagieren gleichzeitig nicht', 'Prüfen, ob Strom, Router und Netzwerk in Ordnung sind.'],
-                ['Ein angezeigter Wert ändert sich nicht mehr', 'Das Gerät sendet vermutlich nicht. Stromversorgung oder Batterie prüfen.'],
-                ['Eine Automatik läuft anders als erwartet', 'Im Abschnitt „Automatiken“ nachsehen, wann sie vorgesehen ist.'],
-                ['Die Störung bleibt', 'Installateur informieren' . ($hasContact ? ' (siehe Ansprechpartner)' : '') . '. Hilfreich sind Gerät, Raum und Uhrzeit.'],
+            ['t' => 'table', 'head' => [ADOK_Text::t('What you notice'), ADOK_Text::t('What you can do')], 'w' => [35, 65], 'rows' => [
+                [ADOK_Text::t('A single device does not respond'), ADOK_Text::t('Check whether it has power. Replace the battery if the device has one.')],
+                [ADOK_Text::t('Several devices stop responding at the same time'), ADOK_Text::t('Check that power, router and network are working.')],
+                [ADOK_Text::t('A displayed value no longer changes'), ADOK_Text::t('The device is probably not sending. Check its power supply or battery.')],
+                [ADOK_Text::t('An automation runs differently than expected'), ADOK_Text::t('See the section “Automations” for when it is scheduled.')],
+                [ADOK_Text::t('The fault persists'), $hasContact ? ADOK_Text::t('Inform the installer (see contact). Device, room and time are helpful.') : ADOK_Text::t('Inform the installer. Device, room and time are helpful.')],
             ]],
-            ['t' => 'p', 'text' => 'Arbeiten an der Elektroinstallation gehören in die Hände einer Fachkraft.'],
+            ['t' => 'p', 'text' => ADOK_Text::t('Work on the electrical installation must be left to a qualified electrician.')],
         ];
     }
 
@@ -543,19 +549,19 @@ class ADOK_Renderer
         }
         $rows = [];
         foreach (array_slice($list, 0, self::MAX_BATTERIES) as $b) {
-            $state = $b['level'] !== null ? $b['level'] . ' %' : ($b['low'] ? '' : 'in Ordnung');
+            $state = $b['level'] !== null ? $b['level'] . ' %' : ($b['low'] ? '' : ADOK_Text::t('OK'));
             $rows[] = [
-                ADOK_Rooms::clean($this->name($b['id'])) ?: 'ohne Namen',
+                ADOK_Rooms::clean($this->name($b['id'])) ?: ADOK_Text::t('without name'),
                 implode(', ', $where[$b['id']] ?? []) ?: '–',
-                $b['silent'] ? 'keine Meldung seit ' . $this->d($b['silent']) : ($b['low'] ? ['text' => trim('schwach ' . ($state !== '' ? "($state)" : '')), 'err' => true] : $state),
+                $b['silent'] ? ADOK_Text::t('no message since %s', $this->d($b['silent'])) : ($b['low'] ? ['text' => $state !== '' ? ADOK_Text::t('low (%s)', $state) : ADOK_Text::t('low'), 'err' => true] : $state),
             ];
         }
         $out = [
-            ['t' => 'p', 'text' => 'Stand der Batterien am ' . $this->d($this->s['meta']['created']) . ', die niedrigsten zuerst. Den aktuellen Stand zeigt die Anlage selbst.'],
-            ['t' => 'table', 'head' => ['Gerät', 'Raum', 'Batterie'], 'rows' => $rows, 'w' => [45, 33, 22]],
+            ['t' => 'p', 'text' => ADOK_Text::t('Battery levels as of %s, lowest first. The system itself shows the current level.', $this->d($this->s['meta']['created']))],
+            ['t' => 'table', 'head' => [ADOK_Text::t('Device'), ADOK_Text::t('Room'), ADOK_Text::t('Battery')], 'rows' => $rows, 'w' => [45, 33, 22]],
         ];
         if (count($list) > count($rows)) {
-            $out[] = ['t' => 'p', 'text' => count($list) - count($rows) . ' weitere Geräte mit Batterie stehen in der Technik-Doku.'];
+            $out[] = ['t' => 'p', 'text' => ADOK_Text::t('%d more devices with a battery are listed in the technical manual.', count($list) - count($rows))];
         }
         return $out;
     }
@@ -564,11 +570,14 @@ class ADOK_Renderer
     private function roomBlocks(array $plan, bool $derived): array
     {
         if (!$plan['rooms']) {
-            return [['t' => 'p', 'text' => 'Es sind keine Räume mit Geräten hinterlegt.']];
+            return [['t' => 'p', 'text' => ADOK_Text::t('No rooms with devices are defined.')]];
         }
         $blocks = [];
         if ($plan['common']) {
-            $blocks[] = ['t' => 'p', 'text' => 'In den meisten Räumen vorhanden: ' . $this->listing($plan['common']) . '.'];
+            $blocks[] = ['t' => 'p', 'text' => ADOK_Text::t('Present in most rooms: %s.', $this->listing($plan['common']))];
+        }
+        if (array_filter($plan['rooms'], fn ($r) => array_filter($r['items'], fn ($i) => $i['socket']))) {
+            $blocks[] = ['t' => 'p', 'text' => ADOK_Text::t('“Socket” only switches the power for the connected device. The device itself is still operated directly. Switching off interrupts whatever it is doing.')];
         }
         if (array_sum(array_map(fn ($r) => count($r['items']), $plan['rooms'])) <= self::MAX_DETAILED) {
             return array_merge($blocks, $this->roomDetails($plan['rooms']));
@@ -583,9 +592,9 @@ class ADOK_Renderer
         }
         foreach ($floors as $floor => $rows) {
             if (count($floors) > 1 || $floor !== '') {
-                $blocks[] = ['t' => 'h', 'text' => (string) $floor !== '' ? (string) $floor : 'Ohne Zuordnung'];
+                $blocks[] = ['t' => 'h', 'text' => (string) $floor !== '' ? (string) $floor : ADOK_Text::t('Not assigned')];
             }
-            $blocks[] = ['t' => 'table', 'head' => [$derived ? 'Bereich' : 'Raum', 'Bedienen', 'Ablesen und überwachen'], 'rows' => $rows, 'w' => [20, 40, 40]];
+            $blocks[] = ['t' => 'table', 'head' => [$derived ? ADOK_Text::t('Area') : ADOK_Text::t('Room'), ADOK_Text::t('Operate'), ADOK_Text::t('Read and monitor')], 'rows' => $rows, 'w' => [20, 40, 40]];
         }
         return $blocks;
     }
@@ -599,13 +608,14 @@ class ADOK_Renderer
         $blocks = [];
         foreach ($floors as $floor => $list) {
             if (count($floors) > 1 || $floor !== '') {
-                $blocks[] = ['t' => 'h', 'text' => (string) $floor !== '' ? (string) $floor : 'Ohne Zuordnung'];
+                $blocks[] = ['t' => 'h', 'text' => (string) $floor !== '' ? (string) $floor : ADOK_Text::t('Not assigned')];
             }
             foreach ($list as $r) {
                 $items = $r['items'];
-                usort($items, fn ($a, $b) => $b['control'] <=> $a['control']); // Bedienbares zuerst, sonst Reihenfolge der Konsole
-                $blocks[] = ['t' => 'table', 'head' => [$r['name'], 'Art', 'Bedeutung'], 'w' => [34, 16, 50],
-                    'rows' => array_map(fn ($i) => [$i['label'], $i['control'] ? 'Bedienen' : 'Ablesen', ADOK_Guide::meaning($this->s, $i)], $items)];
+                $rank = fn ($i) => !$i['control'] ? 2 : ($i['socket'] ? 1 : 0);
+                usort($items, fn ($a, $b) => $rank($a) <=> $rank($b)); // Bedienbares, Steckdosen, Anzeigen; sonst Reihenfolge der Konsole
+                $blocks[] = ['t' => 'table', 'head' => [$r['name'], ADOK_Text::t('Kind'), ADOK_Text::t('Meaning')], 'w' => [34, 16, 50],
+                    'rows' => array_map(fn ($i) => [$i['label'], $i['socket'] ? ADOK_Text::t('Socket') : ($i['control'] ? ADOK_Text::t('Operate') : ADOK_Text::t('Read')), ADOK_Guide::meaning($this->s, $i)], $items)];
             }
         }
         return $blocks;
@@ -613,10 +623,10 @@ class ADOK_Renderer
 
     private function listing(array $items): string
     {
-        $names = array_values(array_unique(array_column($items, 'label')));
+        $names = array_values(array_unique(array_map(fn ($i) => $i['socket'] ? ADOK_Text::t('%s (socket)', $i['label']) : $i['label'], $items)));
         $more = count($names) - self::MAX_ITEMS;
         // Ein einzelner überzähliger Eintrag ist kürzer als der Hinweis darauf
-        return $names ? implode(', ', $more > 1 ? array_slice($names, 0, self::MAX_ITEMS) : $names) . ($more > 1 ? " und $more weitere" : '') : '–';
+        return $names ? implode(', ', $more > 1 ? array_slice($names, 0, self::MAX_ITEMS) : $names) . ($more > 1 ? ' ' . ADOK_Text::t('and %d more', $more) : '') : '–';
     }
 
     /** Gestörte Geräte, die der Betreiber aus den Räumen oder der zentralen Technik kennt. */
@@ -629,10 +639,10 @@ class ADOK_Renderer
             }
         }
         foreach ($plan['common'] as $i) {
-            $where[$i['device']][] = 'mehrere Räume';
+            $where[$i['device']][] = ADOK_Text::t('several rooms');
         }
         foreach ($key as $k) {
-            $where[ADOK_Rooms::deviceOf($this->s, $k['id'])][] = 'Zentrale Technik';
+            $where[ADOK_Rooms::deviceOf($this->s, $k['id'])][] = ADOK_Text::t('Central equipment');
         }
         $rows = [];
         foreach ($where as $dev => $places) {
@@ -641,9 +651,9 @@ class ADOK_Renderer
             }
         }
         $more = count($rows) - self::MAX_FAULTS;
-        $out = $rows ? [['t' => 'table', 'head' => ['Gerät', 'Ort', 'Zustand'], 'rows' => array_slice($rows, 0, self::MAX_FAULTS), 'w' => [36, 28, 36]]] : [];
+        $out = $rows ? [['t' => 'table', 'head' => [ADOK_Text::t('Device'), ADOK_Text::t('Place'), ADOK_Text::t('Condition')], 'rows' => array_slice($rows, 0, self::MAX_FAULTS), 'w' => [36, 28, 36]]] : [];
         if ($more > 0) {
-            $out[] = ['t' => 'p', 'text' => $more . ' weitere gestörte Geräte stehen in der Technik-Doku.'];
+            $out[] = ['t' => 'p', 'text' => ADOK_Text::t('%d more faulty devices are listed in the technical manual.', $more)];
         }
         return $out;
     }
@@ -675,12 +685,13 @@ class ADOK_Renderer
             // Objekt-IDs im Namen, z. B. „bei Änderung Markise (46492)“, sagen dem Betreiber nichts
             $name = trim((string) preg_replace_callback('/\s*[(#]?\b(\d{5})\b\)?/', fn ($m) => isset($this->s['objects'][(int) $m[1]]) ? '' : $m[0], ADOK_Rooms::clean($this->name($id))));
             $affects = $target > 0 && isset($this->s['objects'][$target]) ? $say($target) : '';
-            $when = ADOK_Analyzer::describeEvent(['scheduleActions' => $plans($e['scheduleActions'])] + $e, fn ($x) => '„' . $say($x) . '“');
-            $times = $e['type'] === 2 ? ADOK_Guide::schedule($e) : '';
+            $when = ADOK_Analyzer::describeEvent(['scheduleActions' => $plans($e['scheduleActions'])] + $e, fn ($x) => ADOK_Text::t('“%s”', $say($x)));
+            $busy = false;
+            $times = $e['type'] === 2 ? ADOK_Guide::schedule($e, $busy) : '';
             if ($times !== '') {
-                $when = strpos($times, 'mehrmals') === false ? 'Wochenplan – ' . $times : $when . ' – ' . $times;
+                $when = $busy ? $when . ' – ' . $times : ADOK_Text::t('Weekly schedule – %s', $times);
             }
-            $row = [$name !== '' ? $name : 'ohne Namen', $when, $affects !== '' ? $affects : '–'];
+            $row = [$name !== '' ? $name : ADOK_Text::t('without name'), $when, $affects !== '' ? $affects : '–'];
             if ($e['type'] === 2 || ($e['type'] === 1 && $e['timeType'] === 0)) {
                 $time[implode('|', $row)] = $row; // Gleiches nur einmal
                 $shown++;
@@ -690,17 +701,20 @@ class ADOK_Renderer
             }
         }
         if (!$active) {
-            return [['t' => 'p', 'text' => 'Es sind keine Automatiken aktiv.']];
+            return [['t' => 'p', 'text' => ADOK_Text::t('No automations are active.')]];
         }
-        $byName = fn ($a, $b) => [$a[0] === 'ohne Namen', mb_strtolower($a[0])] <=> [$b[0] === 'ohne Namen', mb_strtolower($b[0])];
+        $noName = ADOK_Text::t('without name');
+        $byName = fn ($a, $b) => [$a[0] === $noName, mb_strtolower($a[0])] <=> [$b[0] === $noName, mb_strtolower($b[0])];
         usort($time, $byName);
         usort($room, $byName);
         $all = array_merge($time, $room);
         $rows = array_slice($all, 0, self::MAX_AUTOMATIONS);
-        $out = $rows ? [['t' => 'table', 'head' => ['Automatik', 'Wann', 'Betrifft'], 'rows' => $rows, 'w' => [28, 42, 30]]] : [];
+        $out = $rows ? [['t' => 'table', 'head' => [ADOK_Text::t('Automation'), ADOK_Text::t('When'), ADOK_Text::t('Affects')], 'rows' => $rows, 'w' => [28, 42, 30]]] : [];
         $rest = $active - $shown + count($all) - count($rows);
         if ($rest > 0) {
-            $out[] = ['t' => 'p', 'text' => ($rest === 1 ? 'Eine weitere Automatik läuft' : "$rest weitere Automatiken laufen") . ' im Hintergrund, zum Beispiel regelmäßige Abfragen. Einzelheiten stehen in der Technik-Doku.'];
+            $out[] = ['t' => 'p', 'text' => $rest === 1
+                ? ADOK_Text::t('One more automation runs in the background, for example regular queries. Details are in the technical manual.')
+                : ADOK_Text::t('%d more automations run in the background, for example regular queries. Details are in the technical manual.', $rest)];
         }
         return $out;
     }
@@ -709,15 +723,15 @@ class ADOK_Renderer
     private function plainStatus(int $status)
     {
         if ($status === 102) {
-            return 'in Betrieb';
+            return ADOK_Text::t('in operation');
         }
         if ($status === 104) {
-            return 'abgeschaltet';
+            return ADOK_Text::t('switched off');
         }
         if ($status >= 200) {
-            return ['text' => 'Störung – bitte Installateur informieren', 'err' => true];
+            return ['text' => ADOK_Text::t('Fault – please inform the installer'), 'err' => true];
         }
-        return 'wird eingerichtet';
+        return ADOK_Text::t('being set up');
     }
 
     // ------------------------------------------------------------ Vergleich
@@ -725,19 +739,19 @@ class ADOK_Renderer
     /** @param array $diff Ergebnis aus ADOK_Differ::diff() */
     public function renderDiff(array $diff): string
     {
-        $sum = '<table class="kv"><tr><th>Übergabestand</th><td>' . $this->h($this->dt($diff['oldCreated'])) . '</td></tr>'
-            . '<tr><th>Aktueller Stand</th><td>' . $this->h($this->dt($diff['newCreated'])) . '</td></tr>'
-            . '<tr><th>Neu</th><td>' . count($diff['added']) . '</td></tr>'
-            . '<tr><th>Entfernt</th><td>' . count($diff['removed']) . '</td></tr>'
-            . '<tr><th>Geändert</th><td>' . count($diff['changed']) . '</td></tr>'
-            . '<tr><th>Module geändert</th><td>' . count($diff['libraries']) . '</td></tr></table>';
+        $sum = '<table class="kv"><tr><th>' . ADOK_Text::t('Handover state') . '</th><td>' . $this->h($this->dt($diff['oldCreated'])) . '</td></tr>'
+            . '<tr><th>' . ADOK_Text::t('Current state') . '</th><td>' . $this->h($this->dt($diff['newCreated'])) . '</td></tr>'
+            . '<tr><th>' . ADOK_Text::t('New') . '</th><td>' . count($diff['added']) . '</td></tr>'
+            . '<tr><th>' . ADOK_Text::t('Removed') . '</th><td>' . count($diff['removed']) . '</td></tr>'
+            . '<tr><th>' . ADOK_Text::t('Changed') . '</th><td>' . count($diff['changed']) . '</td></tr>'
+            . '<tr><th>' . ADOK_Text::t('Modules changed') . '</th><td>' . count($diff['libraries']) . '</td></tr></table>';
         if (!$diff['added'] && !$diff['removed'] && !$diff['changed'] && !$diff['libraries']) {
-            $sum .= '<p><b>Keine Änderungen seit dem Übergabestand.</b></p>';
+            $sum .= '<p><b>' . ADOK_Text::t('No changes since the handover state.') . '</b></p>';
         }
         $objRows = function (array $list): array {
             $rows = [];
             foreach ($list as $o) {
-                $rows[] = [$this->h($o['name']) . ' <span class="id">#' . (int) $o['id'] . '</span>', $this->h(ADOK_Analyzer::OBJECT_TYPES[$o['type']] ?? ''), $this->h($o['location'])];
+                $rows[] = [$this->h($o['name']) . ' <span class="id">#' . (int) $o['id'] . '</span>', $this->h(ADOK_Text::t(ADOK_Analyzer::OBJECT_TYPES[$o['type']] ?? '')), $this->h($o['location'])];
             }
             return $rows;
         };
@@ -747,21 +761,21 @@ class ADOK_Renderer
             foreach ($c['changes'] as $ch) {
                 $lines[] = '<b>' . $this->h($ch['field']) . ':</b> ' . $this->value($ch['old']) . ' → ' . $this->value($ch['new']);
             }
-            $chRows[] = [$this->h($c['name']) . ' <span class="id">#' . (int) $c['id'] . '</span><br><span class="sub">' . $this->h(ADOK_Analyzer::OBJECT_TYPES[$c['type']] ?? '') . '</span>', implode('<br>', $lines)];
+            $chRows[] = [$this->h($c['name']) . ' <span class="id">#' . (int) $c['id'] . '</span><br><span class="sub">' . $this->h(ADOK_Text::t(ADOK_Analyzer::OBJECT_TYPES[$c['type']] ?? '')) . '</span>', implode('<br>', $lines)];
         }
         $libRows = [];
         foreach ($diff['libraries'] as $l) {
             $libRows[] = [$this->h($l['name']), $this->h($l['old']), $this->h($l['new'])];
         }
         $sec = [
-            ['Zusammenfassung', $sum],
-            ['Geänderte Objekte', $chRows ? $this->table(['Objekt', 'Änderung'], $chRows) : '<p>Keine.</p>'],
-            ['Neue Objekte', $diff['added'] ? $this->table(['Objekt', 'Typ', 'Ort'], $objRows($diff['added'])) : '<p>Keine.</p>'],
-            ['Entfernte Objekte', $diff['removed'] ? $this->table(['Objekt', 'Typ', 'Ort'], $objRows($diff['removed'])) : '<p>Keine.</p>'],
-            ['Module', $libRows ? $this->table(['Bibliothek', 'Übergabestand', 'Aktuell'], $libRows) : '<p>Keine Änderungen.</p>'],
+            [ADOK_Text::t('Summary'), $sum],
+            [ADOK_Text::t('Changed objects'), $chRows ? $this->table([ADOK_Text::t('Object'), ADOK_Text::t('Change')], $chRows) : '<p>' . ADOK_Text::t('None.') . '</p>'],
+            [ADOK_Text::t('New objects'), $diff['added'] ? $this->table([ADOK_Text::t('Object'), ADOK_Text::t('Type'), ADOK_Text::t('Place')], $objRows($diff['added'])) : '<p>' . ADOK_Text::t('None.') . '</p>'],
+            [ADOK_Text::t('Removed objects'), $diff['removed'] ? $this->table([ADOK_Text::t('Object'), ADOK_Text::t('Type'), ADOK_Text::t('Place')], $objRows($diff['removed'])) : '<p>' . ADOK_Text::t('None.') . '</p>'],
+            [ADOK_Text::t('Modules'), $libRows ? $this->table([ADOK_Text::t('Library'), ADOK_Text::t('Handover state'), ADOK_Text::t('Current')], $libRows) : '<p>' . ADOK_Text::t('No changes.') . '</p>'],
         ];
-        $sec[] = ['Hinweis', '<p class="hint">Geänderte Zugangsdaten sind nicht erkennbar, weil sie nicht gespeichert werden. Skriptänderungen werden über eine Prüfsumme erkannt, der Inhalt wird nicht verglichen.</p>'];
-        return $this->page('Änderungsbericht', 'Änderungen seit Übergabe', $sec, 'Vertraulich – für Installateur und Fachpersonal');
+        $sec[] = [ADOK_Text::t('Note'), '<p class="hint">' . ADOK_Text::t('Changed credentials cannot be detected because they are not stored. Script changes are detected by a checksum, the content is not compared.') . '</p>'];
+        return $this->page(ADOK_Text::t('Change report'), ADOK_Text::t('Changes since handover'), $sec, ADOK_Text::t('Confidential – for installers and qualified personnel'));
     }
 
     // --------------------------------------------------------------- Helfer
@@ -778,7 +792,7 @@ class ADOK_Renderer
             $body .= '<section id="s' . $no . '"><h2>' . $no . '&nbsp; ' . $this->h($head) . '</h2>' . $html . '</section>';
         }
         $meta = [];
-        foreach (['Anlage' => $b['plant'], 'Standort' => $b['location'], 'Betreiber' => $b['operator'], 'Erstellt am' => $created] as $k => $v) {
+        foreach ([ADOK_Text::t('System name') => $b['plant'], ADOK_Text::t('Location') => $b['location'], ADOK_Text::t('Operator') => $b['operator'], ADOK_Text::t('Created on') => $created] as $k => $v) {
             if (trim((string) $v) !== '') {
                 $meta[] = '<tr><th>' . $this->h($k) . '</th><td>' . nl2br($this->h((string) $v)) . '</td></tr>';
             }
@@ -787,17 +801,17 @@ class ADOK_Renderer
         $company = trim($b['company']) !== '' ? '<div class="company"><b>' . $this->h($b['company']) . '</b><br>' . nl2br($this->h(trim($b['address'] . "\n" . $b['contact']))) . '</div>' : '';
         $footer = trim(($b['plant'] !== '' ? $b['plant'] . ' · ' : '') . $short . ' · ' . $created);
 
-        return '<!DOCTYPE html><html lang="de"><head><meta charset="utf-8">'
+        return '<!DOCTYPE html><html lang="' . ADOK_Text::t('en') . '"><head><meta charset="utf-8">'
             . '<meta name="viewport" content="width=device-width, initial-scale=1">'
             . '<meta name="robots" content="noindex">'
             . '<title>' . $this->h($title . ($b['plant'] !== '' ? ' – ' . $b['plant'] : '')) . '</title>'
             . '<style>' . $this->css($footer) . '</style></head><body>'
-            . '<div class="toolbar"><button onclick="window.print()">Drucken / als PDF speichern</button></div>'
+            . '<div class="toolbar"><button onclick="window.print()">' . ADOK_Text::t('Print / save as PDF') . '</button></div>'
             . '<header class="cover"><div class="brand">' . $logo . $company . '</div>'
             . '<h1>' . $this->h($title) . '</h1>'
             . ($classification !== '' ? '<p class="class">' . $this->h($classification) . '</p>' : '')
             . '<table class="kv">' . implode('', $meta) . '</table>'
-            . '<nav><h2 class="toch">Inhalt</h2><ol>' . $toc . '</ol></nav></header>'
+            . '<nav><h2 class="toch">' . ADOK_Text::t('Contents') . '</h2><ol>' . $toc . '</ol></nav></header>'
             . '<main>' . $body . '</main>'
             . '</body></html>';
     }
@@ -806,6 +820,7 @@ class ADOK_Renderer
     {
         // CSS-Zeichenkette: nur unkritische Zeichen, damit weder die Zeichenkette noch <style> verlassen werden kann
         $footerCss = (string) preg_replace('/[^\p{L}\p{N} .,·:\-–\/()]/u', '', $footer);
+        $page = (string) preg_replace('/[^\p{L} ]/u', '', ADOK_Text::t('Page'));
         return <<<CSS
 :root{--ink:#1c2430;--mute:#5d6875;--line:#d5dae0;--soft:#f3f5f7;--accent:#0b5c8a;--err:#b3261e;--note:#8a5a00}
 *{box-sizing:border-box}
@@ -843,7 +858,7 @@ table.small{font-size:11.5px;min-width:0;width:100%}
 .tree>ul{border:0;padding-left:0}
 .tree li{margin:2px 0;font-size:12.5px}
 .ot{display:inline-block;min-width:70px;color:var(--mute);font-size:11px}
-@page{size:A4;margin:16mm 14mm 18mm;@bottom-left{content:"$footerCss";font:8pt system-ui,Arial,sans-serif;color:#5d6875}@bottom-right{content:"Seite " counter(page) " / " counter(pages);font:8pt system-ui,Arial,sans-serif;color:#5d6875}}
+@page{size:A4;margin:16mm 14mm 18mm;@bottom-left{content:"$footerCss";font:8pt system-ui,Arial,sans-serif;color:#5d6875}@bottom-right{content:"$page " counter(page) " / " counter(pages);font:8pt system-ui,Arial,sans-serif;color:#5d6875}}
 @media print{
 html{font-size:10pt}
 body{padding:0;max-width:none}
@@ -874,19 +889,19 @@ CSS;
 
     private function h(string $s): string
     {
-        return htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        return htmlspecialchars(str_replace(ADOK_SecretFilter::MASK, ADOK_Text::t(ADOK_SecretFilter::MASK), $s), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     }
 
     private function name(int $id): string
     {
-        return (string) ($this->s['objects'][$id]['name'] ?? ('Objekt ' . $id));
+        return (string) ($this->s['objects'][$id]['name'] ?? ADOK_Text::t('Object %d', $id));
     }
 
     /** „Elternname – Name“ für Variablen, sonst Name. Ohne ID. */
     private function longName(int $id): string
     {
         if (!isset($this->s['objects'][$id])) {
-            return 'nicht mehr vorhandenes Objekt';
+            return ADOK_Text::t('object no longer present');
         }
         $o = $this->s['objects'][$id];
         $p = $o['parent'];
@@ -898,17 +913,17 @@ CSS;
 
     private function nameId(int $id): string
     {
-        return isset($this->s['objects'][$id]) ? '„' . $this->longName($id) . '“ #' . $id : '#' . $id . ' (nicht vorhanden)';
+        return isset($this->s['objects'][$id]) ? ADOK_Text::t('“%s”', $this->longName($id)) . ' #' . $id : ADOK_Text::t('%s (not present)', '#' . $id);
     }
 
     /** Name mit ID als HTML. $withType setzt den Objekttyp davor. */
     private function ref(int $id, bool $withType = false): string
     {
         if (!isset($this->s['objects'][$id])) {
-            return '<span class="id">#' . $id . '</span> <span class="sub">(nicht im Umfang)</span>';
+            return '<span class="id">#' . $id . '</span> <span class="sub">' . ADOK_Text::t('(out of scope)') . '</span>';
         }
         $o = $this->s['objects'][$id];
-        $type = $withType ? '<span class="sub">' . $this->h(ADOK_Analyzer::OBJECT_TYPES[$o['type']] ?? '') . '</span> ' : '';
+        $type = $withType ? '<span class="sub">' . $this->h(ADOK_Text::t(ADOK_Analyzer::OBJECT_TYPES[$o['type']] ?? '')) . '</span> ' : '';
         return $type . $this->h($o['name']) . ' <span class="id">#' . $id . '</span>';
     }
 
@@ -932,11 +947,11 @@ CSS;
 
     private function dt(int $ts): string
     {
-        return $ts > 0 ? date('d.m.Y H:i', $ts) : '–';
+        return $ts > 0 ? date(ADOK_Text::t('Y-m-d H:i'), $ts) : '–';
     }
 
     private function d(int $ts): string
     {
-        return $ts > 0 ? date('d.m.Y', $ts) : '–';
+        return $ts > 0 ? date(ADOK_Text::t('Y-m-d'), $ts) : '–';
     }
 }

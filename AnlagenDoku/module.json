@@ -2,14 +2,13 @@
     "id": "{5BC93252-CA15-4BEA-B3C4-9490AF90BAB5}",
     "name": "AnlagenDoku",
     "type": 3,
-    "vendor": "DG65",
+    "vendor": "",
     "aliases": [
-        "Anlagendokumentation",
-        "Anlagendoku-Generator"
+        "DG65-Toolkit Anlagendoku"
     ],
     "parentRequirements": [],
     "childRequirements": [],
     "implemented": [],
     "prefix": "ADOK",
-    "url": ""
+    "url": "https://github.com/DG65/AnlagenDoku"
 }

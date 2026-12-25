@@ -15,8 +15,14 @@ class ADOK_Rooms
     private const COMMON_MIN = 3;
 
     /** Einstellungen, die ein Gerät mitbringt, die im Alltag aber niemand bedient */
-    private const TECHNICAL = '/^(daten \\(|sicherung \\(|schalte alle|kindersicherung|anzeigemodus|countdown|zustand nach|gui |input source|surround)/iu';
-    private const SWITCH_NAME = '/^(status|schaltvariable|power|betrieb|ein\/aus|schalter)$/iu';
+    private const TECHNICAL = '/^(daten \\(|sicherung \\(|schalte alle|kindersicherung|anzeigemodus|countdown|zustand nach|gui |input source|surround|data \\(|child lock|display mode|power-on)/iu';
+    private const SWITCH_NAME = '/^(status|schaltvariable|power|betrieb|ein\/aus|schalter|state|on\/off|switch)$/iu';
+
+    /** Eine Steckdose mit Messung liefert Leistung und Energie. Lampen mit Messung sind keine Steckdosen. */
+    private const POWER = '/^(wirk)?leistung|^(active )?power$/iu';
+    private const ENERGY = '/^(wirk)?energie|^(strom)?verbrauch|^(active )?energy|^consumption/iu';
+    private const SOCKET_NAME = '/steckdose|zwischenstecker|\\bplug\\b|\\bsocket\\b|\\boutlet\\b/iu';
+    private const NO_SOCKET = '/licht|lampe|leuchte|beleuchtung|jalousie|rollladen|rollo|markise|\\blights?\\b|\\blamps?\\b|\\bblinds?\\b|shutter|awning/iu';
 
     /** Räume aus den Verträgen der Raumstruktur-Instanzen (RAUM_GetStructure). */
     public static function fromStructures(array $s, array $structures): array
@@ -61,7 +67,7 @@ class ADOK_Rooms
                 $single[] = ['floor' => '', 'name' => $name, 'id' => $c];
                 continue;
             }
-            $floors[] = ['floor' => $name, 'name' => 'Allgemein', 'id' => $c, 'flat' => true];
+            $floors[] = ['floor' => $name, 'name' => ADOK_Text::t('General'), 'id' => $c, 'flat' => true];
             foreach ($sub as $r) {
                 $floors[] = ['floor' => $name, 'name' => self::clean($s['objects'][$r]['name']), 'id' => $r];
             }
@@ -73,7 +79,8 @@ class ADOK_Rooms
      * Ausstattung je Raum. Leere Räume entfallen.
      *
      * @return array{rooms: array, common: array} rooms: je Raum zusätzlich 'items'; common: Einträge, die in den meisten Räumen vorkommen
-     *         Eintrag: ['label', 'target' => Objekt, 'device' => Instanz oder 0, 'control' => bedienbar, 'controls' => bedienbare Werte einer Instanz, 'switch' => lässt sich ein- und ausschalten]
+     *         Eintrag: ['label', 'target' => Objekt, 'device' => Instanz oder 0, 'control' => bedienbar, 'controls' => bedienbare Werte einer Instanz, 'switch' => lässt sich ein- und ausschalten,
+     *         'socket' => schaltet nur den Strom für ein angeschlossenes Gerät]
      */
     public static function equip(array $s, array $rooms): array
     {
@@ -101,7 +108,9 @@ class ADOK_Rooms
                     }
                     $item = self::item($s, $kids, $id);
                     if ($item !== null) {
-                        $items[$item['label']] = isset($items[$item['label']]) && $items[$item['label']]['control'] ? $items[$item['label']] : $item;
+                        // Gerät und Steckdose davor heißen oft gleich, beide gehören in die Doku
+                        $key = $item['label'] . ($item['socket'] ? '|socket' : '');
+                        $items[$key] = isset($items[$key]) && $items[$key]['control'] ? $items[$key] : $item;
                     }
                 }
             }
@@ -172,16 +181,20 @@ class ADOK_Rooms
                     if ($cn === '' || $s['objects'][$c]['hidden'] || !self::hasAction($s, $c) || preg_match(self::TECHNICAL, $cn)) {
                         continue;
                     }
-                    if ($s['variables'][$c]['type'] === 0 && preg_match(self::SWITCH_NAME, $cn)) {
+                    if (($s['variables'][$c]['type'] === 0 && preg_match(self::SWITCH_NAME, $cn)) || mb_strtolower($cn) === 'spannungsversorgung') {
                         $switch = true;
                     } else {
                         $controls[] = $cn;
                     }
                 }
+                if ($switch) {
+                    $controls = array_values(array_diff($controls, ['Status'])); // sagt neben dem Schalter nichts
+                }
                 $control = $switch || $controls !== [];
                 break;
             case 2:
-                $control = self::hasAction($s, $target);
+                // „Daten (Boolean)“ eines Rauchmelders ist technisch schaltbar, zu bedienen gibt es dort nichts
+                $control = self::hasAction($s, $target) && !preg_match(self::TECHNICAL, $name);
                 $parent = $s['objects'][$t['parent']] ?? null;
                 if ($parent && $parent['type'] === 1) {
                     $name = trim(self::clean($parent['name']) . ' – ' . $name, ' –');
@@ -200,7 +213,20 @@ class ADOK_Rooms
                 return null;
         }
         $label = $label !== '' ? $label : $name;
-        return $label === '' ? null : ['label' => $label, 'target' => $target, 'device' => self::deviceOf($s, $target), 'control' => $control, 'controls' => $controls, 'switch' => $switch];
+        $device = self::deviceOf($s, $target);
+        $isSwitch = $t['type'] === 1 ? $switch && !$controls : $t['type'] === 2 && $control && $s['variables'][$target]['type'] === 0;
+        $socket = $isSwitch && $device > 0 && !preg_match(self::NO_SOCKET, $label . ' ' . $s['objects'][$device]['name']) && self::isSocket($s, $kids, $device);
+        return $label === '' ? null : ['label' => $label, 'target' => $target, 'device' => $device, 'control' => $control, 'controls' => $controls, 'switch' => $switch, 'socket' => $socket];
+    }
+
+    /** Schaltet die Instanz nur den Strom? Erkennbar am Namen oder an der eigenen Messung von Leistung und Energie. */
+    private static function isSocket(array $s, array $kids, int $device): bool
+    {
+        if (preg_match(self::SOCKET_NAME, $s['objects'][$device]['name'] . ' ' . $s['instances'][$device]['moduleName'])) {
+            return true;
+        }
+        $names = array_map(fn ($c) => self::clean($s['objects'][$c]['name']), array_filter($kids[$device] ?? [], fn ($c) => in_array($s['variables'][$c]['type'] ?? -1, [1, 2], true)));
+        return preg_grep(self::POWER, $names) && preg_grep(self::ENERGY, $names);
     }
 
     private static function hasAction(array $s, int $id): bool

@@ -30,13 +30,13 @@ class ADOK_Differ
             $n = $new['objects'][$id];
             $ch = [];
             if ($o['name'] !== $n['name']) {
-                $ch[] = ['field' => 'Name', 'old' => $o['name'], 'new' => $n['name']];
+                $ch[] = ['field' => ADOK_Text::t('Name'), 'old' => $o['name'], 'new' => $n['name']];
             }
             if ($o['parent'] !== $n['parent']) {
-                $ch[] = ['field' => 'Ort', 'old' => self::dir($o['location']), 'new' => self::dir($n['location'])];
+                $ch[] = ['field' => ADOK_Text::t('Place'), 'old' => self::dir($o['location']), 'new' => self::dir($n['location'])];
             }
             if ($o['type'] !== $n['type']) {
-                $ch[] = ['field' => 'Objekttyp', 'old' => $o['type'], 'new' => $n['type']];
+                $ch[] = ['field' => ADOK_Text::t('Object type'), 'old' => $o['type'], 'new' => $n['type']];
             } else {
                 $ch = array_merge($ch, self::details($old, $new, (int) $id, (int) $o['type']));
             }
@@ -49,8 +49,8 @@ class ADOK_Differ
         foreach ($ids as $lid) {
             $o = $old['libraries'][$lid] ?? null;
             $n = $new['libraries'][$lid] ?? null;
-            $ov = $o ? self::libVersion($o) : 'nicht installiert';
-            $nv = $n ? self::libVersion($n) : 'entfernt';
+            $ov = $o ? self::libVersion($o) : ADOK_Text::t('not installed');
+            $nv = $n ? self::libVersion($n) : ADOK_Text::t('removed');
             if ($ov !== $nv) {
                 $res['libraries'][] = ['name' => ($n ?? $o)['name'], 'old' => $ov, 'new' => $nv];
             }
@@ -60,13 +60,13 @@ class ADOK_Differ
 
     private static function libVersion(array $l): string
     {
-        return trim($l['version'] . ($l['build'] ? ' Build ' . $l['build'] : '') . ($l['date'] ? ' vom ' . date('d.m.Y', (int) $l['date']) : ''));
+        return trim($l['version'] . ($l['build'] ? ' Build ' . $l['build'] : '') . ($l['date'] ? ' ' . ADOK_Text::t('of %s', date(ADOK_Text::t('Y-m-d'), (int) $l['date'])) : ''));
     }
 
     private static function dir(string $location): string
     {
         $p = strrpos($location, '\\');
-        return $p === false ? '(Hauptebene)' : substr($location, 0, $p);
+        return $p === false ? ADOK_Text::t('(top level)') : substr($location, 0, $p);
     }
 
     private static function details(array $old, array $new, int $id, int $type): array
@@ -84,16 +84,16 @@ class ADOK_Differ
                 if (!$o || !$n) {
                     break;
                 }
-                $cmp('Status', ADOK_Analyzer::statusText($o['status']), ADOK_Analyzer::statusText($n['status']));
-                $cmp('Datenverbindung', $o['connectionId'] ?: '–', $n['connectionId'] ?: '–');
-                $cmp('Modul', $o['moduleName'], $n['moduleName']);
+                $cmp(ADOK_Text::t('Status'), ADOK_Analyzer::statusText($o['status']), ADOK_Analyzer::statusText($n['status']));
+                $cmp(ADOK_Text::t('Data connection'), $o['connectionId'] ?: '–', $n['connectionId'] ?: '–');
+                $cmp(ADOK_Text::t('Module'), $o['moduleName'], $n['moduleName']);
                 if (($o['configNote'] ?? '') !== '' || ($n['configNote'] ?? '') !== '') {
-                    $why = fn (array $i) => ($i['configNote'] ?? '') !== '' ? 'weggelassen (' . $i['configNote'] . ')' : 'gelesen';
-                    $cmp('Konfiguration', $why($o), $why($n));
+                    $why = fn (array $i) => ($i['configNote'] ?? '') !== '' ? ADOK_Text::t('omitted (%s)', ADOK_Text::t($i['configNote'])) : ADOK_Text::t('read');
+                    $cmp(ADOK_Text::t('Configuration'), $why($o), $why($n));
                     break; // auf einer Seite unbekannt, Felder nicht vergleichbar
                 }
                 foreach (array_unique(array_merge(array_keys($o['config']), array_keys($n['config']))) as $k) {
-                    $cmp('Konfiguration „' . $k . '“', $o['config'][$k] ?? '(nicht vorhanden)', $n['config'][$k] ?? '(nicht vorhanden)');
+                    $cmp(ADOK_Text::t('Configuration “%s”', $k), $o['config'][$k] ?? ADOK_Text::t('(not present)'), $n['config'][$k] ?? ADOK_Text::t('(not present)'));
                 }
                 break;
             case 2:
@@ -102,13 +102,13 @@ class ADOK_Differ
                 if (!$o || !$n) {
                     break;
                 }
-                $cmp('Profil', $o['customProfile'] ?: $o['profile'], $n['customProfile'] ?: $n['profile']);
-                $cmp('Aktionsskript', $o['customAction'] ?: '–', $n['customAction'] ?: '–');
-                $cmp('Archivierung', $o['logged'] ? 'ja' : 'nein', $n['logged'] ? 'ja' : 'nein');
+                $cmp(ADOK_Text::t('Profile'), $o['customProfile'] ?: $o['profile'], $n['customProfile'] ?: $n['profile']);
+                $cmp(ADOK_Text::t('Action script'), $o['customAction'] ?: '–', $n['customAction'] ?: '–');
+                $cmp(ADOK_Text::t('Archiving'), $o['logged'] ? ADOK_Text::t('yes') : ADOK_Text::t('no'), $n['logged'] ? ADOK_Text::t('yes') : ADOK_Text::t('no'));
                 $oa = $old['archive']['variables'][$id]['aggregationType'] ?? null;
                 $na = $new['archive']['variables'][$id]['aggregationType'] ?? null;
                 if ($oa !== null && $na !== null) {
-                    $cmp('Aggregation', ADOK_Analyzer::AGGREGATION[$oa] ?? $oa, ADOK_Analyzer::AGGREGATION[$na] ?? $na);
+                    $cmp(ADOK_Text::t('Aggregation'), ADOK_Text::t((string) (ADOK_Analyzer::AGGREGATION[$oa] ?? $oa)), ADOK_Text::t((string) (ADOK_Analyzer::AGGREGATION[$na] ?? $na)));
                 }
                 break;
             case 3:
@@ -118,9 +118,9 @@ class ADOK_Differ
                     break;
                 }
                 if ($o['hash'] !== $n['hash']) {
-                    $ch[] = ['field' => 'Inhalt', 'old' => $o['lines'] . ' Zeilen', 'new' => $n['lines'] . ' Zeilen (geändert)'];
+                    $ch[] = ['field' => ADOK_Text::t('Contents'), 'old' => ADOK_Text::t('%d lines', $o['lines']), 'new' => ADOK_Text::t('%d lines (changed)', $n['lines'])];
                 }
-                $cmp('Status', $o['broken'] ? 'defekt' : 'ok', $n['broken'] ? 'defekt' : 'ok');
+                $cmp(ADOK_Text::t('Status'), $o['broken'] ? ADOK_Text::t('broken') : ADOK_Text::t('ok'), $n['broken'] ? ADOK_Text::t('broken') : ADOK_Text::t('ok'));
                 break;
             case 4:
                 $o = $old['events'][$id] ?? null;
@@ -128,14 +128,14 @@ class ADOK_Differ
                 if (!$o || !$n) {
                     break;
                 }
-                $cmp('Aktiv', $o['active'] ? 'ja' : 'nein', $n['active'] ? 'ja' : 'nein');
+                $cmp(ADOK_Text::t('Active'), $o['active'] ? ADOK_Text::t('yes') : ADOK_Text::t('no'), $n['active'] ? ADOK_Text::t('yes') : ADOK_Text::t('no'));
                 $name = fn ($x) => '#' . $x;
-                $cmp('Auslöser', ADOK_Analyzer::describeEvent($o, $name), ADOK_Analyzer::describeEvent($n, $name));
-                $cmp('Aktion', $o['actionId'], $n['actionId']);
-                $cmp('Aktionsparameter', $o['actionParams'], $n['actionParams']);
+                $cmp(ADOK_Text::t('Trigger'), ADOK_Analyzer::describeEvent($o, $name), ADOK_Analyzer::describeEvent($n, $name));
+                $cmp(ADOK_Text::t('Action'), $o['actionId'], $n['actionId']);
+                $cmp(ADOK_Text::t('Action parameter'), $o['actionParams'], $n['actionParams']);
                 break;
             case 6:
-                $cmp('Ziel', $old['links'][$id]['target'] ?? 0, $new['links'][$id]['target'] ?? 0);
+                $cmp(ADOK_Text::t('Target'), $old['links'][$id]['target'] ?? 0, $new['links'][$id]['target'] ?? 0);
                 break;
         }
         return $ch;
@@ -144,7 +144,7 @@ class ADOK_Differ
     private static function show($v): string
     {
         if (is_bool($v)) {
-            return $v ? 'ja' : 'nein';
+            return $v ? ADOK_Text::t('yes') : ADOK_Text::t('no');
         }
         if (is_array($v)) {
             return (string) json_encode($v, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
