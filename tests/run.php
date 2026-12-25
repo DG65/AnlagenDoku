@@ -365,6 +365,11 @@ unset($fx, $keep);
 $m->setProps(['Parts' => '[{"ObjectID":0,"Vendor":"Panasonic","Model":"Aquarea","Count":1}]']);
 $quiet(fn () => $m->Generate(), true, 'Doku erzeugt', 'Generate() mit Ergänzung');
 check(strpos($doc('TechnikDoku'), 'Panasonic (1)') !== false, 'Instanz: Stückliste ergänzt');
+// Das Löschkreuz der Konsole speichert „Kein(e)“ als 1
+$m->setProps(['Parts' => '[{"ObjectID":1,"Vendor":"Vaillant","Model":"aroTHERM","Count":1}]', 'RootID' => 1]);
+$quiet(fn () => $m->Generate(), true, 'Doku erzeugt', 'Generate() mit geleerter Auswahl');
+check(strpos($doc('TechnikDoku'), 'Vaillant (1)') !== false, 'Instanz: Zusatzzeile mit geleerter Auswahl');
+$m->setProps(['RootID' => 0]);
 $m->setProps(['Parts' => '[]']);
 
 // ---- Räume
@@ -387,10 +392,58 @@ foreach (['Derzeit gestört', 'Speichert Solarstrom', 'Sensor Bad', 'In den meis
 }
 check(strpos($bt, 'Unnamed') === false && strpos($bt, 'Leistung abfragen') === false && !preg_match('/\b\d{5}\b/', str_replace('12345', '', $bt)), 'Betreiber nach Räumen: keine Platzhalter, Abfragen, IDs');
 
+foreach (['Wenn etwas nicht funktioniert', 'ein- und ausschalten', 'misst die Temperatur', 'Geräte mit Batterie', '85 %', 'schwach'] as $needle) {
+    check(strpos($bt, $needle) !== false, "Betreiber ausführlich: enthält „{$needle}“");
+}
+$bat = ADOK_Guide::batteries($rs);
+check(array_column($bat, 'id') === [24112, 24113, 24111] && array_column($bat, 'level') === [null, 40, 85], 'Batterien: schwache und niedrige zuerst');
+$old = $rs;
+$old['instances'][24112]['battery'] = ['level' => 10, 'time' => $rs['meta']['created'] - 200 * 86400];
+$old['instances'][24113]['battery']['level'] = 13;
+$b2 = ADOK_Guide::batteries($old);
+check(array_column($b2, 'id') === [24113, 24111, 24112] && $b2[0]['low'] && $b2[2]['silent'] > 0, 'Batterien: niedriger Stand gilt als schwach, lange stumme zuletzt');
+check(strpos((new ADOK_Renderer($old, [], ['rooms' => $rooms]))->renderBetreiber(), 'keine Meldung seit') !== false, 'Batterien: Hinweis bei fehlender Meldung');
+$sw = $rs;
+$sw['links'][51301]['target'] = 24101;
+$bedeutung = function (array $s) use ($rooms) {
+    $i = array_values(array_filter(ADOK_Rooms::equip($s, $rooms)['rooms'][0]['items'], fn ($x) => $x['label'] === 'Licht'));
+    return $i ? [$i[0]['control'], ADOK_Guide::meaning($s, $i[0])] : null;
+};
+check($bedeutung($sw) === [true, 'ein- und ausschalten'], 'Bedeutung: Schalter');
+foreach ([31901 => 'Kindersicherung', 31902 => 'Position'] as $vid => $name) {
+    $sw['objects'][$vid] = ['name' => $name] + $sw['objects'][31101];
+    $sw['variables'][$vid] = ['type' => 1] + $sw['variables'][31101];
+}
+check($bedeutung($sw) === [true, 'ein- und ausschalten, einstellbar: Position'], 'Bedeutung: ohne technische Einstellungen');
+unset($sw['objects'][31902], $sw['variables'][31902], $sw['objects'][31101], $sw['variables'][31101]);
+check($bedeutung($sw)[0] === false, 'Bedeutung: nur technische Einstellungen heißt nicht bedienbar');
+$veh = $rs;
+$veh['instances'][24112]['moduleName'] = 'Beispiel Vehicle';
+check(count(ADOK_Guide::batteries($veh)) === 2, 'Batterien: Fahrzeug-Akku zählt nicht');
+check(ADOK_Guide::schedule($rs['events'][50400]) === 'Mo–Fr: 06:30 Ein, 22:00 Aus', 'Wochenplan: Schaltzeiten sortiert und zusammengefasst');
+$pts = array_map(fn ($h) => [sprintf('%02d:00', $h), $h % 2 ? 'Ein' : 'Aus'], range(0, 9));
+check(ADOK_Guide::schedule(['schedule' => [['days' => 127, 'points' => $pts]]]) === 'Täglich: wechselt mehrmals am Tag', 'Wochenplan: viele Schaltpunkte gekürzt');
+check(ADOK_Guide::schedule(['schedule' => [['days' => 0b1100101, 'points' => [['08:00', 'Ein']]]]]) === 'Mo, Mi, Sa, So: 08:00 Ein', 'Wochenplan: einzelne Tage');
+$cen = $rs;
+$cen['instances'][20200]['moduleName'] = 'InverterHub';
+$cen['instances'][20200]['product']['vendor'] = 'Beispiel Solar';
+$ids = array_column(ADOK_Guide::central($cen), 'id');
+check($ids && $ids[0] === 20200 && in_array(21200, $ids, true), 'Zentrale Technik: erkannt, Zähler zuletzt');
+$two2 = $cen;
+$two2['instances'][20210]['moduleName'] = 'InverterHub';
+$two2['instances'][20210]['product']['vendor'] = 'Beispiel Solar';
+$two2['objects'][20210]['name'] = $two2['objects'][20200]['name'];
+$two2['instances'][20200]['status'] = 201;
+$ids2 = array_column(ADOK_Guide::central($two2), 'id');
+check(in_array(20210, $ids2, true) && !in_array(20200, $ids2, true), 'Zentrale Technik: gleiches Gerät einmal, funktionierende Instanz');
+$cen['instances'][20200]['moduleName'] = 'InverterHub Tile';
+check(!in_array(20200, array_column(ADOK_Guide::central($cen), 'id'), true), 'Zentrale Technik: ohne Kacheln');
+check(strpos((new ADOK_Renderer($cen, [], ['rooms' => $rooms]))->renderBetreiber(), 'anhand ihrer Bezeichnung erkannt') !== false && strpos($bt, 'anhand ihrer Bezeichnung') === false, 'Zentrale Technik: eigene Liste geht vor');
+
 $dup = $rs;
 foreach ([50601, 50602] as $eid) {
     $dup['objects'][$eid] = ['name' => 'Rollo bei Wert 31115 (31111)'] + $rs['objects'][50400];
-    $dup['events'][$eid] = ['active' => true, 'scheduleActions' => ['Plan A', 'Plan B', 'Plan C', 'Plan D', 'Plan E']] + $rs['events'][50400];
+    $dup['events'][$eid] = ['active' => true, 'schedule' => [], 'scheduleActions' => ['Plan A', 'Plan B', 'Plan C', 'Plan D', 'Plan E']] + $rs['events'][50400];
 }
 $dt = (new ADOK_Renderer($dup, [], ['rooms' => $rooms]))->renderBetreiber();
 check(substr_count($dt, 'Wochenplan (Plan A / Plan B / Plan C / …)') === 1 && strpos($dt, 'Rollo bei Wert</td>') !== false, 'Automatiken: Gleiches einmal, lange Pläne gekürzt, ohne IDs');
@@ -413,6 +466,10 @@ for ($i = 0; $i < 40; $i++) {
         }
     }
 }
+for ($i = 0; $i < 300; $i++) {
+    $big['objects'][90000 + $i] = ['name' => "Melder $i"] + $rs['objects'][24111];
+    $big['instances'][90000 + $i] = $rs['instances'][24111];
+}
 $pages = preg_match_all('#/Type/Page/#', (new ADOK_Renderer($big, [], ['rooms' => $bigRooms]))->renderBetreiberPdf());
 check($pages <= 10, "große Anlage: höchstens 10 Seiten (ist $pages)");
 $m->setProps(['RoomsRootID' => 10700, 'KeyDevices' => '[{"ObjectID":20200,"Text":"Wandelt Solarstrom um"}]']);
@@ -421,6 +478,8 @@ check(strpos($m->GetLastMessage(), 'Keine Räume') === false && strpos($doc('Bet
 $m->setProps(['RoomsRootID' => 0, 'KeyDevices' => '[]']);
 $quiet(fn () => $m->Generate(), true, 'Doku erzeugt', 'Generate() ohne Räume');
 check(strpos($m->GetLastMessage(), 'Keine Räume gefunden') !== false, 'Instanz: Hinweis ohne Räume');
+$objId = new ReflectionMethod($m, 'objectId');
+check([$objId->invoke(null, 0), $objId->invoke(null, 1), $objId->invoke(null, 10700)] === [0, 0, 10700], 'Instanz: 0 und 1 gelten als keine Auswahl');
 
 // ---- Abhängigkeiten
 $snap = json_decode($baseline, true);

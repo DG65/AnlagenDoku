@@ -3,7 +3,7 @@
 Erzeugt auf Knopfdruck eine Übergabedokumentation der Symcon-Installation:
 
 - **Technik-Doku** – vollständig, mit IDs, Verbindungsketten, gefilterter Konfiguration, Stückliste nach Hersteller, Abhängigkeiten, Archiv, Modulversionen.
-- **Betreiber-Doku** – kurz und verständlich, nach Räumen geordnet, ohne IDs, ohne Konfiguration.
+- **Betreiber-Doku** – verständlich, nach Räumen geordnet, mit Erklärungen, Schaltzeiten, Batterieliste und Hilfe bei Störungen, ohne IDs, ohne Konfiguration.
 - **Änderungsbericht** – Vergleich „Übergabestand“ gegen den aktuellen Stand.
 
 Ausgabe als eigenständige HTML-Dateien mit Druck-CSS. Die Betreiber-Doku entsteht zusätzlich als fertiges PDF (abschaltbar), die übrigen Dokumente lassen sich im Browser über „Drucken → Als PDF speichern“ ausgeben.

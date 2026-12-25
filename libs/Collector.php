@@ -43,6 +43,9 @@ class ADOK_Collector
         'serial' => 'serial', 'serialid' => 'serial', 'serialnumber' => 'serial', 'seriennummer' => 'serial',
         'firmware' => 'firmware', 'firmwareversion' => 'firmware', 'firmware-version' => 'firmware',
     ];
+    /** Idents von Batteriestand (in Prozent) und Warnung bei schwacher Batterie */
+    private const BATTERY_LEVEL = '/^(battery|batteryvariable|battery_?level|.*BatPercentRemaining|.*battery_percent)$/i';
+    private const BATTERY_LOW = '/^(battery_?low|batterylowvariable|low_?bat(tery)?)$/i';
     private int $formQueries = 0;
     /** @var array<string, array{fields: array<string,bool>, pw: array<string,bool>}> Felder je Modul, aus bereits gelesenen Formularen */
     private array $forms = [];
@@ -162,6 +165,7 @@ class ADOK_Collector
 
         $this->fillConfigs($snap['instances']);
         $this->fillProducts($snap);
+        $this->fillBatteries($snap);
         $snap['meta']['formQueries'] = $this->formQueries;
         $snap['libraries'] = $this->libraries();
         $snap['archive'] = $this->archive($snap['variables']);
@@ -278,6 +282,28 @@ class ADOK_Collector
             $value = $this->filter->filterLabeled($o['name'], (string) @GetValue($vid));
             if ($this->isProductText($value)) {
                 $snap['instances'][$o['parent']]['product'][$field] = trim($value);
+            }
+        }
+    }
+
+    /** Batteriestand aus Variablen direkt unter der Instanz (Stand zum Zeitpunkt der Erfassung). */
+    private function fillBatteries(array &$snap): void
+    {
+        foreach ($snap['variables'] as $vid => $v) {
+            $o = $snap['objects'][$vid];
+            if (($snap['instances'][$o['parent']]['moduleType'] ?? 0) !== 3) {
+                continue;
+            }
+            if ($v['type'] === 0 && preg_match(self::BATTERY_LOW, $o['ident'])) {
+                $snap['instances'][$o['parent']]['battery']['low'] = (bool) @GetValue($vid);
+            } elseif (in_array($v['type'], [1, 2], true) && preg_match(self::BATTERY_LEVEL, $o['ident'])) {
+                $raw = (float) @GetValue($vid);
+                // Matter meldet in halben Prozent (0 bis 200)
+                $level = (int) round(stripos($o['ident'], 'BatPercentRemaining') !== false ? $raw / 2 : $raw);
+                if ($level >= 0 && $level <= 100 && $v['updated'] > 0) {
+                    $snap['instances'][$o['parent']]['battery']['level'] = $level;
+                    $snap['instances'][$o['parent']]['battery']['time'] = $v['updated'];
+                }
             }
         }
     }
@@ -438,6 +464,19 @@ class ADOK_Collector
         ];
     }
 
+    /** Schaltpunkte eines Wochenplans: je Tagesgruppe Wochentage (Bitmaske) und [Uhrzeit, Aktion]. */
+    private function schedule(array $e): array
+    {
+        $names = array_column(is_array($e['ScheduleActions'] ?? null) ? $e['ScheduleActions'] : [], 'Name', 'ID');
+        $out = [];
+        foreach (is_array($e['ScheduleGroups'] ?? null) ? $e['ScheduleGroups'] : [] as $g) {
+            $points = array_map(fn ($p) => [substr($this->hms($p['Start'] ?? []), 0, 5), (string) ($names[$p['ActionID'] ?? -1] ?? '')], is_array($g['Points'] ?? null) ? $g['Points'] : []);
+            sort($points);
+            $out[] = ['days' => (int) ($g['Days'] ?? 0), 'points' => $points];
+        }
+        return $out;
+    }
+
     private function event(int $id): array
     {
         $e = IPS_GetEvent($id);
@@ -505,6 +544,7 @@ class ADOK_Collector
                 fn ($a) => (string) ($a['Name'] ?? ''),
                 is_array($e['ScheduleActions'] ?? null) ? $e['ScheduleActions'] : []
             )),
+            'schedule'       => $this->schedule($e),
             'lastRun'        => (int) ($e['LastRun'] ?? 0),
             'nextRun'        => (int) ($e['NextRun'] ?? 0),
         ];

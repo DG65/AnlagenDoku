@@ -180,7 +180,14 @@ function adok_fixture(): array
         'EventConditions' => [['Operation' => 0, 'Rules' => ['Variable' => [['VariableID' => 30301, 'Comparison' => 2, 'Value' => 80, 'Type' => 0]]]]]]);
     $event(50300, 'Speicher voll', 10500, ['EventType' => 0, 'TriggerType' => 4, 'TriggerVariableID' => 30301, 'TriggerValue' => 100,
         'EventActionID' => '{3644F802-C152-464A-868A-242C2A3DEC5C}', 'EventActionParameters' => ['TARGET' => 30410, 'VALUE' => true]]);
-    $event(50400, 'Heizstab Zeitplan', 40300, ['EventType' => 2, 'EventActive' => false, 'ScheduleActions' => [['ID' => 1, 'Name' => 'Aus'], ['ID' => 2, 'Name' => 'Ein']], 'ScheduleGroups' => [['ID' => 0, 'Days' => 127, 'Points' => []]]]);
+    $event(50400, 'Heizstab Zeitplan', 40300, ['EventType' => 2, 'EventActive' => false, 'ScheduleActions' => [['ID' => 1, 'Name' => 'Aus'], ['ID' => 2, 'Name' => 'Ein']], 'ScheduleGroups' => [
+        ['ID' => 0, 'Days' => 31, 'Points' => [
+            ['ID' => 1, 'Start' => ['Hour' => 22, 'Minute' => 0, 'Second' => 0], 'ActionID' => 1],
+            ['ID' => 0, 'Start' => ['Hour' => 6, 'Minute' => 30, 'Second' => 0], 'ActionID' => 2],
+            ['ID' => 2, 'Start' => ['Hour' => 7, 'Minute' => 0, 'Second' => 0], 'ActionID' => 2],
+        ]],
+        ['ID' => 1, 'Days' => 96, 'Points' => []],
+    ]]);
     $event(50500, 'Leistung abfragen', 40100, ['EventType' => 1, 'CyclicDateType' => 0, 'CyclicTimeType' => 2, 'CyclicTimeValue' => 5]);
 
     // Links und Medien
@@ -222,6 +229,11 @@ function adok_fixture(): array
         $link(51300 + $n, 'Licht', $room, 31100 + $n, 1);
         $link(51310 + $n, 'Temperatur', $room, 31110 + $n, 2);
         $link(51320 + $n, 'Unnamed Object (ID: ' . (51320 + $n) . ')', $room, 24190, 3);
+    }
+    foreach ([24111 => [31201, 'Battery', 1, 85], 24112 => [31202, 'BatteryLow', 0, true], 24113 => [31203, 'E0_PowerSource_BatPercentRemaining', 1, 80]] as $dev => [$vid, $ident, $type, $value]) {
+        $var($vid, 'Batterie', $dev, $type);
+        $fx['objects'][$vid]['ObjectIdent'] = $ident;
+        $fx['values'][$vid] = $value;
     }
     $link(51330, '', 10711, 24101, 4);             // ohne Namen: Name des Ziels
     $link(51331, 'Alte Lampe', 10711, 38889, 5);   // Ziel fehlt

@@ -17,6 +17,9 @@ class ADOK_Renderer
     private const MAX_ITEMS = 12;
     private const MAX_AUTOMATIONS = 25;
     private const MAX_FAULTS = 15;
+    private const MAX_BATTERIES = 80;
+    /** Bis zu so vielen Einträgen steht jeder Raum einzeln mit Erklärungen, darüber je Raum nur eine Zeile */
+    private const MAX_DETAILED = 200;
 
     /**
      * @param array $snapshot Snapshot aus ADOK_Collector
@@ -461,6 +464,8 @@ class ADOK_Renderer
         $plan = ADOK_Rooms::equip($s, $this->layout['rooms'] ?? ADOK_Rooms::fromCategory($s, (int) $s['meta']['root']));
         $devices = array_filter($s['instances'], fn ($i, $id) => $i['moduleType'] === 3 && empty($s['objects'][$id]['outOfScope']), ARRAY_FILTER_USE_BOTH);
         $key = array_values(array_filter($this->layout['key'], fn ($k) => isset($s['objects'][$k['id']])));
+        $found = !$key;
+        $key = $key ?: ADOK_Guide::central($s);
 
         $since = array_filter(array_column($s['archive']['variables'], 'firstTime'));
         $recorded = count($s['archive']['variables']);
@@ -487,6 +492,7 @@ class ADOK_Renderer
         if ($faults) {
             $sec[] = ['Derzeit gestört', $faults];
         }
+        $sec[] = ['Wenn etwas nicht funktioniert', $this->helpBlocks($contact !== '')];
 
         if ($key) {
             $rows = [];
@@ -494,15 +500,67 @@ class ADOK_Renderer
                 $dev = ADOK_Rooms::deviceOf($s, $k['id']);
                 $rows[] = [ADOK_Rooms::clean($this->longName($k['id'])), trim($k['text']) !== '' ? trim($k['text']) : '–', $dev > 0 ? $this->plainStatus($s['instances'][$dev]['status']) : '–'];
             }
-            $sec[] = ['Zentrale Technik', [['t' => 'table', 'head' => ['Gerät', 'Beschreibung', 'Zustand'], 'rows' => $rows, 'w' => [30, 45, 25]]]];
+            $sec[] = ['Zentrale Technik', array_merge(
+                $found ? [['t' => 'p', 'text' => 'Diese Geräte wurden anhand ihrer Bezeichnung erkannt.']] : [],
+                [['t' => 'table', 'head' => ['Gerät', 'Beschreibung', 'Zustand'], 'rows' => $rows, 'w' => [30, 45, 25]]]
+            )];
         }
 
         $sec[] = [$derived ? 'Bereiche' : 'Räume', $this->roomBlocks($plan, $derived)];
         $sec[] = ['Automatiken', $this->automationBlocks($plan)];
+        $batteries = $this->batteryBlocks($plan);
+        if ($batteries) {
+            $sec[] = ['Geräte mit Batterie', $batteries];
+        }
         return $sec;
     }
 
-    /** Eine Tabelle je Etage, eine Zeile je Raum. */
+    private function helpBlocks(bool $hasContact): array
+    {
+        return [
+            ['t' => 'table', 'head' => ['Was Sie bemerken', 'Was Sie tun können'], 'w' => [35, 65], 'rows' => [
+                ['Ein einzelnes Gerät reagiert nicht', 'Prüfen, ob es Strom hat. Bei Geräten mit Batterie die Batterie wechseln.'],
+                ['Mehrere Geräte reagieren gleichzeitig nicht', 'Prüfen, ob Strom, Router und Netzwerk in Ordnung sind.'],
+                ['Ein angezeigter Wert ändert sich nicht mehr', 'Das Gerät sendet vermutlich nicht. Stromversorgung oder Batterie prüfen.'],
+                ['Eine Automatik läuft anders als erwartet', 'Im Abschnitt „Automatiken“ nachsehen, wann sie vorgesehen ist.'],
+                ['Die Störung bleibt', 'Installateur informieren' . ($hasContact ? ' (siehe Ansprechpartner)' : '') . '. Hilfreich sind Gerät, Raum und Uhrzeit.'],
+            ]],
+            ['t' => 'p', 'text' => 'Arbeiten an der Elektroinstallation gehören in die Hände einer Fachkraft.'],
+        ];
+    }
+
+    private function batteryBlocks(array $plan): array
+    {
+        $list = ADOK_Guide::batteries($this->s);
+        if (!$list) {
+            return [];
+        }
+        $where = [];
+        foreach ($plan['rooms'] as $r) {
+            foreach ($r['items'] as $i) {
+                $where[$i['device']][$r['name']] = $r['name'];
+            }
+        }
+        $rows = [];
+        foreach (array_slice($list, 0, self::MAX_BATTERIES) as $b) {
+            $state = $b['level'] !== null ? $b['level'] . ' %' : ($b['low'] ? '' : 'in Ordnung');
+            $rows[] = [
+                ADOK_Rooms::clean($this->name($b['id'])) ?: 'ohne Namen',
+                implode(', ', $where[$b['id']] ?? []) ?: '–',
+                $b['silent'] ? 'keine Meldung seit ' . $this->d($b['silent']) : ($b['low'] ? ['text' => trim('schwach ' . ($state !== '' ? "($state)" : '')), 'err' => true] : $state),
+            ];
+        }
+        $out = [
+            ['t' => 'p', 'text' => 'Stand der Batterien am ' . $this->d($this->s['meta']['created']) . ', die niedrigsten zuerst. Den aktuellen Stand zeigt die Anlage selbst.'],
+            ['t' => 'table', 'head' => ['Gerät', 'Raum', 'Batterie'], 'rows' => $rows, 'w' => [45, 33, 22]],
+        ];
+        if (count($list) > count($rows)) {
+            $out[] = ['t' => 'p', 'text' => count($list) - count($rows) . ' weitere Geräte mit Batterie stehen in der Technik-Doku.'];
+        }
+        return $out;
+    }
+
+    /** Je Raum eine Tabelle mit Erklärungen. In großen Anlagen je Etage eine Tabelle mit einer Zeile je Raum. */
     private function roomBlocks(array $plan, bool $derived): array
     {
         if (!$plan['rooms']) {
@@ -511,6 +569,9 @@ class ADOK_Renderer
         $blocks = [];
         if ($plan['common']) {
             $blocks[] = ['t' => 'p', 'text' => 'In den meisten Räumen vorhanden: ' . $this->listing($plan['common']) . '.'];
+        }
+        if (array_sum(array_map(fn ($r) => count($r['items']), $plan['rooms'])) <= self::MAX_DETAILED) {
+            return array_merge($blocks, $this->roomDetails($plan['rooms']));
         }
         $floors = [];
         foreach ($plan['rooms'] as $r) {
@@ -525,6 +586,27 @@ class ADOK_Renderer
                 $blocks[] = ['t' => 'h', 'text' => (string) $floor !== '' ? (string) $floor : 'Ohne Zuordnung'];
             }
             $blocks[] = ['t' => 'table', 'head' => [$derived ? 'Bereich' : 'Raum', 'Bedienen', 'Ablesen und überwachen'], 'rows' => $rows, 'w' => [20, 40, 40]];
+        }
+        return $blocks;
+    }
+
+    private function roomDetails(array $rooms): array
+    {
+        $floors = [];
+        foreach ($rooms as $r) {
+            $floors[$r['floor']][] = $r;
+        }
+        $blocks = [];
+        foreach ($floors as $floor => $list) {
+            if (count($floors) > 1 || $floor !== '') {
+                $blocks[] = ['t' => 'h', 'text' => (string) $floor !== '' ? (string) $floor : 'Ohne Zuordnung'];
+            }
+            foreach ($list as $r) {
+                $items = $r['items'];
+                usort($items, fn ($a, $b) => $b['control'] <=> $a['control']); // Bedienbares zuerst, sonst Reihenfolge der Konsole
+                $blocks[] = ['t' => 'table', 'head' => [$r['name'], 'Art', 'Bedeutung'], 'w' => [34, 16, 50],
+                    'rows' => array_map(fn ($i) => [$i['label'], $i['control'] ? 'Bedienen' : 'Ablesen', ADOK_Guide::meaning($this->s, $i)], $items)];
+            }
         }
         return $blocks;
     }
@@ -593,7 +675,12 @@ class ADOK_Renderer
             // Objekt-IDs im Namen, z. B. „bei Änderung Markise (46492)“, sagen dem Betreiber nichts
             $name = trim((string) preg_replace_callback('/\s*[(#]?\b(\d{5})\b\)?/', fn ($m) => isset($this->s['objects'][(int) $m[1]]) ? '' : $m[0], ADOK_Rooms::clean($this->name($id))));
             $affects = $target > 0 && isset($this->s['objects'][$target]) ? $say($target) : '';
-            $row = [$name !== '' ? $name : 'ohne Namen', ADOK_Analyzer::describeEvent(['scheduleActions' => $plans($e['scheduleActions'])] + $e, fn ($x) => '„' . $say($x) . '“'), $affects !== '' ? $affects : '–'];
+            $when = ADOK_Analyzer::describeEvent(['scheduleActions' => $plans($e['scheduleActions'])] + $e, fn ($x) => '„' . $say($x) . '“');
+            $times = $e['type'] === 2 ? ADOK_Guide::schedule($e) : '';
+            if ($times !== '') {
+                $when = strpos($times, 'mehrmals') === false ? 'Wochenplan – ' . $times : $when . ' – ' . $times;
+            }
+            $row = [$name !== '' ? $name : 'ohne Namen', $when, $affects !== '' ? $affects : '–'];
             if ($e['type'] === 2 || ($e['type'] === 1 && $e['timeType'] === 0)) {
                 $time[implode('|', $row)] = $row; // Gleiches nur einmal
                 $shown++;

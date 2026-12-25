@@ -26,7 +26,7 @@
             "type": "ExpansionPanel",
             "caption": "Umfang",
             "items": [
-                { "type": "SelectObject", "name": "RootID", "caption": "Startobjekt (leer = gesamte Installation)" },
+                { "type": "SelectObject", "name": "RootID", "caption": "Startobjekt (oberste Ebene = gesamte Installation)", "width": "400px" },
                 { "type": "CheckBox", "name": "IncludeVariables", "caption": "Variablenliste in die Technik-Doku aufnehmen" },
                 { "type": "CheckBox", "name": "IncludeConfig", "caption": "Instanz-Konfiguration in die Technik-Doku aufnehmen (gefiltert)" }
             ]
@@ -35,12 +35,12 @@
             "type": "ExpansionPanel",
             "caption": "Betreiber-Doku",
             "items": [
-                { "type": "SelectCategory", "name": "RoomsRootID", "caption": "Kategorie mit den Räumen (leer = Modul Raumstruktur, falls vorhanden, sonst Objektbaum)" },
-                { "type": "Label", "caption": "Darunter gelten Kategorien mit Unterkategorien als Etagen, die übrigen als Räume. Geräte und Verknüpfungen darin erscheinen als Ausstattung, ausgeblendete nicht." },
+                { "type": "SelectCategory", "name": "RoomsRootID", "caption": "Kategorie mit den Räumen (optional)", "width": "400px" },
+                { "type": "Label", "caption": "Ohne Auswahl kommen die Räume aus dem Modul Raumstruktur, sonst gliedert der Objektbaum. In der gewählten Kategorie gelten Kategorien mit Unterkategorien als Etagen, die übrigen als Räume. Geräte und Verknüpfungen darin erscheinen als Ausstattung, ausgeblendete nicht." },
                 {
-                    "type": "List", "name": "KeyDevices", "caption": "Zentrale Technik ohne Raum (z. B. Wärmepumpe, Wechselrichter, Wallbox)", "rowCount": 5, "add": true, "delete": true, "changeOrder": true,
+                    "type": "List", "name": "KeyDevices", "caption": "Zentrale Technik ohne Raum (leer = automatisch erkannt)", "rowCount": 5, "add": true, "delete": true, "changeOrder": true,
                     "columns": [
-                        { "caption": "Gerät", "name": "ObjectID", "width": "350px", "add": 0, "edit": { "type": "SelectObject" } },
+                        { "caption": "Gerät", "name": "ObjectID", "width": "350px", "add": 1, "edit": { "type": "SelectObject" } },
                         { "caption": "Kurzbeschreibung für den Betreiber", "name": "Text", "width": "auto", "add": "", "edit": { "type": "ValidationTextBox" } }
                     ]
                 }
@@ -54,7 +54,7 @@
                 {
                     "type": "List", "name": "Parts", "caption": "Ergänzungen (ohne Gerät = zusätzliche Zeile, Anzahl 0 = nicht aufführen)", "rowCount": 6, "add": true, "delete": true, "changeOrder": true,
                     "columns": [
-                        { "caption": "Gerät", "name": "ObjectID", "width": "300px", "add": 0, "edit": { "type": "SelectObject" } },
+                        { "caption": "Gerät", "name": "ObjectID", "width": "300px", "add": 1, "edit": { "type": "SelectObject" } },
                         { "caption": "Hersteller", "name": "Vendor", "width": "200px", "add": "", "edit": { "type": "ValidationTextBox" } },
                         { "caption": "Modell", "name": "Model", "width": "auto", "add": "", "edit": { "type": "ValidationTextBox" } },
                         { "caption": "Anzahl", "name": "Count", "width": "90px", "add": 1, "edit": { "type": "NumberSpinner", "minimum": 0 } }
@@ -68,7 +68,8 @@
             "items": [
                 { "type": "Label", "caption": "Passwörter, Tokens und Schlüssel werden immer entfernt. Das lässt sich nicht abschalten." },
                 { "type": "CheckBox", "name": "ShowUsernames", "caption": "Benutzernamen und Logins anzeigen" },
-                { "type": "ValidationTextBox", "name": "ExtraSecretKeywords", "caption": "Zusätzlich filtern: Feldnamen, die eines dieser Wörter enthalten (durch Komma getrennt)", "width": "600px" }
+                { "type": "Label", "caption": "Zusätzlich lassen sich alle Felder entfernen, deren Name eines dieser Wörter enthält." },
+                { "type": "ValidationTextBox", "name": "ExtraSecretKeywords", "caption": "Weitere Filterwörter (durch Komma getrennt)", "width": "600px" }
             ]
         },
         {

@@ -95,6 +95,12 @@ class ADOK_Parts
         return ['vendors' => array_map($sort, $vendors), 'unknown' => $sort($unknown), 'plain' => $plain];
     }
 
+    /** Geräte mit bekanntem Hersteller. @return int[] */
+    public static function known(array $s): array
+    {
+        return array_values(array_filter(array_keys($s['instances']), fn ($id) => $s['instances'][$id]['moduleType'] === 3 && self::entry($s, $id)['vendor'] !== ''));
+    }
+
     private static function entry(array $s, int $id): array
     {
         $i = $s['instances'][$id];

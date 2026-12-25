@@ -12,6 +12,7 @@ require __DIR__ . '/../libs/Collector.php';
 require __DIR__ . '/../libs/Analyzer.php';
 require __DIR__ . '/../libs/Rooms.php';
 require __DIR__ . '/../libs/Parts.php';
+require __DIR__ . '/../libs/Guide.php';
 require __DIR__ . '/../libs/Pdf.php';
 require __DIR__ . '/../libs/Renderer.php';
 require __DIR__ . '/../libs/Differ.php';

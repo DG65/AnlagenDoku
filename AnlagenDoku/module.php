@@ -7,6 +7,7 @@ require_once __DIR__ . '/../libs/Collector.php';
 require_once __DIR__ . '/../libs/Analyzer.php';
 require_once __DIR__ . '/../libs/Rooms.php';
 require_once __DIR__ . '/../libs/Parts.php';
+require_once __DIR__ . '/../libs/Guide.php';
 require_once __DIR__ . '/../libs/Pdf.php';
 require_once __DIR__ . '/../libs/Renderer.php';
 require_once __DIR__ . '/../libs/Differ.php';
@@ -37,7 +38,7 @@ class AnlagenDoku extends IPSModule
         $this->RegisterPropertyString('ExtraSecretKeywords', '');
         $this->RegisterPropertyString('ExportDir', '');
         $this->RegisterPropertyBoolean('CreatePdf', true);
-        $this->RegisterPropertyInteger('RoomsRootID', 0);
+        $this->RegisterPropertyInteger('RoomsRootID', 1);
         $this->RegisterPropertyString('KeyDevices', '[]');
         $this->RegisterPropertyString('Parts', '[]');
     }
@@ -132,13 +133,19 @@ class AnlagenDoku extends IPSModule
         $keywords = array_filter(array_map('trim', explode(',', $this->ReadPropertyString('ExtraSecretKeywords'))));
         $filter = new ADOK_SecretFilter($this->ReadPropertyBoolean('ShowUsernames'), $keywords);
         $collector = new ADOK_Collector($filter, $this->ReadPropertyBoolean('IncludeConfig'), self::MODULE_GUID);
-        return $collector->collect($this->ReadPropertyInteger('RootID'), self::VERSION, [$this->InstanceID]);
+        return $collector->collect(self::objectId($this->ReadPropertyInteger('RootID')), self::VERSION, [$this->InstanceID]);
+    }
+
+    /** Die Konsole speichert „Kein(e)“ als 1, die oberste Ebene ist 0. Beides ist kein auswählbares Gerät. */
+    private static function objectId(int $id): int
+    {
+        return $id > 1 ? $id : 0;
     }
 
     /** Räume: gewählte Kategorie, sonst das Modul Raumstruktur, sonst null (Renderer gliedert nach dem Objektbaum). */
     private function rooms(array $snapshot): ?array
     {
-        $root = $this->ReadPropertyInteger('RoomsRootID');
+        $root = self::objectId($this->ReadPropertyInteger('RoomsRootID'));
         if ($root > 0) {
             return ADOK_Rooms::fromCategory($snapshot, $root) ?: null;
         }
@@ -161,7 +168,7 @@ class AnlagenDoku extends IPSModule
     {
         $rows = json_decode($this->ReadPropertyString('Parts'), true);
         return array_map(
-            fn ($r) => ['id' => (int) ($r['ObjectID'] ?? 0), 'vendor' => trim((string) ($r['Vendor'] ?? '')), 'model' => trim((string) ($r['Model'] ?? '')), 'count' => (int) ($r['Count'] ?? 1)],
+            fn ($r) => ['id' => self::objectId((int) ($r['ObjectID'] ?? 0)), 'vendor' => trim((string) ($r['Vendor'] ?? '')), 'model' => trim((string) ($r['Model'] ?? '')), 'count' => (int) ($r['Count'] ?? 1)],
             array_values(array_filter(is_array($rows) ? $rows : [], 'is_array'))
         );
     }
@@ -171,7 +178,7 @@ class AnlagenDoku extends IPSModule
     {
         $rows = json_decode($this->ReadPropertyString('KeyDevices'), true);
         return array_map(
-            fn ($r) => ['id' => (int) ($r['ObjectID'] ?? 0), 'text' => (string) ($r['Text'] ?? '')],
+            fn ($r) => ['id' => self::objectId((int) ($r['ObjectID'] ?? 0)), 'text' => (string) ($r['Text'] ?? '')],
             array_values(array_filter(is_array($rows) ? $rows : [], 'is_array'))
         );
     }

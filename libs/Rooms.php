@@ -14,6 +14,10 @@ class ADOK_Rooms
     /** Ab so vielen Räumen gilt ein Objekt, das in mehr als der Hälfte vorkommt, als „ganzes Haus“. */
     private const COMMON_MIN = 3;
 
+    /** Einstellungen, die ein Gerät mitbringt, die im Alltag aber niemand bedient */
+    private const TECHNICAL = '/^(daten \\(|sicherung \\(|schalte alle|kindersicherung|anzeigemodus|countdown|zustand nach|gui |input source|surround)/iu';
+    private const SWITCH_NAME = '/^(status|schaltvariable|power|betrieb|ein\/aus|schalter)$/iu';
+
     /** Räume aus den Verträgen der Raumstruktur-Instanzen (RAUM_GetStructure). */
     public static function fromStructures(array $s, array $structures): array
     {
@@ -69,7 +73,7 @@ class ADOK_Rooms
      * Ausstattung je Raum. Leere Räume entfallen.
      *
      * @return array{rooms: array, common: array} rooms: je Raum zusätzlich 'items'; common: Einträge, die in den meisten Räumen vorkommen
-     *         Eintrag: ['label', 'target' => Objekt, 'device' => Instanz oder 0, 'control' => bedienbar]
+     *         Eintrag: ['label', 'target' => Objekt, 'device' => Instanz oder 0, 'control' => bedienbar, 'controls' => bedienbare Werte einer Instanz, 'switch' => lässt sich ein- und ausschalten]
      */
     public static function equip(array $s, array $rooms): array
     {
@@ -153,12 +157,28 @@ class ADOK_Rooms
         }
         $t = $s['objects'][$target];
         $name = self::clean($t['name']);
+        $controls = [];
+        $switch = false;
         switch ($t['type']) {
             case 1:
                 if (($s['instances'][$target]['moduleType'] ?? 0) !== 3) {
                     return null; // Verbindungen und Kernmodule sagen dem Betreiber nichts
                 }
-                $control = (bool) array_filter($kids[$target] ?? [], fn ($c) => self::hasAction($s, $c));
+                if (preg_match('/kachel|\btile\b/iu', $label)) {
+                    return null; // reine Anzeigekachel
+                }
+                foreach ($kids[$target] ?? [] as $c) {
+                    $cn = self::clean($s['objects'][$c]['name']);
+                    if ($cn === '' || $s['objects'][$c]['hidden'] || !self::hasAction($s, $c) || preg_match(self::TECHNICAL, $cn)) {
+                        continue;
+                    }
+                    if ($s['variables'][$c]['type'] === 0 && preg_match(self::SWITCH_NAME, $cn)) {
+                        $switch = true;
+                    } else {
+                        $controls[] = $cn;
+                    }
+                }
+                $control = $switch || $controls !== [];
                 break;
             case 2:
                 $control = self::hasAction($s, $target);
@@ -180,7 +200,7 @@ class ADOK_Rooms
                 return null;
         }
         $label = $label !== '' ? $label : $name;
-        return $label === '' ? null : ['label' => $label, 'target' => $target, 'device' => self::deviceOf($s, $target), 'control' => $control];
+        return $label === '' ? null : ['label' => $label, 'target' => $target, 'device' => self::deviceOf($s, $target), 'control' => $control, 'controls' => $controls, 'switch' => $switch];
     }
 
     private static function hasAction(array $s, int $id): bool

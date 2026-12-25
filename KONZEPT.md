@@ -80,11 +80,13 @@ Einschränkung: Store-Suche in der Konsole selbst wurde nicht geprüft, nur die 
 1. Deckblatt mit Ansprechpartner (Firmenkopf).
 2. Ihre Anlage in Kürze: Anzahl Geräte, Automatiken, aufgezeichnete Werte.
 3. Ansprechpartner und Hinweise des Installateurs, gestörte Geräte.
-4. Zentrale Technik ohne Raum (Liste in der Instanz, mit Kurzbeschreibung).
-5. Räume je Etage, eine Zeile je Raum: was sich bedienen und was sich ablesen lässt. Verknüpfungen zählen wie Geräte, höchstens 12 Einträge je Zelle.
-6. Automatiken: feste Uhrzeiten, Wochenpläne und alles, was in den Räumen auslöst oder schaltet, höchstens 25. Der Rest wird nur gezählt.
+4. Erste Hilfe: Was der Betreiber selbst prüfen kann.
+5. Zentrale Technik ohne Raum (Liste in der Instanz, mit Kurzbeschreibung). Ist die Liste leer, werden Wärmepumpe, Wechselrichter, Wallbox, Zähler usw. am Namen erkannt.
+6. Räume je Etage: je Raum eine Tabelle mit Art (Bedienen/Ablesen) und Bedeutung. Ab 200 Einträgen stattdessen eine Zeile je Raum. Verknüpfungen zählen wie Geräte.
+7. Automatiken: feste Uhrzeiten, Wochenpläne mit Schaltzeiten und alles, was in den Räumen auslöst oder schaltet, höchstens 25. Der Rest wird nur gezählt.
+8. Geräte mit Batterie: Raum und Stand zum Erstellungszeitpunkt, schwache zuerst, seit 90 Tagen stumme zuletzt, höchstens 80.
 
-Ziel sind höchstens 10 Seiten. Die Räume kommen aus der gewählten Kategorie, sonst vom Modul Raumstruktur (`RAUM_GetStructure`), sonst aus dem Objektbaum. Die vollständigen Listen stehen in der Technik-Doku.
+Ziel sind 5 bis 10 Seiten. Die Räume kommen aus der gewählten Kategorie, sonst vom Modul Raumstruktur (`RAUM_GetStructure`), sonst aus dem Objektbaum. Die vollständigen Listen stehen in der Technik-Doku.
 
 Keine IDs, keine GUIDs, keine Konfigurationswerte, keine IP-Adressen.
 
