@@ -10,9 +10,17 @@ class ADOK_Survey
 {
     /**
      * Katalog in der Reihenfolge des Dokuments. Quelle: room = in den Räumen gezählt, central = zentrale Technik,
-     * system = ganze Anlage, manual = nicht erkennbar, wird von Hand bestätigt.
+     * infra = Verbindungen zu den Geräten, system = ganze Anlage, manual = nicht erkennbar, wird von Hand bestätigt.
      */
     public const CATALOG = [
+        'host'       => ['Supply computer (SymBox, Raspberry Pi, server)', 'manual'],
+        'install'    => ['Set up Symcon on the customer’s computer', 'manual'],
+        'license'    => ['Symcon license', 'manual'],
+        'upgrade'    => ['License extension or subscription', 'manual'],
+        'addons'     => ['Licenses for add-on modules and services', 'manual'],
+        'gateway'    => ['Gateways and radio sticks', 'infra'],
+        'network'    => ['Set up network and Wi-Fi', 'manual'],
+        'backup'     => ['Set up data backup', 'manual'],
         'light'      => ['Switch lights', 'room'],
         'dim'        => ['Dim lights or change their color', 'room'],
         'blinds'     => ['Blinds and shutters', 'room'],
@@ -65,15 +73,26 @@ class ADOK_Survey
         'climate' => '/temperatur|feuchte|feuchtigkeit|humidity|co2|luftqualit|air quality|helligkeit|brightness|illumina/iu',
     ];
 
+    /** Übergänge zu Funk und Bus. Reine Netzwerkverbindungen, Cloud-Konten und in Symcon eingebaute Dienste (MQTT, Modbus) zählen nicht. */
+    private const GATEWAY = '/z-?wave|zigbee|z2m|deconz|homematic|\bccu\d?\b|knx|\beib\b|enocean|matter controller|\blcn\b|\bdmx\b|dali|m-?bus gateway|1-?wire|owserver|bacnet|\bhue\b|tradfri|dirigera|loxone|somfy|tahoma|connexoon|velux|klf ?200|homee|bidcos|max!? ?cube|rfxcom|\bsignalduino\b|gateway-?stick|eebus/iu';
+
+    /** Kurze Bezeichnungen für die Zeile je Raum */
+    public const SHORT = ['light' => 'Light', 'dim' => 'Dimmable light', 'blinds' => 'Blind', 'socket' => 'Socket', 'heating' => 'Room temperature', 'motion' => 'Motion detector',
+        'opening' => 'Window/door contact', 'hazard' => 'Smoke/water detector', 'climate' => 'Sensor', 'camera' => 'Camera', 'sequence' => 'Sequence', 'other' => 'Other device'];
+
+    /** Nur der Übertragungsweg, sagt nichts über das Gerät */
+    private const GENERIC_MODULE = '/z-?wave|zigbee|mqtt|modbus|knx|homematic|\bmodule?\b|\bdevice\b|\bger(ä|ae)t\b/iu';
+
     /** Vom Nutzer wählbarer Stand, '' = automatisch */
     public const STATES = ['', 'done', 'partly', 'open', 'dropped', 'existing'];
 
     /**
      * Zählt, was in der Anlage gefunden wurde. Jedes Gerät zählt einmal, auch wenn es in mehreren Räumen verknüpft ist:
-     * im ersten Raum, der es enthält. Was in den meisten Räumen vorkommt, steht unter „ganzes Haus“.
+     * im ersten Raum, der es enthält,
+     * und mit seiner wichtigsten Funktion (ein Bewegungsmelder, der auch die Helligkeit misst, ist ein Melder). Was in den meisten Räumen vorkommt, steht unter „ganzes Haus“.
      *
      * @param array $key zentrale Technik aus der Instanz, ergänzt die am Namen erkannte
-     * @return array{counts: array<string,int>, rooms: array<int, array{floor:string, name:string, kinds:array<string, string[]>}>, central: array<string, string[]>}
+     * @return array{counts: array<string,int>, rooms: array<int, array{floor:string, name:string, kinds:array<string, string[]>}>, central: array<string, string[]>, gateways: array<int, array{name:string, kind:string, devices:int}>}
      */
     public static function measure(array $s, array $rooms, array $key = []): array
     {
@@ -113,10 +132,25 @@ class ADOK_Survey
                 }
                 $key = self::unit($s, $children, $i, $kind);
                 if (!isset($units[$key])) {
-                    $units[$key] = ['kind' => $kind, 'room' => $r['id'], 'label' => $i['label']];
-                } elseif ($units[$key]['kind'] === 'other' || ($units[$key]['kind'] === 'light' && $kind === 'dim')) {
-                    $units[$key]['kind'] = $kind; // dasselbe Gerät, aber genauer erkannt
+                    $units[$key] = ['kind' => $kind, 'room' => $r['id'], 'label' => self::label($s, $i, $kind, $r['name']), 'device' => $i['device'], 'control' => $i['control']];
+                } elseif (self::better($kind, $units[$key]['kind'])) {
+                    // dasselbe Gerät, aber genauer erkannt
+                    $units[$key]['kind'] = $kind;
+                    $units[$key]['label'] = self::label($s, $i, $kind, $r['name']);
                 }
+            }
+        }
+
+        // Dasselbe Gerät wird bedient und abgelesen: Die Bedienung zählt, außer es ist nur eine Nebenfunktion des Melders
+        foreach ($units as $key => $u) {
+            if ($u['control'] || $u['device'] === 0) {
+                continue;
+            }
+            $same = array_filter($units, fn ($x) => $x['control'] && $x['device'] === $u['device']);
+            if (array_filter($same, fn ($x) => $x['kind'] !== 'other')) {
+                unset($units[$key]);
+            } else {
+                $units = array_diff_key($units, $same);
             }
         }
 
@@ -149,7 +183,9 @@ class ADOK_Survey
             }
         }
         $counts['archive'] = count($s['archive']['variables']);
-        return ['counts' => $counts, 'rooms' => $out, 'central' => array_intersect_key(array_replace(array_fill_keys(array_keys(self::CATALOG), null), $central), $central)];
+        $gateways = self::gateways($s);
+        $counts['gateway'] = count($gateways);
+        return ['gateways' => $gateways, 'counts' => $counts, 'rooms' => $out, 'central' => array_intersect_key(array_replace(array_fill_keys(array_keys(self::CATALOG), null), $central), $central)];
     }
 
     /**
@@ -190,6 +226,43 @@ class ADOK_Survey
         return ['ordered' => $ordered, 'additional' => $additional];
     }
 
+    /**
+     * Gateways mit der Zahl ihrer Geräte. Ein Gateway besteht in Symcon oft aus mehreren Instanzen übereinander, gezählt wird die unterste erkannte.
+     *
+     * @return array<int, array{name:string, kind:string, devices:int}>
+     */
+    private static function gateways(array $s): array
+    {
+        $is = [];
+        $devices = [];
+        $bridged = 0;
+        foreach ($s['instances'] as $id => $i) {
+            $module = $i['moduleName'];
+            if (in_array($i['moduleType'], [1, 2], true) && empty($s['objects'][$id]['outOfScope']) && preg_match(self::GATEWAY, $module)) {
+                $is[$id] = true;
+            }
+            if ($i['moduleType'] === 3) {
+                $devices[$i['connectionId']] = ($devices[$i['connectionId']] ?? 0) + 1;
+                $bridged += preg_match('/zigbee2mqtt|\bz2m/iu', $module) ? 1 : 0;
+            }
+        }
+        $out = [];
+        foreach (array_keys($is) as $id) {
+            $root = $id;
+            for ($guard = 0; isset($is[$s['instances'][$root]['connectionId'] ?? 0]) && $guard < 10; $guard++) {
+                $root = $s['instances'][$root]['connectionId'];
+            }
+            $out[$root] = $out[$root] ?? ['name' => ADOK_Rooms::clean($s['objects'][$root]['name']), 'kind' => $s['instances'][$root]['moduleName'], 'devices' => 0];
+            $out[$root]['devices'] += $devices[$id] ?? 0;
+        }
+        // Zigbee2MQTT läuft neben Symcon und ist nur an seinen Geräten zu erkennen
+        if ($bridged > 0 && !preg_grep('/zigbee|z2m/iu', array_column($out, 'kind'))) {
+            $out[] = ['name' => 'Zigbee2MQTT', 'kind' => 'Zigbee', 'devices' => $bridged];
+        }
+        usort($out, fn ($a, $b) => [-$a['devices'], mb_strtolower($a['name'])] <=> [-$b['devices'], mb_strtolower($b['name'])]);
+        return $out;
+    }
+
     private static function propose(int $count, ?int $found): string
     {
         if ($found === null) {
@@ -205,6 +278,9 @@ class ADOK_Survey
     private static function kind(array $s, array $children, array $i): ?string
     {
         $type = $s['objects'][$i['target']]['type'];
+        if ($i['device'] > 0 && preg_match('/kachel|\btile\b/iu', $s['instances'][$i['device']]['moduleName'])) {
+            return null; // Anzeigekachel, kein Gerät
+        }
         if ($i['socket']) {
             return 'socket';
         }
@@ -238,6 +314,34 @@ class ADOK_Survey
         return null;
     }
 
+    /** Ist $new die genauere Erkennung desselben Geräts? */
+    private static function better(string $new, string $old): bool
+    {
+        if (isset(self::READ[$new], self::READ[$old])) {
+            $rank = array_flip(array_keys(self::READ));
+            return $rank[$new] < $rank[$old];
+        }
+        return $old === 'other' || ($old === 'light' && $new === 'dim');
+    }
+
+    /** Bezeichnung zum Nachprüfen. Nennt der Name nur einen Raum oder ist die Art unbekannt, kommt dazu, was für ein Gerät es ist. */
+    private static function label(array $s, array $i, string $kind, string $room): string
+    {
+        $label = $i['label'];
+        if ($i['device'] === 0 || strpos($label, '(') !== false || ($kind !== 'other' && mb_strtolower($label) !== mb_strtolower($room) && !preg_match('/^\S*(zimmer|raum|room)( ?\d+)?$/iu', $label))) {
+            return $label;
+        }
+        $module = $s['instances'][$i['device']]['moduleName'];
+        // „DenonAVRTelnet“ → „Denon AVR Telnet“, „MieleAtHomeDevice“ → „Miele At Home“
+        $module = preg_match(self::GENERIC_MODULE, $module) ? '' : trim((string) preg_replace(['/(Device|Ger(ae|ä)t)$/u', '/(?<=[a-zäöü])(?=[A-ZÄÖÜ])|(?<=[A-Z])(?=[A-Z][a-z])/u'], ['', ' '], $module));
+        foreach ([ADOK_Parts::vendor($s, $i['device']), $module, ADOK_Rooms::clean($s['objects'][$i['device']]['name'])] as $more) {
+            if ($more !== '' && mb_stripos($label, $more) === false && mb_stripos($more, $label) === false) {
+                return $label . ' – ' . $more;
+            }
+        }
+        return $label;
+    }
+
     /** Woran ein Stück erkannt wird: am Gerät, bei Aktoren mit mehreren Kanälen am einzelnen Kanal. */
     private static function unit(array $s, array $children, array $i, string $kind): string
     {
@@ -245,7 +349,7 @@ class ADOK_Survey
             return 't' . $i['target'];
         }
         if (!$i['control']) {
-            return 'r' . $i['device'] . $kind;
+            return 'r' . $i['device'];
         }
         $channels = array_filter($children[$i['device']] ?? [], fn ($c) => ($s['variables'][$c]['type'] ?? -1) === 0 && $s['variables'][$c]['action'] >= 10000);
         return count($channels) > 1 && $i['target'] !== $i['device'] ? 't' . $i['target'] : 'd' . $i['device'];

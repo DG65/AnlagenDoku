@@ -212,7 +212,20 @@ class ADOK_Collector
             'kernelVersion' => function_exists('IPS_GetKernelVersion') ? (string) IPS_GetKernelVersion() : '',
             'platform'      => function_exists('IPS_GetKernelPlatform') ? (string) IPS_GetKernelPlatform() : '',
             'kernelDate'    => function_exists('IPS_GetKernelDate') ? (int) IPS_GetKernelDate() : 0,
+            'license'       => $this->license(),
         ];
+    }
+
+    /** Umfang der Symcon-Lizenz, 0 = unbegrenzt bzw. ohne Ablauf. Lizenznehmer und Lizenzdatei bleiben außen vor. */
+    private function license(): array
+    {
+        $out = [];
+        foreach (['variables' => 'IPS_GetLimitVariables', 'views' => 'IPS_GetLimitWebFront', 'demo' => 'IPS_GetDemoExpiration', 'subscription' => 'IPS_GetSubscriptionExpiration'] as $key => $function) {
+            if (function_exists($function)) {
+                $out[$key] = (int) $function();
+            }
+        }
+        return $out;
     }
 
     private function instance(int $id): array

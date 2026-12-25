@@ -780,10 +780,56 @@ $mini = ['objects' => [0 => $o(0, '', 0), 1 => $o(0, 'Bad', 0), 2 => $o(0, 'Flur
     'variables' => [11 => $v(0, 10010), 12 => $v(1, 10010), 21 => $v(0, 10020), 22 => $v(0, 10020), 31 => $v(0, 10030), 41 => $v(2, 10040), 51 => $v(2)],
     'events' => [80 => ['active' => true, 'type' => 2, 'timeType' => 0], 81 => ['active' => false, 'type' => 2, 'timeType' => 0], 82 => ['active' => true, 'type' => 1, 'timeType' => 2]], 'archive' => ['variables' => []]];
 foreach ([10, 20, 30, 40, 50] as $id) {
-    $mini['instances'][$id] = ['moduleType' => 3, 'moduleName' => 'Gerät', 'status' => 102];
+    $mini['instances'][$id] = ['moduleType' => 3, 'moduleName' => 'Gerät', 'status' => 102, 'connectionId' => 0];
 }
 $got = array_filter(ADOK_Survey::measure($mini, [['floor' => '', 'name' => 'Bad', 'id' => 1], ['floor' => '', 'name' => 'Flur', 'id' => 2]])['counts']);
 check($got === ['light' => 2, 'dim' => 1, 'blinds' => 1, 'heating' => 1, 'climate' => 1, 'sequence' => 1, 'schedule' => 1], 'Aufmaß: Kanäle einzeln, Gerät mit mehreren Werten einmal, Dimmen vor Schalten: ' . json_encode($got));
+
+// Gateways: mehrere möglich, Instanzen übereinander zählen einmal, Netzwerkdienste nicht
+$net = $mini;
+$gw = function (int $id, string $name, int $type, string $module, int $conn) use (&$net, $o) {
+    $net['objects'][$id] = $o(1, $name, 0);
+    $net['instances'][$id] = ['moduleType' => $type, 'moduleName' => $module, 'status' => 102, 'connectionId' => $conn];
+};
+foreach ($net['instances'] as $id => $x) {
+    $net['instances'][$id]['connectionId'] = 0;
+}
+$gw(200, 'Stick', 1, 'Serial Port', 0);
+$gw(201, 'Z-Wave Stick', 2, 'Z-Wave Gateway', 200);
+$gw(202, 'Z-Wave Lan', 2, 'Z-Wave Gateway', 0);
+$gw(203, 'KNX Schnittstelle', 1, 'KNX IP Interface', 0);
+$gw(204, 'KNX', 2, 'KNX Gateway', 203);
+$gw(205, 'MQTT', 2, 'MQTT Server', 0);
+$gw(206, 'Wechselrichter', 2, 'ModBus Gateway', 0);
+foreach ([210 => 201, 211 => 201, 212 => 204, 213 => 205, 214 => 206] as $id => $conn) {
+    $gw($id, 'Gerät ' . $id, 3, $conn === 205 ? 'Zigbee2MQTT Device' : 'Gerät', $conn);
+}
+$found = ADOK_Survey::measure($net, []);
+check(array_column($found['gateways'], 'devices', 'name') === ['Z-Wave Stick' => 2, 'KNX Schnittstelle' => 1, 'Zigbee2MQTT' => 1, 'Z-Wave Lan' => 0] && $found['counts']['gateway'] === 4, 'Aufmaß: Gateways: ' . json_encode($found['gateways']));
+
+// Ein Gerät, mehrere Anzeigen; Kachel; Name, der nur den Raum nennt; Melder mit Nebenfunktion
+$add = function (int $id, string $name, int $parent, int $type = 1, string $module = 'Z-Wave Module') use (&$mini, $o) {
+    $mini['objects'][$id] = $o($type, $name, $parent);
+    if ($type === 1) {
+        $mini['instances'][$id] = ['moduleType' => 3, 'moduleName' => $module, 'status' => 102, 'connectionId' => 0];
+    }
+};
+$add(100, 'Sensor Diele', 0);
+$add(101, 'Bewegungssensor', 100, 2);
+$add(102, 'Beleuchtung', 100, 2);
+$add(103, 'Helligkeit', 2, 6);
+$add(104, 'Bewegung', 2, 6);
+$add(105, 'Empfindlichkeit', 100, 2);
+$add(106, 'Empfindlichkeit', 2, 6);
+$add(110, 'Anwesenheit', 2, 1, 'Residency tile');
+$add(120, 'Wohnzimmer', 2, 1, 'SonosPlayerDevice');
+$add(121, 'Lautstärke', 120, 2);
+$mini['links'] += [103 => ['target' => 102], 104 => ['target' => 101], 106 => ['target' => 105]];
+$mini['variables'] += [101 => $v(0), 102 => $v(2), 105 => $v(1, 10100), 121 => $v(1, 10120)];
+$two = ADOK_Survey::measure($mini, [['floor' => '', 'name' => 'Diele', 'id' => 2]]);
+$diele = $two['rooms'][0]['kinds'];
+check($two['counts']['motion'] === 1 && $two['counts']['climate'] === 0 && ($diele['motion'] ?? []) === ['Bewegung'], 'Aufmaß: Melder mit Helligkeit zählt einmal als Melder: ' . json_encode($diele));
+check(($diele['other'] ?? []) === ['Wohnzimmer – Sonos Player'], 'Aufmaß: unklarer Name mit Gerät: ' . json_encode($diele));
 
 // Abgleich
 $line = fn (string $key, int $count, string $state = '', bool $ordered = true) => ['key' => $key, 'ordered' => $ordered, 'count' => $count, 'state' => $state, 'note' => ''];
@@ -806,6 +852,8 @@ $m->setProps(['OrderRef' => 'A-1 <b>', 'Orders' => json_encode([['Key' => 'light
     'OrderExtras' => json_encode([['Text' => 'Klingel', 'Ordered' => true, 'Count' => 1, 'State' => 'done'], ['Text' => ' ', 'Ordered' => true]])]);
 $quiet(fn () => $m->GenerateServiceRecord(), true, 'Leistungsnachweis erzeugt: 3 bestellte Leistungen, 2 umgesetzt, 0 teilweise oder offen, 1 zu bestätigen.', 'GenerateServiceRecord()');
 $html = $doc('Leistungsnachweis');
+check(strpos($html, '1× Licht · 1× Steckdose (Kaffeemaschine)') !== false && preg_match_all('/<td>Küche<\/td>/', $html) === 1, 'Leistungsnachweis: eine Zeile je Raum');
+check(strpos($html, 'Variablen: 1000, Visualisierungen: unbegrenzt, Subskription bis 08.12.2029') !== false && strpos($html, 'Ubuntu (Beispiel)') !== false, 'Leistungsnachweis: Rechner und Lizenz');
 check(strpos($html, 'A-1 &lt;b&gt;') !== false && strpos($html, 'Notiz &lt;i&gt;') !== false && strpos($html, 'umgesetzt, 1 zusätzlich') !== false, 'Leistungsnachweis: Auftrag, Bemerkung und Mehrmenge');
 check(strpos($html, '20210') === false && !preg_match('/#\d{5}/', $html), 'Leistungsnachweis: keine Objekt-IDs');
 check(strncmp($doc('LeistungsnachweisPdf'), '%PDF', 4) === 0, 'Leistungsnachweis: PDF');

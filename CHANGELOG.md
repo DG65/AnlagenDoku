@@ -2,7 +2,8 @@
 
 ## 0.2.0 (25.12.2026)
 
-- Neuer Leistungsnachweis: Unter „Bestellter Umfang“ ankreuzen, was bestellt war. Das Modul zählt je Raum, was es in der Anlage findet, und stellt beides gegenüber: umgesetzt, weniger gefunden, nicht gefunden, zusätzlich. Dazu eine Seite für Einweisung, Restarbeiten und Unterschriften.
+- Neuer Leistungsnachweis: Unter „Bestellter Umfang“ ankreuzen, was bestellt war. Das Modul zählt je Raum, was es in der Anlage findet, und stellt beides gegenüber: umgesetzt, weniger gefunden, nicht gefunden, zusätzlich. Dazu eine Seite für Einweisung, Restarbeiten und Unterschriften. Je Raum eine Zeile, jedes Gerät zählt einmal mit seiner wichtigsten Funktion.
+- Der Katalog beginnt mit der Infrastruktur: Rechner, Einrichtung auf vorhandenem Rechner, Lizenzen, Gateways, Netzwerk, Datensicherung. Betriebssystem, Symcon-Version, Lizenzumfang und die Gateways mit ihrer Gerätezahl stehen im Aufmaß.
 - Der Schalter „Zusätzlich PDF-Dateien erzeugen“ gilt für Betreiber-Doku und Leistungsnachweis.
 - Name „DG65-Toolkit Anlagendoku“, Lizenz PolyForm Noncommercial 1.0.0.
 - Formular nach der gemeinsamen Regel der DG65-Module: Wozu, Dokumentation & Hilfe, wählbarer Aufbau, Über dieses Modul. Kurze Beschriftungen, die Erklärung steht darunter.

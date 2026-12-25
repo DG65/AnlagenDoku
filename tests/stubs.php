@@ -79,6 +79,10 @@ function AC_GetAggregationVariables(int $id, bool $datesAsString): array { retur
 function IPS_GetKernelVersion(): string { return '8.1'; }
 function IPS_GetKernelDir(): string { return '/var/lib/symcon/'; }
 function IPS_GetKernelPlatform(): string { return 'Ubuntu (Beispiel)'; }
+function IPS_GetLimitVariables(): int { return 1000; }
+function IPS_GetLimitWebFront(): int { return 0; }
+function IPS_GetDemoExpiration(): int { return 0; }
+function IPS_GetSubscriptionExpiration(): int { return mktime(0, 0, 0, 12, 8, 2029); }
 function IPS_GetKernelDate(): int { return mktime(0, 0, 0, 11, 3, 2026); }
 
 // Medien und Objektverwaltung für module.php

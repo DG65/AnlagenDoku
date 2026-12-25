@@ -606,11 +606,47 @@ class ADOK_Renderer
         return $sec;
     }
 
+    /** Womit die Anlage läuft: Betriebssystem, Symcon, Lizenz, Gateways. */
+    private function infraBlocks(array $gateways): array
+    {
+        $sys = $this->s['system'];
+        $l = $sys['license'] ?? [];
+        $limit = fn (string $key) => $l[$key] > 0 ? (string) $l[$key] : ADOK_Text::t('unlimited');
+        $license = [];
+        if (isset($l['variables'])) {
+            $license[] = ADOK_Text::t('Variables: %s', $limit('variables'));
+        }
+        if (isset($l['views'])) {
+            $license[] = ADOK_Text::t('Visualizations: %s', $limit('views'));
+        }
+        if (($l['demo'] ?? 0) > 0) {
+            $license[] = ADOK_Text::t('trial version until %s', $this->d($l['demo']));
+        }
+        if (($l['subscription'] ?? 0) > 0) {
+            $license[] = ADOK_Text::t('subscription until %s', $this->d($l['subscription']));
+        }
+        $rows = [
+            [ADOK_Text::t('Operating system'), $sys['platform'] !== '' ? $sys['platform'] : '–'],
+            [ADOK_Text::t('Symcon version'), $sys['kernelVersion'] !== '' ? $sys['kernelVersion'] : '–'],
+        ];
+        if ($license) {
+            $rows[] = [ADOK_Text::t('Symcon license'), implode(', ', $license)];
+        }
+        $blocks = [['t' => 'h', 'text' => ADOK_Text::t('Infrastructure')], ['t' => 'kv', 'rows' => $rows]];
+        if ($gateways) {
+            $blocks[] = ['t' => 'table', 'w' => [44, 38, 18], 'head' => [ADOK_Text::t('Gateway'), ADOK_Text::t('Kind'), ADOK_Text::t('Devices')],
+                'rows' => array_map(fn ($g) => [$g['name'] !== '' ? $g['name'] : ADOK_Text::t('without name'), $g['kind'], (string) $g['devices']], $gateways)];
+        }
+        $blocks[] = ['t' => 'p', 'text' => ADOK_Text::t('Who supplied the computer and the licenses cannot be recognized. Gateways are recognized by the name of their module.')];
+        return $blocks;
+    }
+
     /** Aufmaß: Summen, je Raum und zentrale Technik mit Bezeichnungen zum Nachprüfen. */
     private function surveyBlocks(array $survey): array
     {
         $name = fn (string $kind) => ADOK_Text::t(ADOK_Survey::CATALOG[$kind][0]);
-        $blocks = [['t' => 'p', 'text' => ADOK_Text::t('Counted are functions, not cables, installation or working time. Each device counts once, in the first room that contains it. Devices that are not assigned to a room are not included, except for the central equipment. Kinds are partly recognized by names, please check them. This record does not replace a survey under construction contract law.')]];
+        $blocks = [['t' => 'p', 'text' => ADOK_Text::t('Counted are functions, not cables, installation or working time. Each device counts once, in the first room that contains it and with its main function: a motion detector that also measures the brightness is a motion detector. Devices that are not assigned to a room are not included, except for the central equipment. Kinds are partly recognized by names, please check them. This record does not replace a survey under construction contract law.')]];
+        $blocks = array_merge($blocks, $this->infraBlocks($survey['gateways']));
         $total = array_filter($survey['counts']);
         if (!$total) {
             $blocks[] = ['t' => 'p', 'text' => ADOK_Text::t('Nothing countable was found.')];
@@ -620,13 +656,18 @@ class ADOK_Renderer
         $blocks[] = ['t' => 'table', 'w' => [80, 20], 'head' => [ADOK_Text::t('Service'), ADOK_Text::t('Quantity')], 'rows' => array_map(fn ($k) => [$name($k), (string) $total[$k]], array_keys($total))];
         $floors = [];
         foreach ($survey['rooms'] as $r) {
+            $parts = [];
             foreach ($r['kinds'] as $kind => $labels) {
-                $floors[$r['floor']][] = [$r['name'], $name($kind), (string) count($labels), implode(', ', $labels)];
+                $short = ADOK_Text::t(ADOK_Survey::SHORT[$kind]);
+                // „Licht (Licht)“ sagt nichts, „Licht (Licht Spiegel)“ schon
+                $names = array_filter($labels, fn ($l) => mb_stripos($short, $l) !== 0);
+                $parts[] = count($labels) . '× ' . $short . ($names ? ' (' . implode(', ', $labels) . ')' : '');
             }
+            $floors[$r['floor']][] = [$r['name'], implode(' · ', $parts)];
         }
         foreach ($floors as $floor => $rows) {
             $blocks[] = ['t' => 'h', 'text' => (string) $floor !== '' ? (string) $floor : ADOK_Text::t('Rooms')];
-            $blocks[] = ['t' => 'table', 'w' => [20, 30, 10, 40], 'head' => [ADOK_Text::t('Room'), ADOK_Text::t('Service'), ADOK_Text::t('Quantity'), ADOK_Text::t('Name')], 'rows' => $rows];
+            $blocks[] = ['t' => 'table', 'w' => [20, 80], 'head' => [ADOK_Text::t('Room'), ADOK_Text::t('Found')], 'rows' => $rows];
         }
         if ($survey['central']) {
             $blocks[] = ['t' => 'h', 'text' => ADOK_Text::t('Central equipment')];

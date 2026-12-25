@@ -38,7 +38,7 @@ Für den Änderungsbericht bei der Übergabe „Übergabestand festschreiben“ 
 3. Den Stand prüfen. „Automatisch“ schlägt ihn aus der Menge vor. Leistungen mit „von Hand“, etwa Szenen oder Sprachsteuerung, erkennt das Modul nicht, dort den Stand selbst wählen.
 4. Noch einmal erzeugen und bei der Übergabe unterschreiben lassen.
 
-Gezählt werden Funktionen, keine Leitungen, keine Montage und keine Arbeitszeit. Jedes Gerät zählt einmal, im ersten Raum, der es enthält. Geräte ohne Raum fehlen, ausgenommen die zentrale Technik. Der Nachweis ersetzt kein Aufmaß nach Bauvertragsrecht.
+Gezählt werden Funktionen, keine Leitungen, keine Montage und keine Arbeitszeit. Jedes Gerät zählt einmal, im ersten Raum, der es enthält, und mit seiner wichtigsten Funktion: Ein Bewegungsmelder, der auch die Helligkeit misst, ist ein Bewegungsmelder. Zur Infrastruktur nennt der Nachweis Betriebssystem, Symcon-Version, Lizenzumfang und jedes Gateway mit seiner Gerätezahl. Wer Rechner und Lizenzen geliefert hat, wählst du von Hand. Geräte ohne Raum fehlen, ausgenommen die zentrale Technik. Der Nachweis ersetzt kein Aufmaß nach Bauvertragsrecht.
 
 ## Zugangsdaten
 
