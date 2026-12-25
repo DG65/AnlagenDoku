@@ -75,6 +75,7 @@ class AnlagenDoku extends IPSModule
             'RoomsStatus'    => $this->roomsStatus((int) $this->ReadPropertyInteger('RoomsRootID')),
             'RunStatus'      => ['caption' => $this->runStatus()],
             'BaselineStatus' => ['caption' => $this->baselineStatus()],
+            'ExportDirHere'  => ['caption' => ADOK_Text::t('ℹ️ On this system (%s): %s', IPS_GetKernelPlatform(), IPS_GetKernelDir() . 'doku')],
         ];
         $fill = function (array &$items) use (&$fill, $set): void {
             foreach ($items as &$item) {

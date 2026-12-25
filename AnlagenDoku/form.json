@@ -77,8 +77,12 @@
                 { "type": "Label", "caption": "The documents are stored as media objects below this instance." },
                 { "type": "CheckBox", "name": "CreatePdf", "caption": "Operator manual as PDF" },
                 { "type": "Label", "name": "CreatePdfHint", "caption": "If switched off, an existing PDF keeps its old content." },
-                { "type": "ValidationTextBox", "name": "ExportDir", "caption": "Export directory", "width": "600px" },
-                { "type": "Label", "name": "ExportDirHint", "caption": "Optional. The documents are additionally written to this directory on the Symcon server. It must already exist." }
+                { "type": "ValidationTextBox", "name": "ExportDir", "caption": "Folder for copies (full path)", "width": "600px" },
+                { "type": "Label", "name": "ExportDirHint", "caption": "Optional. The documents are additionally written to this folder on the Symcon server. It must already exist. Enter the full path, for example:" },
+                { "type": "Label", "caption": "Windows: C:\\ProgramData\\Symcon\\doku" },
+                { "type": "Label", "caption": "Linux, Raspberry Pi and Docker (inside the container): /var/lib/symcon/doku" },
+                { "type": "Label", "caption": "macOS: /Library/Application Support/Symcon/doku" },
+                { "type": "Label", "name": "ExportDirHere", "caption": "" }
             ]
         }
     ],
@@ -98,6 +102,6 @@
     ],
     "status": [
         { "code": 102, "icon": "active", "caption": "Ready" },
-        { "code": 201, "icon": "error", "caption": "Export directory missing or not writable" }
+        { "code": 201, "icon": "error", "caption": "Folder for copies missing or not writable" }
     ]
 }

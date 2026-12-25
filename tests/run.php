@@ -705,6 +705,9 @@ foreach ($locale as $en => $de) {
     check($a[0] === $b[0], 'Platzhalter gleich in „' . $en . '“');
 }
 
+$captions = array_column($panel($form('de'), 'PanelOutput')['items'], 'caption');
+check(in_array('Windows: C:\\ProgramData\\Symcon\\doku', $captions, true) && end($captions) === 'ℹ️ Auf diesem System (Ubuntu (Beispiel)): /var/lib/symcon/doku', 'Ausgabe: Pfad je Betriebssystem und für dieses System');
+
 // Statuszeilen
 $m->language = 'de';
 $status = function (int $id) use ($m): string {

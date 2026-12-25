@@ -26,7 +26,7 @@ Status: v0.2.0, see [CHANGELOG.md](CHANGELOG.md) (German). Not published yet.
 2. Fill in letterhead and installation.
 3. Select the category with the rooms under “Operator manual”. This is not needed with the module Raumstruktur. The line below shows where the rooms come from.
 4. Click “Apply”, then “Create documentation”. A run takes up to a minute on large installations.
-5. The documents are stored as media objects below the instance and, if desired, also in the export directory.
+5. The documents are stored as media objects below the instance and, if desired, also as files in a folder on the Symcon server. The form names the usual path for each operating system.
 
 For the change report, click “Save handover state” at handover and “Create change report” later.
 

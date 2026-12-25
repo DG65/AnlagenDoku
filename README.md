@@ -26,7 +26,7 @@ Stand: v0.2.0, siehe [CHANGELOG.md](CHANGELOG.md). Noch nicht veröffentlicht. H
 2. Firmenkopf und Anlage ausfüllen.
 3. Unter „Betreiber-Doku“ die Kategorie mit den Räumen wählen. Mit dem Modul Raumstruktur entfällt das. Die Zeile darunter zeigt, woher die Räume kommen.
 4. „Übernehmen“, danach „Doku erzeugen“ klicken. Ein Lauf dauert bei großen Anlagen bis zu einer Minute.
-5. Die Dokumente liegen als Medienobjekte unter der Instanz, auf Wunsch zusätzlich im Exportverzeichnis.
+5. Die Dokumente liegen als Medienobjekte unter der Instanz, auf Wunsch zusätzlich als Dateien in einem Ordner auf dem Symcon-Server. Das Formular nennt den üblichen Pfad je Betriebssystem.
 
 Für den Änderungsbericht bei der Übergabe „Übergabestand festschreiben“ klicken, später „Änderungsbericht erzeugen“.
 

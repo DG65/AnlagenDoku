@@ -77,6 +77,7 @@ function IPS_GetInstanceListByModuleID(string $guid): array
 }
 function AC_GetAggregationVariables(int $id, bool $datesAsString): array { return fx()['archive']; }
 function IPS_GetKernelVersion(): string { return '8.1'; }
+function IPS_GetKernelDir(): string { return '/var/lib/symcon/'; }
 function IPS_GetKernelPlatform(): string { return 'Ubuntu (Beispiel)'; }
 function IPS_GetKernelDate(): int { return mktime(0, 0, 0, 11, 3, 2026); }
 

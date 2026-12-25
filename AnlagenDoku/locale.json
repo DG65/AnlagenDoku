@@ -398,8 +398,6 @@
             "The documents are stored as media objects below this instance.": "Die Dokumente liegen als Medienobjekte unter dieser Instanz.",
             "Operator manual as PDF": "Betreiber-Doku als PDF",
             "If switched off, an existing PDF keeps its old content.": "Abgeschaltet bleibt ein vorhandenes PDF auf altem Stand.",
-            "Export directory": "Exportverzeichnis",
-            "Optional. The documents are additionally written to this directory on the Symcon server. It must already exist.": "Freiwillig. Die Dokumente werden zusätzlich in dieses Verzeichnis auf dem Symcon-Server geschrieben. Es muss schon vorhanden sein.",
             "Documentation is being created …": "Doku wird erstellt …",
             "Create documentation": "Doku erzeugen",
             "Save handover state": "Übergabestand festschreiben",
@@ -407,7 +405,6 @@
             "Create change report": "Änderungsbericht erzeugen",
             "Technical manual and change report as PDF: open them in the browser and use “Print / save as PDF”.": "Technik-Doku und Änderungsbericht als PDF: im Browser öffnen und über „Drucken / als PDF speichern“ ausgeben.",
             "Ready": "Bereit",
-            "Export directory missing or not writable": "Exportverzeichnis nicht vorhanden oder nicht beschreibbar",
             "Operator manual (PDF)": "Betreiber-Doku (PDF)",
             "The HTML documents have been created, but the PDF of the operator manual failed: %s": "Die HTML-Dokumente sind erzeugt, das PDF der Betreiber-Doku ist fehlgeschlagen: %s",
             "The logo could not be included in the PDF, please provide it as JPEG.": "Das Logo konnte nicht ins PDF übernommen werden, bitte als JPEG hinterlegen.",
@@ -465,7 +462,14 @@
             "💬  Feedback in the Symcon forum": "💬  Feedback im Symcon-Forum",
             "DG65-Toolkit Anlagendoku is in beta — feedback, bugs and wishes are explicitly welcome in the forum thread.": "DG65-Toolkit Anlagendoku ist Beta — Rückmeldungen, Fehler und Wünsche sind ausdrücklich willkommen im Forum-Thread.",
             "To the forum thread": "Zum Forums-Thread",
-            "⚠️ The handover state of %s comes from an older module version. Please save it again.": "⚠️ Der Übergabestand vom %s stammt aus einer älteren Modulversion. Bitte neu festschreiben."
+            "⚠️ The handover state of %s comes from an older module version. Please save it again.": "⚠️ Der Übergabestand vom %s stammt aus einer älteren Modulversion. Bitte neu festschreiben.",
+            "Folder for copies (full path)": "Ordner für Kopien (vollständiger Pfad)",
+            "Folder for copies missing or not writable": "Ordner für Kopien nicht vorhanden oder nicht beschreibbar",
+            "Optional. The documents are additionally written to this folder on the Symcon server. It must already exist. Enter the full path, for example:": "Freiwillig. Die Dokumente werden zusätzlich in diesen Ordner auf dem Symcon-Server geschrieben. Er muss schon vorhanden sein. Den vollständigen Pfad eingeben, zum Beispiel:",
+            "Windows: C:\\ProgramData\\Symcon\\doku": "Windows: C:\\ProgramData\\Symcon\\doku",
+            "Linux, Raspberry Pi and Docker (inside the container): /var/lib/symcon/doku": "Linux, Raspberry Pi und Docker (im Container): /var/lib/symcon/doku",
+            "macOS: /Library/Application Support/Symcon/doku": "macOS: /Library/Application Support/Symcon/doku",
+            "ℹ️ On this system (%s): %s": "ℹ️ Auf diesem System (%s): %s"
         }
     }
 }
