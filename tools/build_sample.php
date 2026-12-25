@@ -10,6 +10,8 @@ require __DIR__ . '/../tests/fixture.php';
 require __DIR__ . '/../libs/SecretFilter.php';
 require __DIR__ . '/../libs/Collector.php';
 require __DIR__ . '/../libs/Analyzer.php';
+require __DIR__ . '/../libs/Rooms.php';
+require __DIR__ . '/../libs/Parts.php';
 require __DIR__ . '/../libs/Pdf.php';
 require __DIR__ . '/../libs/Renderer.php';
 require __DIR__ . '/../libs/Differ.php';
@@ -26,7 +28,12 @@ $branding = [
 $collect = fn () => json_decode(json_encode((new ADOK_Collector(new ADOK_SecretFilter(false, ['fernwartung'])))->collect(0, '0.1'), JSON_PRESERVE_ZERO_FRACTION), true);
 
 $old = $collect();
-$r = new ADOK_Renderer($old, $branding);
+$layout = ['rooms' => ADOK_Rooms::fromCategory($old, 10700), 'key' => [
+    ['id' => 20200, 'text' => 'Wandelt den Solarstrom für das Haus um'],
+    ['id' => 20300, 'text' => 'Speichert überschüssigen Solarstrom für den Abend'],
+    ['id' => 21200, 'text' => 'Misst den Stromverbrauch der Wärmepumpe'],
+], 'parts' => [['id' => 20200, 'vendor' => 'Beispiel Solar AG', 'model' => 'WR 10', 'count' => 1]]];
+$r = new ADOK_Renderer($old, $branding, $layout);
 file_put_contents("$out/technik-doku.html", $r->renderTechnik());
 file_put_contents("$out/betreiber-doku.html", $r->renderBetreiber());
 file_put_contents("$out/betreiber-doku.pdf", $r->renderBetreiberPdf());

@@ -5,6 +5,8 @@ declare(strict_types=1);
 require_once __DIR__ . '/../libs/SecretFilter.php';
 require_once __DIR__ . '/../libs/Collector.php';
 require_once __DIR__ . '/../libs/Analyzer.php';
+require_once __DIR__ . '/../libs/Rooms.php';
+require_once __DIR__ . '/../libs/Parts.php';
 require_once __DIR__ . '/../libs/Pdf.php';
 require_once __DIR__ . '/../libs/Renderer.php';
 require_once __DIR__ . '/../libs/Differ.php';
@@ -14,6 +16,7 @@ class AnlagenDoku extends IPSModule
     private const VERSION = '0.1';
     private const MEDIA_DOCUMENT = 5;
     private const MODULE_GUID = '{5BC93252-CA15-4BEA-B3C4-9490AF90BAB5}';
+    private const ROOMS_GUID = '{CA700334-0982-F356-0617-6952868137E9}'; // DG65-Toolkit Raumstruktur
 
     public function Create()
     {
@@ -34,6 +37,9 @@ class AnlagenDoku extends IPSModule
         $this->RegisterPropertyString('ExtraSecretKeywords', '');
         $this->RegisterPropertyString('ExportDir', '');
         $this->RegisterPropertyBoolean('CreatePdf', true);
+        $this->RegisterPropertyInteger('RoomsRootID', 0);
+        $this->RegisterPropertyString('KeyDevices', '[]');
+        $this->RegisterPropertyString('Parts', '[]');
     }
 
     public function ApplyChanges()
@@ -48,7 +54,8 @@ class AnlagenDoku extends IPSModule
     public function Generate(): bool
     {
         $snapshot = $this->collect();
-        $renderer = new ADOK_Renderer($snapshot, $this->branding());
+        $rooms = $this->rooms($snapshot);
+        $renderer = new ADOK_Renderer($snapshot, $this->branding(), ['rooms' => $rooms, 'key' => $this->keyDevices(), 'parts' => $this->parts()]);
 
         $this->store('TechnikDoku', 'Technik-Doku', 'html', $renderer->renderTechnik($this->ReadPropertyBoolean('IncludeVariables')));
         $this->store('BetreiberDoku', 'Betreiber-Doku', 'html', $renderer->renderBetreiber());
@@ -62,6 +69,10 @@ class AnlagenDoku extends IPSModule
             }
             $this->store('BetreiberPdf', 'Betreiber-Doku (PDF)', 'pdf', $pdf);
             $hint = $logoOk ? '' : ' Das Logo konnte nicht ins PDF übernommen werden, bitte als JPEG hinterlegen.';
+        }
+
+        if ($rooms === null) {
+            $hint .= ' Keine Räume gefunden, die Betreiber-Doku ist nach dem Objektbaum gegliedert. Unter „Betreiber-Doku“ lässt sich die Raumkategorie auswählen.';
         }
 
         $masked = array_sum($snapshot['filterLog']);
@@ -122,6 +133,47 @@ class AnlagenDoku extends IPSModule
         $filter = new ADOK_SecretFilter($this->ReadPropertyBoolean('ShowUsernames'), $keywords);
         $collector = new ADOK_Collector($filter, $this->ReadPropertyBoolean('IncludeConfig'), self::MODULE_GUID);
         return $collector->collect($this->ReadPropertyInteger('RootID'), self::VERSION, [$this->InstanceID]);
+    }
+
+    /** Räume: gewählte Kategorie, sonst das Modul Raumstruktur, sonst null (Renderer gliedert nach dem Objektbaum). */
+    private function rooms(array $snapshot): ?array
+    {
+        $root = $this->ReadPropertyInteger('RoomsRootID');
+        if ($root > 0) {
+            return ADOK_Rooms::fromCategory($snapshot, $root) ?: null;
+        }
+        if (!function_exists('RAUM_GetStructure')) {
+            return null;
+        }
+        $structures = [];
+        foreach (IPS_GetInstanceListByModuleID(self::ROOMS_GUID) as $id) {
+            try {
+                $structures[] = json_decode((string) @RAUM_GetStructure($id), true);
+            } catch (Throwable $e) {
+                $this->LogMessage('Raumstruktur #' . $id . ' nicht lesbar: ' . $e->getMessage(), KL_WARNING);
+            }
+        }
+        return ADOK_Rooms::fromStructures($snapshot, $structures) ?: null;
+    }
+
+    /** Von Hand gepflegte Zeilen der Stückliste, siehe ADOK_Parts. */
+    private function parts(): array
+    {
+        $rows = json_decode($this->ReadPropertyString('Parts'), true);
+        return array_map(
+            fn ($r) => ['id' => (int) ($r['ObjectID'] ?? 0), 'vendor' => trim((string) ($r['Vendor'] ?? '')), 'model' => trim((string) ($r['Model'] ?? '')), 'count' => (int) ($r['Count'] ?? 1)],
+            array_values(array_filter(is_array($rows) ? $rows : [], 'is_array'))
+        );
+    }
+
+    /** @return array<int, array{id:int, text:string}> */
+    private function keyDevices(): array
+    {
+        $rows = json_decode($this->ReadPropertyString('KeyDevices'), true);
+        return array_map(
+            fn ($r) => ['id' => (int) ($r['ObjectID'] ?? 0), 'text' => (string) ($r['Text'] ?? '')],
+            array_values(array_filter(is_array($rows) ? $rows : [], 'is_array'))
+        );
     }
 
     private function branding(): array

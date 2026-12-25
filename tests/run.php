@@ -324,6 +324,104 @@ $quiet(fn () => $m->Generate(), true, 'Doku erzeugt', 'Generate() ohne PDF');
 check($GLOBALS['FX']['mediaContent'][IPS_GetObjectIDByIdent('BetreiberPdf', 23900)] === 'alt', 'PDF abschaltbar');
 $m->setProps(['CreatePdf' => true]);
 
+// ---- Stückliste
+$rs = json_decode($baseline, true);
+$pt = ADOK_Parts::build($rs);
+check(array_keys($pt['vendors']) === ['Beispiel Wetterdienst', 'Shelly'], 'Stückliste: Hersteller, Übertragungswege zählen nicht');
+check($pt['vendors']['Shelly'][0]['label'] === 'Pro 3EM' && $pt['vendors']['Shelly'][0]['devices'][0]['serial'] === 'SH3-0815-4711', 'Stückliste: Modell und Seriennummer aus Variablen');
+check(count($pt['unknown']) === 1 && $pt['unknown'][0]['via'] === 'ModBus' && $pt['unknown'][0]['count'] === 3, 'Stückliste: Hersteller nicht auslesbar');
+check(($pt['plain']['Beispiel Aktor'] ?? 0) === 11, 'Stückliste: ohne Angabe nur gezählt');
+$man = [['id' => 20200, 'vendor' => 'SMA', 'model' => 'Tripower', 'count' => 1], ['id' => 0, 'vendor' => 'sma', 'model' => 'Home Manager', 'count' => 2],
+    ['id' => 22100, 'vendor' => '', 'model' => '', 'count' => 0], ['id' => 30301, 'vendor' => 'BYD', 'model' => '', 'count' => 1], ['id' => 99999, 'vendor' => 'Weg', 'model' => '', 'count' => 1]];
+$pm = ADOK_Parts::build($rs, $man);
+check(array_keys($pm['vendors']) === ['BYD', 'Shelly', 'SMA'], 'Stückliste: von Hand ergänzt, berichtigt, weggelassen');
+check(array_column($pm['vendors']['SMA'], 'count', 'label') === ['Home Manager' => 2, 'Tripower' => 1] && $pm['unknown'][0]['count'] === 1, 'Stückliste: Anzahl und Schreibweise');
+$two = $rs;
+$two['instances'][24101]['product'] = ['vendor' => 'Allterco', 'serial' => 'sh3-0815-4711'];
+$two['instances'][24102]['product'] = ['moduleVendor' => 'Shelly'];
+$two['instances'][24102]['moduleName'] = 'Shelly Tile';
+$two['instances'][24103]['product'] = ['vendor' => 'panasonic', 'moduleVendor' => 'MQTT'];
+check(isset(ADOK_Parts::build($two)['vendors']['Panasonic']), 'Stückliste: Kürzel aus der Konfiguration groß geschrieben');
+$pd = ADOK_Parts::build($two);
+check(!isset($pd['vendors']['Allterco']) && count($pd['vendors']['Shelly']) === 1 && isset($pd['plain']['Shelly Tile']), 'Stückliste: gleiche Seriennummer einmal, Kacheln nicht');
+$old = $rs;
+foreach ($old['instances'] as &$oi) {
+    unset($oi['product']);
+}
+unset($oi);
+check(ADOK_Parts::build($old)['vendors'] === [], 'Stückliste: Übergabestand älterer Fassung');
+check(strpos($technik, 'Stückliste nach Hersteller') !== false && strpos($technik, 'SN SH3-0815-4711') !== false && strpos($betreiber, 'SH3-0815') === false, 'Stückliste nur in der Technik-Doku');
+$fx = &$GLOBALS['FX'];
+$keep = $fx;
+unset($fx['modules']['{11111111-2222-4333-8444-555555555502}']);
+$fx['config'][20200] += ['Manufacturer' => '<b>SMA</b>', 'Model' => 'auto', 'Password' => 'CANARY-parts'];
+$fx['values'][30404] = 'token=CANARY-serial-123456789';
+$ms = json_decode(json_encode((new ADOK_Collector(new ADOK_SecretFilter()))->collect(0, '', [23900])), true);
+check($ms['instances'][22100]['product']['moduleVendor'] === '' && $ms['instances'][20200]['product']['vendor'] === '<b>SMA</b>' && !isset($ms['instances'][20200]['product']['model']), 'Stückliste: Modul entfernt, Angaben aus Konfiguration');
+$mt = (new ADOK_Renderer($ms))->renderTechnik();
+check(strpos($mt, '<b>SMA') === false && strpos($mt . json_encode($ms), 'CANARY-parts') === false && strpos($mt . json_encode($ms), 'CANARY-serial') === false, 'Stückliste: maskiert und gefiltert');
+$fx = $keep;
+unset($fx, $keep);
+$m->setProps(['Parts' => '[{"ObjectID":0,"Vendor":"Panasonic","Model":"Aquarea","Count":1}]']);
+$quiet(fn () => $m->Generate(), true, 'Doku erzeugt', 'Generate() mit Ergänzung');
+check(strpos($doc('TechnikDoku'), 'Panasonic (1)') !== false, 'Instanz: Stückliste ergänzt');
+$m->setProps(['Parts' => '[]']);
+
+// ---- Räume
+$rs = json_decode($baseline, true);
+$rooms = ADOK_Rooms::fromCategory($rs, 10700);
+$eq = ADOK_Rooms::equip($rs, $rooms);
+check(array_map(fn ($r) => $r['floor'] . '/' . $r['name'], $eq['rooms']) === ['Erdgeschoss/Wohnzimmer', 'Erdgeschoss/Küche', 'Erdgeschoss/Hauswirtschaftsraum', 'Obergeschoss/Schlafzimmer', 'Obergeschoss/Bad'], 'Räume: Etagen und Reihenfolge');
+check(array_column($eq['common'], 'label') === ['Anwesenheit'], 'Räume: überall Vorhandenes nur einmal, ohne Platzhaltername');
+check(array_column($eq['rooms'][0]['items'], 'control', 'label') === ['Licht' => true, 'Temperatur' => false, 'Licht Wohnzimmer' => true], 'Räume: bedienbar, unbenannt, tote Verknüpfung');
+check(array_column($eq['rooms'][1]['items'], 'label') === ['Licht', 'Temperatur'], 'Räume: ohne Diagramme und Ausgeblendetes');
+$st = ['levels' => [['key' => 'og', 'label' => 'OG', 'order' => 2], ['key' => 'eg', 'label' => 'EG', 'order' => 1]], 'rooms' => [
+    ['label' => 'Bad', 'level' => 'og', 'order' => 1, 'categoryID' => 10725], ['label' => 'Küche', 'level' => 'eg', 'order' => 2, 'categoryID' => 10712],
+    ['label' => 'Wohnen', 'level' => 'eg', 'order' => 1, 'categoryID' => 10711], ['label' => 'Weg', 'level' => 'eg', 'order' => 3, 'categoryID' => 99999], ['label' => 'Garten', 'categoryID' => 10713]]];
+check(array_column(ADOK_Rooms::fromStructures($rs, [null, [], $st]), 'name') === ['Wohnen', 'Küche', 'Bad', 'Garten'], 'Raumstruktur: Reihenfolge');
+$ren = new ADOK_Renderer($rs, [], ['rooms' => $rooms, 'key' => [['id' => 20300, 'text' => 'Speichert Solarstrom'], ['id' => 99999, 'text' => 'weg']]]);
+$bh = $ren->renderBetreiber();
+$bt = html_entity_decode(strip_tags(str_replace('<', ' <', $bh)));
+foreach (['Derzeit gestört', 'Speichert Solarstrom', 'Sensor Bad', 'In den meisten Räumen vorhanden: Anwesenheit.', 'Temperatur (Bad)', 'Licht (Bad)', 'weitere Automatiken laufen'] as $needle) {
+    check(strpos($bt, $needle) !== false, "Betreiber nach Räumen enthält „{$needle}“");
+}
+check(strpos($bt, 'Unnamed') === false && strpos($bt, 'Leistung abfragen') === false && !preg_match('/\b\d{5}\b/', str_replace('12345', '', $bt)), 'Betreiber nach Räumen: keine Platzhalter, Abfragen, IDs');
+
+$dup = $rs;
+foreach ([50601, 50602] as $eid) {
+    $dup['objects'][$eid] = ['name' => 'Rollo bei Wert 31115 (31111)'] + $rs['objects'][50400];
+    $dup['events'][$eid] = ['active' => true, 'scheduleActions' => ['Plan A', 'Plan B', 'Plan C', 'Plan D', 'Plan E']] + $rs['events'][50400];
+}
+$dt = (new ADOK_Renderer($dup, [], ['rooms' => $rooms]))->renderBetreiber();
+check(substr_count($dt, 'Wochenplan (Plan A / Plan B / Plan C / …)') === 1 && strpos($dt, 'Rollo bei Wert</td>') !== false, 'Automatiken: Gleiches einmal, lange Pläne gekürzt, ohne IDs');
+check(strpos($dt, '3 weitere Automatiken') !== false, 'Automatiken: Zählung der übrigen');
+
+// Eine große Anlage bleibt kurz: 40 Räume mit je 30 Werten, 600 Automatiken
+$big = $rs;
+$bigRooms = [];
+for ($i = 0; $i < 40; $i++) {
+    $cat = 60000 + $i;
+    $big['objects'][$cat] = ['type' => 0, 'name' => "Raum $i", 'parent' => 0, 'position' => $i, 'hidden' => false] + $rs['objects'][10711];
+    $bigRooms[] = ['floor' => 'Etage ' . intdiv($i, 10), 'name' => "Raum $i", 'id' => $cat];
+    for ($j = 0; $j < 30; $j++) {
+        $vid = 70000 + $i * 100 + $j;
+        $big['objects'][$vid] = ['type' => 2, 'name' => "Messwert Nummer $j", 'parent' => $cat, 'position' => $j, 'hidden' => false] + $rs['objects'][31111];
+        $big['variables'][$vid] = $rs['variables'][$j % 2 ? 31111 : 31101];
+        if ($j < 15) {
+            $big['objects'][$vid + 10000] = ['type' => 4, 'name' => "Ereignis $i/$j", 'parent' => $vid] + $rs['objects'][50600];
+            $big['events'][$vid + 10000] = ['triggerVar' => $vid] + $rs['events'][50600];
+        }
+    }
+}
+$pages = preg_match_all('#/Type/Page/#', (new ADOK_Renderer($big, [], ['rooms' => $bigRooms]))->renderBetreiberPdf());
+check($pages <= 10, "große Anlage: höchstens 10 Seiten (ist $pages)");
+$m->setProps(['RoomsRootID' => 10700, 'KeyDevices' => '[{"ObjectID":20200,"Text":"Wandelt Solarstrom um"}]']);
+$quiet(fn () => $m->Generate(), true, 'Doku erzeugt', 'Generate() mit Räumen');
+check(strpos($m->GetLastMessage(), 'Keine Räume') === false && strpos($doc('BetreiberDoku'), 'Wandelt Solarstrom um') !== false && strpos($doc('BetreiberDoku'), 'Hauswirtschaftsraum') !== false, 'Instanz: Räume und zentrale Technik');
+$m->setProps(['RoomsRootID' => 0, 'KeyDevices' => '[]']);
+$quiet(fn () => $m->Generate(), true, 'Doku erzeugt', 'Generate() ohne Räume');
+check(strpos($m->GetLastMessage(), 'Keine Räume gefunden') !== false, 'Instanz: Hinweis ohne Räume');
+
 // ---- Abhängigkeiten
 $snap = json_decode($baseline, true);
 $used = ADOK_Analyzer::usedBy($snap);

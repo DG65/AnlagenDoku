@@ -64,6 +64,7 @@ Einschränkung: Store-Suche in der Konsole selbst wurde nicht geprüft, nur die 
 3. Auffälligkeiten: Instanzen mit Status ≥ 200, defekte Skripte, Links/Ereignisse ohne Ziel, inaktive Ereignisse.
 4. Schnittstellen und Gateways: I/O- und Splitter-Instanzen mit Adresse, Status, angeschlossenen Geräten.
 5. Geräte: Instanzen Typ „Gerät“ mit ID, Ort, Modul, Verbindungskette, Adresse, Status, gefilterter Konfiguration.
+   Danach die **Stückliste nach Hersteller**: Modell, Anzahl, Seriennummer, Firmware. Quelle sind Konfiguration, Variablen der Instanz und die Herstellerangabe des Moduls (`IPS_GetModule`, `Vendor`). Nennt das Modul nur einen Übertragungsweg (MQTT, Z-Wave …), steht das Gerät unter „Hersteller nicht auslesbar“. Ergänzungen von Hand gehen vor.
 6. Weitere Instanzen: Konfiguratoren, Discovery, Kern, Visualisierung.
 7. Variablen: Typ, Profil, Aktion, Archiv, „verwendet von“.
 8. Ereignisse: Typ, Auslöser in Klartext, Ziel, aktiv, letzter/nächster Lauf.
@@ -78,10 +79,12 @@ Einschränkung: Store-Suche in der Konsole selbst wurde nicht geprüft, nur die 
 
 1. Deckblatt mit Ansprechpartner (Firmenkopf).
 2. Ihre Anlage in Kürze: Anzahl Geräte, Automatiken, aufgezeichnete Werte.
-3. Geräte nach Ort (Kategoriepfad): Name, Art, Zustand in Klartext.
-4. Automatiken: Ereignisse als Satz („Täglich um 06:00 → …“).
-5. Aufgezeichnete Werte.
-6. Hinweise des Installateurs (Freitext aus der Instanz).
+3. Ansprechpartner und Hinweise des Installateurs, gestörte Geräte.
+4. Zentrale Technik ohne Raum (Liste in der Instanz, mit Kurzbeschreibung).
+5. Räume je Etage, eine Zeile je Raum: was sich bedienen und was sich ablesen lässt. Verknüpfungen zählen wie Geräte, höchstens 12 Einträge je Zelle.
+6. Automatiken: feste Uhrzeiten, Wochenpläne und alles, was in den Räumen auslöst oder schaltet, höchstens 25. Der Rest wird nur gezählt.
+
+Ziel sind höchstens 10 Seiten. Die Räume kommen aus der gewählten Kategorie, sonst vom Modul Raumstruktur (`RAUM_GetStructure`), sonst aus dem Objektbaum. Die vollständigen Listen stehen in der Technik-Doku.
 
 Keine IDs, keine GUIDs, keine Konfigurationswerte, keine IP-Adressen.
 
@@ -199,7 +202,7 @@ Nur `Collector.php` und `module.php` rufen Symcon-Funktionen auf. Filter, Auswer
 3. **Benutzernamen**: Standard „maskiert“ richtig, oder sollen sie in der Technik-Doku sichtbar sein?
 4. **IP-Adressen in der Technik-Doku**: jetzt sichtbar (Adresse war gefordert). In der Betreiber-Doku nicht.
 5. **Skriptinhalt**: ganz weglassen (jetzt so) oder optional mit Zeilenmaskierung?
-6. **Tags wie bei SymDoc** (`#Wohnzimmer` in der Objekt-Info) für die Gruppierung in der Betreiber-Doku – gewünscht? Jetzt wird nach Kategoriepfad gruppiert.
+6. **Tags wie bei SymDoc** (`#Wohnzimmer` in der Objekt-Info) für die Gruppierung in der Betreiber-Doku – gewünscht? Jetzt wird nach Räumen gruppiert (siehe Abschnitt Betreiber-Doku).
 7. **Automatisches PDF**: für die Betreiber-Doku umgesetzt, für die Technik-Doku nicht vorgesehen.
 8. **Abruf im Browser**: Webhook zum direkten Öffnen der Doku wäre bequem, braucht aber Zugriffsschutz. Jetzt nicht enthalten.
 9. **Lizenz/Vertrieb**: kostenpflichtiges Modul im Store oder eigener Vertrieb? Beeinflusst Lizenzprüfung und ob eine LGPL-PDF-Bibliothek beiliegen darf.

@@ -67,7 +67,9 @@ function IPS_GetLibraryModules(string $id): array
 {
     return array_keys(array_filter(fx()['modules'], fn ($m) => $m['LibraryID'] === $id));
 }
+function IPS_ModuleExists(string $id): bool { return isset(fx()['modules'][$id]); }
 function IPS_GetModule(string $id): array { return fx()['modules'][$id]; }
+function GetValue(int $id) { return fx()['values'][$id] ?? ''; }
 function IPS_GetInstanceListByModuleID(string $guid): array
 {
     return array_keys(array_filter(fx()['instances'], fn ($i) => $i['ModuleInfo']['ModuleID'] === $guid));

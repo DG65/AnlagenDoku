@@ -2,8 +2,8 @@
 
 Erzeugt auf Knopfdruck eine Übergabedokumentation der Symcon-Installation:
 
-- **Technik-Doku** – vollständig, mit IDs, Verbindungsketten, gefilterter Konfiguration, Abhängigkeiten, Archiv, Modulversionen.
-- **Betreiber-Doku** – verständlich, ohne IDs, ohne Konfiguration.
+- **Technik-Doku** – vollständig, mit IDs, Verbindungsketten, gefilterter Konfiguration, Stückliste nach Hersteller, Abhängigkeiten, Archiv, Modulversionen.
+- **Betreiber-Doku** – kurz und verständlich, nach Räumen geordnet, ohne IDs, ohne Konfiguration.
 - **Änderungsbericht** – Vergleich „Übergabestand“ gegen den aktuellen Stand.
 
 Ausgabe als eigenständige HTML-Dateien mit Druck-CSS. Die Betreiber-Doku entsteht zusätzlich als fertiges PDF (abschaltbar), die übrigen Dokumente lassen sich im Browser über „Drucken → Als PDF speichern“ ausgeben.
@@ -15,7 +15,7 @@ Stand: v0.1, getestet mit synthetischen Daten und einem Probelauf an einer echte
 
 1. Repo in den Modulordner von Symcon bringen: Module Control → Repository-URL hinzufügen, oder den Ordner nach `modules/` kopieren und Symcon neu starten.
 2. Instanz „AnlagenDoku“ anlegen.
-3. Firmenkopf und Anlage eintragen, „Doku erzeugen“ klicken.
+3. Firmenkopf und Anlage eintragen, unter „Betreiber-Doku“ die Kategorie mit den Räumen wählen (entfällt mit dem Modul Raumstruktur), „Doku erzeugen“ klicken.
 4. Die Dokumente liegen als Medienobjekte unter der Instanz, optional zusätzlich im Exportverzeichnis.
 
 ## Funktionen

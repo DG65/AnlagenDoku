@@ -33,6 +33,16 @@ class ADOK_Collector
     private string $ownModule;
     private float $slowSeconds;
     private int $blocked = 0;
+    /** @var array<string,string> Herstellerangabe je Modul */
+    private array $vendors = [];
+
+    /** Feld- bzw. Variablennamen (klein geschrieben) mit Angaben zum Gerät */
+    private const PRODUCT_FIELDS = [
+        'manufacturer' => 'vendor', 'hersteller' => 'vendor', 'vendor' => 'vendor',
+        'model' => 'model', 'modell' => 'model', 'modelid' => 'model',
+        'serial' => 'serial', 'serialid' => 'serial', 'serialnumber' => 'serial', 'seriennummer' => 'serial',
+        'firmware' => 'firmware', 'firmwareversion' => 'firmware', 'firmware-version' => 'firmware',
+    ];
     private int $formQueries = 0;
     /** @var array<string, array{fields: array<string,bool>, pw: array<string,bool>}> Felder je Modul, aus bereits gelesenen Formularen */
     private array $forms = [];
@@ -151,6 +161,7 @@ class ADOK_Collector
         }
 
         $this->fillConfigs($snap['instances']);
+        $this->fillProducts($snap);
         $snap['meta']['formQueries'] = $this->formQueries;
         $snap['libraries'] = $this->libraries();
         $snap['archive'] = $this->archive($snap['variables']);
@@ -223,7 +234,58 @@ class ADOK_Collector
             'masked'       => [],
             'address'      => '',
             'references'   => $refs,
+            'product'      => ['moduleVendor' => $this->moduleVendor((string) ($mi['ModuleID'] ?? ''))],
         ];
+    }
+
+    /** Herstellerangabe des Moduls. Leer, wenn das Modul nicht mehr installiert ist. */
+    private function moduleVendor(string $guid): string
+    {
+        if (!array_key_exists($guid, $this->vendors)) {
+            $exists = $guid !== '' && (!function_exists('IPS_ModuleExists') || IPS_ModuleExists($guid));
+            $m = $exists ? @IPS_GetModule($guid) : null;
+            $this->vendors[$guid] = is_array($m) ? trim((string) ($m['Vendor'] ?? '')) : '';
+        }
+        return $this->vendors[$guid];
+    }
+
+    /** Hersteller, Modell, Seriennummer und Firmware aus der gefilterten Konfiguration. */
+    private function productFromConfig(array $config): array
+    {
+        $out = [];
+        foreach ($config as $k => $v) {
+            $field = self::PRODUCT_FIELDS[strtolower((string) $k)] ?? '';
+            if ($field !== '' && !isset($out[$field]) && $this->isProductText($v)) {
+                $out[$field] = trim($v);
+            }
+        }
+        return $out;
+    }
+
+    /** Dieselben Angaben aus Variablen direkt unter der Instanz; sie sind genauer als die Konfiguration. */
+    private function fillProducts(array &$snap): void
+    {
+        foreach ($snap['variables'] as $vid => $v) {
+            $o = $snap['objects'][$vid];
+            if ($v['type'] !== 3 || ($snap['instances'][$o['parent']]['moduleType'] ?? 0) !== 3) {
+                continue;
+            }
+            $key = strtolower((string) preg_replace('/^dev_/i', '', $o['ident']));
+            $field = self::PRODUCT_FIELDS[$key] ?? self::PRODUCT_FIELDS[mb_strtolower($o['name'])] ?? '';
+            if ($field === '') {
+                continue;
+            }
+            $value = $this->filter->filterLabeled($o['name'], (string) @GetValue($vid));
+            if ($this->isProductText($value)) {
+                $snap['instances'][$o['parent']]['product'][$field] = trim($value);
+            }
+        }
+    }
+
+    private function isProductText($v): bool
+    {
+        return is_string($v) && trim($v) !== '' && mb_strlen($v) <= 80 && $v !== ADOK_SecretFilter::MASK
+            && !in_array(mb_strtolower(trim($v)), ['auto', 'unknown', 'unbekannt', 'none', 'n/a', '-', '0'], true);
     }
 
     private function isOwn(string $moduleId): bool
@@ -259,6 +321,7 @@ class ADOK_Collector
             [$config, $masked] = $this->filter->filterConfig($raw, $pwFields);
             $instances[$id]['masked'] = $masked;
             $instances[$id]['address'] = $this->address($config);
+            $instances[$id]['product'] += $this->productFromConfig($config);
             if ($this->withConfig) {
                 $instances[$id]['config'] = $config;
             }

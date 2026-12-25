@@ -11,15 +11,23 @@ class ADOK_Renderer
     private array $s;
     private array $b;
     private array $usedBy;
+    private array $layout;
+
+    /** Höchstens so viele Einträge je Zelle und Automatiken, damit die Betreiber-Doku kurz bleibt */
+    private const MAX_ITEMS = 12;
+    private const MAX_AUTOMATIONS = 25;
+    private const MAX_FAULTS = 15;
 
     /**
      * @param array $snapshot Snapshot aus ADOK_Collector
      * @param array $branding company, address, contact, logo (data-URI), plant, location, operator, notes
+     * @param array $layout   rooms (aus ADOK_Rooms, null = aus dem Objektbaum ableiten), key ([['id' => Objekt, 'text' => Beschreibung], …]), parts (von Hand, siehe ADOK_Parts)
      */
-    public function __construct(array $snapshot, array $branding = [])
+    public function __construct(array $snapshot, array $branding = [], array $layout = [])
     {
         $this->s = $snapshot;
         $this->b = $branding + ['company' => '', 'address' => '', 'contact' => '', 'logo' => '', 'plant' => '', 'location' => '', 'operator' => '', 'notes' => ''];
+        $this->layout = $layout + ['rooms' => null, 'key' => [], 'parts' => []];
         $this->usedBy = ADOK_Analyzer::usedBy($snapshot);
     }
 
@@ -48,6 +56,7 @@ class ADOK_Renderer
         $sec[] = ['Auffälligkeiten', $this->tFindings()];
         $sec[] = ['Schnittstellen und Gateways', $this->tGateways()];
         $sec[] = ['Geräte', $this->tInstances([3])];
+        $sec[] = ['Stückliste nach Hersteller', $this->tParts()];
         $sec[] = ['Weitere Instanzen', $this->tInstances([0, 4, 5, 6])];
         if ($withVariables) {
             $sec[] = ['Variablen', $this->tVariables()];
@@ -147,6 +156,50 @@ class ADOK_Renderer
         $h = $this->table(['Instanz / Ort', 'Modul', 'Verbindung', 'Adresse', 'Status'], $rows);
         foreach ($ids as $id) {
             $h .= $this->configBlock($id);
+        }
+        return $h;
+    }
+
+    private function tParts(): string
+    {
+        $p = ADOK_Parts::build($this->s, $this->layout['parts']);
+        $rows = function (array $list, bool $via): array {
+            $out = [];
+            foreach ($list as $r) {
+                $dev = [];
+                foreach ($r['devices'] as $d) {
+                    $extra = array_filter([$d['serial'] !== '' ? 'SN ' . $d['serial'] : '', $d['firmware'] !== '' ? 'Firmware ' . $d['firmware'] : '']);
+                    $dev[] = ($d['id'] > 0 ? $this->ref($d['id']) : 'von Hand eingetragen') . ($extra ? ' <span class="sub">' . $this->h(implode(', ', $extra)) . '</span>' : '');
+                }
+                $more = count($dev) - 25;
+                if ($more > 0) {
+                    $dev = array_merge(array_slice($dev, 0, 25), ['und ' . $more . ' weitere, siehe Kapitel „Geräte“']);
+                }
+                $out[] = array_merge($via ? [$this->h($r['via'] !== '' ? $r['via'] : '–')] : [], [
+                    $this->h($r['label']) . ($r['module'] !== '' && $r['module'] !== $r['label'] ? '<br><span class="sub">Modul ' . $this->h($r['module']) . '</span>' : ''),
+                    (string) $r['count'],
+                    implode('<br>', $dev),
+                ]);
+            }
+            return $out;
+        };
+        $h = '<p class="hint">Gezählt werden Instanzen. Ein Gerät mit mehreren Instanzen erscheint mehrfach, wenn keine Seriennummer bekannt ist. Hersteller, Modell und Anzahl lassen sich in der Instanz unter „Stückliste“ berichtigen.</p>';
+        foreach ($p['vendors'] as $vendor => $list) {
+            $h .= '<h3>' . $this->h((string) $vendor) . ' (' . array_sum(array_column($list, 'count')) . ')</h3>' . $this->table(['Gerät / Modell', 'Anzahl', 'Eingebunden als'], $rows($list, false));
+        }
+        if (!$p['vendors']) {
+            $h .= '<p>Keine Herstellerangaben gefunden.</p>';
+        }
+        if ($p['unknown']) {
+            $h .= '<h3>Hersteller nicht auslesbar</h3><p>Hier ist nur der Übertragungsweg oder das Modell bekannt. Gerade bei MQTT und Modbus gehören oft viele Instanzen zu einem Gerät.</p>'
+                . $this->table(['Übertragung', 'Gerät / Modell', 'Instanzen', 'Eingebunden als'], $rows($p['unknown'], true));
+        }
+        if ($p['plain']) {
+            $names = [];
+            foreach ($p['plain'] as $name => $n) {
+                $names[] = $this->h((string) $name) . ($n > 1 ? ' (' . $n . ')' : '');
+            }
+            $h .= '<h3>Ohne Herstellerangabe</h3><p>Meist Software-Funktionen und Kacheln: ' . implode(', ', $names) . '.</p>';
         }
         return $h;
     }
@@ -404,74 +457,165 @@ class ADOK_Renderer
     private function betreiberSections(): array
     {
         $s = $this->s;
-        $devices = array_filter($s['instances'], fn ($i) => $i['moduleType'] === 3);
-        $devices = array_intersect_key($devices, array_filter($s['objects'], fn ($o) => empty($o['outOfScope'])));
-        $activeEvents = array_filter($s['events'], fn ($e) => $e['active']);
+        $derived = $this->layout['rooms'] === null;
+        $plan = ADOK_Rooms::equip($s, $this->layout['rooms'] ?? ADOK_Rooms::fromCategory($s, (int) $s['meta']['root']));
+        $devices = array_filter($s['instances'], fn ($i, $id) => $i['moduleType'] === 3 && empty($s['objects'][$id]['outOfScope']), ARRAY_FILTER_USE_BOTH);
+        $key = array_values(array_filter($this->layout['key'], fn ($k) => isset($s['objects'][$k['id']])));
 
-        $intro = [
-            ['t' => 'p', 'text' => 'Diese Übersicht beschreibt, welche Geräte in Ihre Anlage eingebunden sind, was automatisch abläuft und welche Werte aufgezeichnet werden.'],
+        $since = array_filter(array_column($s['archive']['variables'], 'firstTime'));
+        $recorded = count($s['archive']['variables']);
+        $sec = [['Ihre Anlage in Kürze', [
+            ['t' => 'p', 'text' => 'Diese Übersicht zeigt, was Sie in welchem Raum bedienen und ablesen können, was automatisch abläuft und an wen Sie sich bei Störungen wenden.'],
             ['t' => 'kv', 'rows' => [
+                [$derived ? 'Bereiche' : 'Räume', (string) count($plan['rooms'])],
                 ['Eingebundene Geräte', (string) count($devices)],
-                ['Aktive Automatiken', (string) count($activeEvents)],
-                ['Aufgezeichnete Werte', (string) count($s['archive']['variables'])],
+                ['Aktive Automatiken', (string) count(array_filter($s['events'], fn ($e) => $e['active']))],
+                ['Aufgezeichnete Werte', $recorded . ($since ? ', die ältesten seit ' . $this->d((int) min($since)) : '')],
                 ['Stand', $this->d($s['meta']['created'])],
             ]],
-        ];
+            ['t' => 'p', 'text' => 'Die vollständige Liste aller Geräte und Werte steht in der Technik-Doku Ihres Installateurs.'],
+        ]]];
 
-        // Geräte nach Ort
-        $groups = [];
-        foreach ($devices as $id => $i) {
-            $groups[$this->parentPath($id, ' › ') ?: 'Allgemein'][] = $id;
+        $contact = trim($this->b['company'] . "\n" . $this->b['address'] . "\n" . $this->b['contact']);
+        if ($contact !== '') {
+            $sec[] = ['Ansprechpartner bei Störungen', [['t' => 'p', 'text' => $contact]]];
         }
-        ksort($groups, SORT_NATURAL | SORT_FLAG_CASE);
-        $dev = [];
-        foreach ($groups as $place => $ids) {
-            usort($ids, fn ($a, $b) => strcasecmp($this->name($a), $this->name($b)));
-            $rows = [];
-            foreach ($ids as $id) {
-                $i = $s['instances'][$id];
-                $rows[] = [$this->name($id), $i['moduleName'], $this->plainStatus($i['status'])];
-            }
-            $dev[] = ['t' => 'h', 'text' => (string) $place];
-            $dev[] = ['t' => 'table', 'head' => ['Gerät', 'Art', 'Zustand'], 'rows' => $rows, 'w' => [40, 32, 28]];
-        }
-
-        $auto = [];
-        foreach ($activeEvents as $id => $e) {
-            $target = ADOK_Analyzer::eventTarget($s, $id);
-            $auto[] = [
-                $this->name($id),
-                ADOK_Analyzer::describeEvent($e, fn ($x) => '„' . $this->longName($x) . '“'),
-                $target > 0 && isset($s['objects'][$target]) ? $this->longName($target) : '–',
-            ];
-        }
-
-        $rec = [];
-        foreach ($s['archive']['variables'] as $vid => $a) {
-            $rec[] = [
-                $this->longName($vid),
-                $a['aggregationType'] === 1 ? 'Zählerstand' : 'Messwert',
-                $a['firstTime'] > 0 ? 'seit ' . $this->d($a['firstTime']) : '–',
-            ];
-        }
-        usort($rec, fn ($a, $b) => strcasecmp($a[0], $b[0]));
-
-        $table = fn (array $head, array $rows, array $w, string $empty) => $rows
-            ? [['t' => 'table', 'head' => $head, 'rows' => $rows, 'w' => $w]] : [['t' => 'p', 'text' => $empty]];
-        $sec = [
-            ['Ihre Anlage in Kürze', $intro],
-            ['Geräte', $dev ?: [['t' => 'p', 'text' => 'Keine Geräte eingebunden.']]],
-            ['Automatiken', $table(['Automatik', 'Wann', 'Betrifft'], $auto, [28, 42, 30], 'Es sind keine Automatiken aktiv.')],
-            ['Aufgezeichnete Werte', $table(['Wert', 'Art', 'Aufzeichnung'], $rec, [62, 18, 20], 'Es werden keine Werte aufgezeichnet.')],
-        ];
         if (trim($this->b['notes']) !== '') {
             $sec[] = ['Hinweise Ihres Installateurs', [['t' => 'p', 'text' => $this->b['notes']]]];
         }
-        $contact = trim($this->b['company'] . "\n" . $this->b['address'] . "\n" . $this->b['contact']);
-        if ($contact !== '') {
-            $sec[] = ['Ansprechpartner', [['t' => 'p', 'text' => 'Bei Fragen oder Störungen:'], ['t' => 'p', 'text' => $contact]]];
+        $faults = $this->faults($plan, $key);
+        if ($faults) {
+            $sec[] = ['Derzeit gestört', $faults];
         }
+
+        if ($key) {
+            $rows = [];
+            foreach ($key as $k) {
+                $dev = ADOK_Rooms::deviceOf($s, $k['id']);
+                $rows[] = [ADOK_Rooms::clean($this->longName($k['id'])), trim($k['text']) !== '' ? trim($k['text']) : '–', $dev > 0 ? $this->plainStatus($s['instances'][$dev]['status']) : '–'];
+            }
+            $sec[] = ['Zentrale Technik', [['t' => 'table', 'head' => ['Gerät', 'Beschreibung', 'Zustand'], 'rows' => $rows, 'w' => [30, 45, 25]]]];
+        }
+
+        $sec[] = [$derived ? 'Bereiche' : 'Räume', $this->roomBlocks($plan, $derived)];
+        $sec[] = ['Automatiken', $this->automationBlocks($plan)];
         return $sec;
+    }
+
+    /** Eine Tabelle je Etage, eine Zeile je Raum. */
+    private function roomBlocks(array $plan, bool $derived): array
+    {
+        if (!$plan['rooms']) {
+            return [['t' => 'p', 'text' => 'Es sind keine Räume mit Geräten hinterlegt.']];
+        }
+        $blocks = [];
+        if ($plan['common']) {
+            $blocks[] = ['t' => 'p', 'text' => 'In den meisten Räumen vorhanden: ' . $this->listing($plan['common']) . '.'];
+        }
+        $floors = [];
+        foreach ($plan['rooms'] as $r) {
+            $floors[$r['floor']][] = [
+                $r['name'],
+                $this->listing(array_filter($r['items'], fn ($i) => $i['control'])),
+                $this->listing(array_filter($r['items'], fn ($i) => !$i['control'])),
+            ];
+        }
+        foreach ($floors as $floor => $rows) {
+            if (count($floors) > 1 || $floor !== '') {
+                $blocks[] = ['t' => 'h', 'text' => (string) $floor !== '' ? (string) $floor : 'Ohne Zuordnung'];
+            }
+            $blocks[] = ['t' => 'table', 'head' => [$derived ? 'Bereich' : 'Raum', 'Bedienen', 'Ablesen und überwachen'], 'rows' => $rows, 'w' => [20, 40, 40]];
+        }
+        return $blocks;
+    }
+
+    private function listing(array $items): string
+    {
+        $names = array_values(array_unique(array_column($items, 'label')));
+        $more = count($names) - self::MAX_ITEMS;
+        // Ein einzelner überzähliger Eintrag ist kürzer als der Hinweis darauf
+        return $names ? implode(', ', $more > 1 ? array_slice($names, 0, self::MAX_ITEMS) : $names) . ($more > 1 ? " und $more weitere" : '') : '–';
+    }
+
+    /** Gestörte Geräte, die der Betreiber aus den Räumen oder der zentralen Technik kennt. */
+    private function faults(array $plan, array $key): array
+    {
+        $where = [];
+        foreach ($plan['rooms'] as $r) {
+            foreach ($r['items'] as $i) {
+                $where[$i['device']][] = $r['name'];
+            }
+        }
+        foreach ($plan['common'] as $i) {
+            $where[$i['device']][] = 'mehrere Räume';
+        }
+        foreach ($key as $k) {
+            $where[ADOK_Rooms::deviceOf($this->s, $k['id'])][] = 'Zentrale Technik';
+        }
+        $rows = [];
+        foreach ($where as $dev => $places) {
+            if (($this->s['instances'][$dev]['status'] ?? 0) >= 200) {
+                $rows[] = [ADOK_Rooms::clean($this->name($dev)), implode(', ', array_unique($places)), $this->plainStatus($this->s['instances'][$dev]['status'])];
+            }
+        }
+        $more = count($rows) - self::MAX_FAULTS;
+        $out = $rows ? [['t' => 'table', 'head' => ['Gerät', 'Ort', 'Zustand'], 'rows' => array_slice($rows, 0, self::MAX_FAULTS), 'w' => [36, 28, 36]]] : [];
+        if ($more > 0) {
+            $out[] = ['t' => 'p', 'text' => $more . ' weitere gestörte Geräte stehen in der Technik-Doku.'];
+        }
+        return $out;
+    }
+
+    /**
+     * Nur Automatiken, die der Betreiber bemerkt: feste Uhrzeiten, Wochenpläne und alles, was einen Wert im Raum auslöst oder schaltet.
+     * Laufende Abfragen (alle paar Minuten) und innere Abläufe werden nur gezählt.
+     */
+    private function automationBlocks(array $plan): array
+    {
+        $label = [];
+        foreach ($plan['rooms'] as $r) {
+            foreach ($r['items'] as $i) {
+                $label[$i['target']] = $label[$i['target']] ?? $i['label'] . ' (' . $r['name'] . ')';
+            }
+        }
+        $say = fn (int $id) => $label[$id] ?? ADOK_Rooms::clean($this->longName($id));
+        $plans = fn (array $a) => count($a) > 4 ? array_merge(array_slice($a, 0, 3), ['…']) : $a;
+        $time = [];
+        $room = [];
+        $shown = 0;
+        $active = 0;
+        foreach ($this->s['events'] as $id => $e) {
+            if (!$e['active']) {
+                continue;
+            }
+            $active++;
+            $target = ADOK_Analyzer::eventTarget($this->s, $id);
+            // Objekt-IDs im Namen, z. B. „bei Änderung Markise (46492)“, sagen dem Betreiber nichts
+            $name = trim((string) preg_replace_callback('/\s*[(#]?\b(\d{5})\b\)?/', fn ($m) => isset($this->s['objects'][(int) $m[1]]) ? '' : $m[0], ADOK_Rooms::clean($this->name($id))));
+            $affects = $target > 0 && isset($this->s['objects'][$target]) ? $say($target) : '';
+            $row = [$name !== '' ? $name : 'ohne Namen', ADOK_Analyzer::describeEvent(['scheduleActions' => $plans($e['scheduleActions'])] + $e, fn ($x) => '„' . $say($x) . '“'), $affects !== '' ? $affects : '–'];
+            if ($e['type'] === 2 || ($e['type'] === 1 && $e['timeType'] === 0)) {
+                $time[implode('|', $row)] = $row; // Gleiches nur einmal
+                $shown++;
+            } elseif ($e['type'] === 0 && (isset($label[$e['triggerVar']]) || isset($label[$target]))) {
+                $room[implode('|', $row)] = $row;
+                $shown++;
+            }
+        }
+        if (!$active) {
+            return [['t' => 'p', 'text' => 'Es sind keine Automatiken aktiv.']];
+        }
+        $byName = fn ($a, $b) => [$a[0] === 'ohne Namen', mb_strtolower($a[0])] <=> [$b[0] === 'ohne Namen', mb_strtolower($b[0])];
+        usort($time, $byName);
+        usort($room, $byName);
+        $all = array_merge($time, $room);
+        $rows = array_slice($all, 0, self::MAX_AUTOMATIONS);
+        $out = $rows ? [['t' => 'table', 'head' => ['Automatik', 'Wann', 'Betrifft'], 'rows' => $rows, 'w' => [28, 42, 30]]] : [];
+        $rest = $active - $shown + count($all) - count($rows);
+        if ($rest > 0) {
+            $out[] = ['t' => 'p', 'text' => ($rest === 1 ? 'Eine weitere Automatik läuft' : "$rest weitere Automatiken laufen") . ' im Hintergrund, zum Beispiel regelmäßige Abfragen. Einzelheiten stehen in der Technik-Doku.'];
+        }
+        return $out;
     }
 
     /** @return string|array{text:string, err:bool} */

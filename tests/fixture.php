@@ -191,5 +191,44 @@ function adok_fixture(): array
     $obj(52100, 5, 'Anlagenschema', 10600);
     $fx['media'][52100] = ['MediaType' => 1, 'MediaFile' => 'media/52100.png', 'MediaSize' => 48213];
 
+    // Herstellerangaben für die Stückliste
+    foreach (['mbdev' => 'ModBus', 'shelly' => 'Shelly', 'cloud' => 'Beispiel Wetterdienst'] as $k => $vendor) {
+        $fx['modules'][$M[$k]]['Vendor'] = $vendor;
+    }
+    $var(30403, 'Modell', 21200, 3);
+    $var(30404, 'Seriennummer', 21200, 3);
+    $fx['values'] = [30403 => 'Pro 3EM', 30404 => 'SH3-0815-4711'];
+
+    // Räume mit Verknüpfungen, Geräte liegen nach Technik sortiert
+    $fx['modules']['{11111111-2222-4333-8444-555555555505}'] = ['ModuleName' => 'Beispiel Aktor', 'ModuleType' => 3, 'LibraryID' => '{LIB-EMS}'];
+    $link = function (int $id, string $name, int $parent, int $target, int $pos = 0) use (&$fx, $obj) {
+        $obj($id, 6, $name, $parent, '', $pos);
+        $fx['links'][$id] = ['TargetID' => $target];
+    };
+    $obj(10700, 0, 'Räume', 0, '', 7);
+    $obj(10710, 0, 'Erdgeschoss', 10700, '', 1);
+    $obj(10720, 0, 'Obergeschoss', 10700, '', 2);
+    $obj(10800, 0, 'Aktoren und Sensoren', 0, '', 8);
+    $inst(24190, 'Anwesenheit', 10800, '{11111111-2222-4333-8444-555555555505}', 102, 0);
+    $n = 0;
+    foreach (['Wohnzimmer' => 10710, 'Küche' => 10710, 'Hauswirtschaftsraum' => 10710, 'Schlafzimmer' => 10720, 'Bad' => 10720] as $roomName => $floor) {
+        $n++;
+        $room = 10710 + ($floor === 10710 ? $n : 10 + $n);
+        $obj($room, 0, $roomName, $floor, '', $n);
+        $inst(24100 + $n, 'Licht ' . $roomName, 10800, '{11111111-2222-4333-8444-555555555505}', 102, 0);
+        $inst(24110 + $n, 'Sensor ' . $roomName, 10800, '{11111111-2222-4333-8444-555555555505}', $roomName === 'Bad' ? 201 : 102, 0);
+        $var(31100 + $n, 'Status', 24100 + $n, 0, '~Switch', 40100);
+        $var(31110 + $n, 'Lufttemperatur', 24110 + $n, 2, '~Temperature');
+        $link(51300 + $n, 'Licht', $room, 31100 + $n, 1);
+        $link(51310 + $n, 'Temperatur', $room, 31110 + $n, 2);
+        $link(51320 + $n, 'Unnamed Object (ID: ' . (51320 + $n) . ')', $room, 24190, 3);
+    }
+    $link(51330, '', 10711, 24101, 4);             // ohne Namen: Name des Ziels
+    $link(51331, 'Alte Lampe', 10711, 38889, 5);   // Ziel fehlt
+    $link(51332, 'Diagramm Küche', 10712, 52100, 6); // kein Kamerabild
+    $link(51333, 'Versteckter Wert', 10712, 30201, 7);
+    $fx['objects'][51333]['ObjectIsHidden'] = true;
+    $event(50600, 'Nachtlicht', 31105, ['TriggerType' => 1, 'TriggerVariableID' => 31115]);
+
     return $fx;
 }

@@ -33,6 +33,37 @@
         },
         {
             "type": "ExpansionPanel",
+            "caption": "Betreiber-Doku",
+            "items": [
+                { "type": "SelectCategory", "name": "RoomsRootID", "caption": "Kategorie mit den Räumen (leer = Modul Raumstruktur, falls vorhanden, sonst Objektbaum)" },
+                { "type": "Label", "caption": "Darunter gelten Kategorien mit Unterkategorien als Etagen, die übrigen als Räume. Geräte und Verknüpfungen darin erscheinen als Ausstattung, ausgeblendete nicht." },
+                {
+                    "type": "List", "name": "KeyDevices", "caption": "Zentrale Technik ohne Raum (z. B. Wärmepumpe, Wechselrichter, Wallbox)", "rowCount": 5, "add": true, "delete": true, "changeOrder": true,
+                    "columns": [
+                        { "caption": "Gerät", "name": "ObjectID", "width": "350px", "add": 0, "edit": { "type": "SelectObject" } },
+                        { "caption": "Kurzbeschreibung für den Betreiber", "name": "Text", "width": "auto", "add": "", "edit": { "type": "ValidationTextBox" } }
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
+            "caption": "Stückliste",
+            "items": [
+                { "type": "Label", "caption": "Die Technik-Doku listet Geräte nach Hersteller, soweit er auslesbar ist. Hier lässt sich ergänzen und berichtigen. Leere Felder behalten den ausgelesenen Wert." },
+                {
+                    "type": "List", "name": "Parts", "caption": "Ergänzungen (ohne Gerät = zusätzliche Zeile, Anzahl 0 = nicht aufführen)", "rowCount": 6, "add": true, "delete": true, "changeOrder": true,
+                    "columns": [
+                        { "caption": "Gerät", "name": "ObjectID", "width": "300px", "add": 0, "edit": { "type": "SelectObject" } },
+                        { "caption": "Hersteller", "name": "Vendor", "width": "200px", "add": "", "edit": { "type": "ValidationTextBox" } },
+                        { "caption": "Modell", "name": "Model", "width": "auto", "add": "", "edit": { "type": "ValidationTextBox" } },
+                        { "caption": "Anzahl", "name": "Count", "width": "90px", "add": 1, "edit": { "type": "NumberSpinner", "minimum": 0 } }
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
             "caption": "Geheimnis-Filter",
             "items": [
                 { "type": "Label", "caption": "Passwörter, Tokens und Schlüssel werden immer entfernt. Das lässt sich nicht abschalten." },
