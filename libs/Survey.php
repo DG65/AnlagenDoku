@@ -99,16 +99,17 @@ class ADOK_Survey
      * im ersten Raum, der es enthält,
      * und mit seiner wichtigsten Funktion (ein Bewegungsmelder, der auch die Helligkeit misst, ist ein Melder). Was in den meisten Räumen vorkommt, steht unter „ganzes Haus“.
      *
-     * @param array $key zentrale Technik aus der Instanz, ergänzt die am Namen erkannte
+     * @param array $key  zentrale Technik aus der Instanz, ergänzt die am Namen erkannte
+     * @param int[] $skip abgewählte Visualisierungen und Ansichten
      * @return array{counts: array<string,int>, rooms: array<int, array{floor:string, name:string, kinds:array<string, string[]>}>, central: array<string, string[]>, gateways: array<int, array{name:string, kind:string, devices:int}>, visuals: array<string, string[]>}
      */
-    public static function measure(array $s, array $rooms, array $key = []): array
+    public static function measure(array $s, array $rooms, array $key = [], array $skip = []): array
     {
         $plan = ADOK_Rooms::equip($s, $rooms);
         $central = [];
         $centralIds = [];
         foreach (ADOK_Guide::central($s) as $c) {
-            $central[self::CENTRAL[$c['kind']]][] = ADOK_Rooms::clean($s['objects'][$c['id']]['name']) ?: ADOK_Text::t('without name');
+            $central[self::CENTRAL[$c['kind']]][$c['id']] = ADOK_Rooms::clean($s['objects'][$c['id']]['name']) ?: ADOK_Text::t('without name');
             $centralIds[$c['id']] = true;
         }
         foreach ($key as $k) {
@@ -118,9 +119,21 @@ class ADOK_Survey
             }
             $name = $s['objects'][$device]['name'];
             $kind = ADOK_Guide::centralKind($name) ?: ADOK_Guide::centralKind($s['instances'][$device]['moduleName'] . ' ' . $k['text']);
-            $central[self::CENTRAL[$kind] ?? 'equipment'][] = ADOK_Rooms::clean($name) ?: ADOK_Text::t('without name');
+            $central[self::CENTRAL[$kind] ?? 'equipment'][$device] = ADOK_Rooms::clean($name) ?: ADOK_Text::t('without name');
             $centralIds[$device] = true;
         }
+        if (isset($central['heatpump'])) {
+            $central['heatpump'] = self::mergeHeatPumps($s, $central['heatpump']);
+        }
+        if (!isset($central['battery'])) {
+            // Speicher ohne eigenes Gerät, seine Werte liefert der Wechselrichter
+            foreach ($central['inverter'] ?? [] as $id => $name) {
+                if (!empty($s['instances'][$id]['storage'])) {
+                    $central['battery'][$id] = ADOK_Text::t('connected to %s', $name);
+                }
+            }
+        }
+        $central = array_map('array_values', $central);
         $children = [];
         foreach ($s['objects'] as $id => $o) {
             $children[$o['parent']][] = $id;
@@ -193,7 +206,7 @@ class ADOK_Survey
         $counts['archive'] = count($s['archive']['variables']);
         $gateways = self::gateways($s);
         $counts['gateway'] = count($gateways);
-        $visuals = self::visuals($s);
+        $visuals = self::visuals($s, $skip);
         foreach ($visuals as $kind => $names) {
             $counts[$kind] = count($names);
         }
@@ -238,19 +251,69 @@ class ADOK_Survey
         return ['ordered' => $ordered, 'additional' => $additional];
     }
 
-    /** @return array{tilevisu: string[], ipsview: string[]} Namen der Visualisierungen und IPSView-Ansichten */
-    private static function visuals(array $s): array
+    /**
+     * Dieselbe Wärmepumpe ist oft über zwei Module eingebunden, zum Beispiel örtlich und über die Hersteller-Cloud.
+     * Gleicher Hersteller über verschiedene Module gilt als ein Gerät, zwei Instanzen desselben Moduls bleiben zwei.
+     *
+     * @param array<int,string> $names Name je Instanz
+     * @return array<int,string>
+     */
+    private static function mergeHeatPumps(array $s, array $names): array
+    {
+        $brands = [];
+        foreach (array_keys($names) as $id) {
+            $module = $s['instances'][$id]['moduleName'];
+            // HeishaMon ist ein Aufsatz für Panasonic und nennt sich selbst als Hersteller
+            $brand = preg_match('/heishamon/i', $module) ? 'panasonic' : mb_strtolower(ADOK_Parts::vendor($s, $id));
+            if ($brand !== '') {
+                $brands[$brand][$module][] = $id;
+            }
+        }
+        foreach ($brands as $modules) {
+            uasort($modules, fn ($a, $b) => count($b) <=> count($a));
+            $keep = array_shift($modules);
+            $others = array_merge([], ...array_values($modules));
+            if ($others) {
+                $names[$keep[0]] .= ' (' . ADOK_Text::t('also integrated via %s', implode(', ', array_intersect_key($names, array_flip($others)))) . ')';
+                $names = array_diff_key($names, array_flip($others));
+            }
+        }
+        return $names;
+    }
+
+    /** Art einer Visualisierung (Schlüssel im Katalog) nach Modul der Instanz, '' = keine */
+    public static function visualOfModule(string $moduleId): string
+    {
+        return in_array($moduleId, self::VISUALIZATION, true) ? 'tilevisu' : '';
+    }
+
+    /** Dasselbe für eine Mediendatei. Aufgehobene Zwischenstände sind keine Ansicht. */
+    public static function visualOfMedia(string $file, string $name): string
+    {
+        return preg_match('/\.ipsView$/i', $file) && !preg_match(self::VIEW_COPY, $name) ? 'ipsview' : '';
+    }
+
+    public static function viewName(string $name): string
+    {
+        return (string) preg_replace('/\.ipsView$/i', '', $name) ?: ADOK_Text::t('without name');
+    }
+
+    /**
+     * @param int[] $skip im Formular abgewählt
+     * @return array{tilevisu: string[], ipsview: string[]} Namen der Visualisierungen und IPSView-Ansichten
+     */
+    private static function visuals(array $s, array $skip): array
     {
         $out = ['tilevisu' => [], 'ipsview' => []];
         foreach ($s['instances'] as $id => $i) {
-            if (in_array($i['moduleId'] ?? '', self::VISUALIZATION, true) && empty($s['objects'][$id]['outOfScope'])) {
+            if (!in_array($id, $skip, true) && self::visualOfModule($i['moduleId'] ?? '') !== '' && empty($s['objects'][$id]['outOfScope'])) {
                 $out['tilevisu'][] = ADOK_Rooms::clean($s['objects'][$id]['name']) ?: ADOK_Text::t('without name');
             }
         }
         foreach ($s['media'] ?? [] as $id => $m) {
             $name = $s['objects'][$id]['name'];
-            if (preg_match('/\.ipsView$/i', $m['file']) && !preg_match(self::VIEW_COPY, $name)) {
-                $out['ipsview'][] = (string) preg_replace('/\.ipsView$/i', '', $name) ?: ADOK_Text::t('without name');
+            if (!in_array($id, $skip, true) && self::visualOfMedia($m['file'], $name) !== '') {
+                $out['ipsview'][] = self::viewName($name);
             }
         }
         foreach ($out as &$names) {

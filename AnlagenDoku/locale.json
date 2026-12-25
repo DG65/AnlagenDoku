@@ -618,7 +618,15 @@
             "Some licenses and services are limited in time. This table shows until when they are valid, who takes care of the renewal and what is missing afterwards.": "Manche Lizenzen und Dienste sind befristet. Die Tabelle zeigt, bis wann sie gelten, wer sich um die Verlängerung kümmert und was danach fehlt.",
             "Licenses and their expiry dates were discussed.": "Lizenzen und ihre Ablaufdaten wurden besprochen.",
             "Appears in the operator manual and in the service record. Whatever ends within 90 days is highlighted there.": "Erscheint in der Betreiber-Doku und im Leistungsnachweis. Was in den nächsten 90 Tagen endet, ist dort hervorgehoben.",
-            "Symcon and IPSView are entered automatically, their expiry dates are read from the system. For IPSView this happens when a document is created. Please add everything else, for example cloud services of manufacturers.": "Symcon und IPSView trägt das Modul selbst ein und liest das Ablaufdatum aus. Bei IPSView geschieht das beim Erzeugen eines Dokuments. Alles Weitere bitte ergänzen, zum Beispiel Cloud-Dienste von Herstellern."
+            "Symcon and IPSView are entered automatically, their expiry dates are read from the system. For IPSView this happens when a document is created. Please add everything else, for example cloud services of manufacturers.": "Symcon und IPSView trägt das Modul selbst ein und liest das Ablaufdatum aus. Bei IPSView geschieht das beim Erzeugen eines Dokuments. Alles Weitere bitte ergänzen, zum Beispiel Cloud-Dienste von Herstellern.",
+            "connected to %s": "an %s",
+            "also integrated via %s": "auch eingebunden über %s",
+            "Symcon visualization": "Symcon-Visualisierung",
+            "IPSView view": "IPSView-Ansicht",
+            "Visualizations and views": "Visualisierungen und Ansichten",
+            "ID": "ID",
+            "Count": "Zählen",
+            "Only ticked ones count in the service record. Untick drafts and tests. Views with “Sicherung”, “Backup”, “Kopie” or “Copy” in their name are left out from the start.": "Im Leistungsnachweis zählt nur, was angekreuzt ist. Entwürfe und Tests bitte abwählen. Ansichten mit „Sicherung“, „Backup“, „Kopie“ oder „Copy“ im Namen sind von vornherein ausgenommen."
         }
     }
 }

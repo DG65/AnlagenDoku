@@ -48,7 +48,9 @@ Counted are functions, not cables, installation or working time. Each device cou
 - Please enter the edition of IPSView (Standard or Professional), it cannot be recognized reliably.
 - Please add other services by hand, for example cloud services of manufacturers.
 
-The survey counts Symcon visualizations and IPSView views. Views with “Sicherung”, “Backup”, “Kopie” or “Copy” in their name do not count.
+The survey counts Symcon visualizations and IPSView views. Views with “Sicherung”, “Backup”, “Kopie” or “Copy” in their name do not count. Others can be unticked under “Ordered scope” in the list “Visualizations and views”.
+
+A heat pump integrated via two modules of the same manufacturer (for example HeishaMon and the Panasonic cloud) counts once, the second way is given in brackets. Two instances of the same module count as two devices. A battery storage without a device of its own counts as soon as the inverter reports a state of charge above 0.
 
 ## Credentials
 

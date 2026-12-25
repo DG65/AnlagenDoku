@@ -62,6 +62,7 @@ class AnlagenDoku extends IPSModule
         $this->RegisterPropertyString('Orders', '[]');
         $this->RegisterPropertyString('OrderExtras', '[]');
         $this->RegisterPropertyString('Terms', '[]');
+        $this->RegisterPropertyString('Views', '[]');
 
         $this->registerPanels();
         $this->RegisterAttributeString('BaselineSchema', ''); // Aufbau, in dem der Übergabestand gespeichert wurde
@@ -87,12 +88,14 @@ class AnlagenDoku extends IPSModule
             $this->arrangePanels($form['elements']),
             [$this->forumPanel(), $this->licensePanel()]
         )));
+        $views = $this->viewRows();
         $set = [
             'RoomsStatus'    => $this->roomsStatus((int) $this->ReadPropertyInteger('RoomsRootID')),
             'RunStatus'      => ['caption' => $this->runStatus()],
             'BaselineStatus' => ['caption' => $this->baselineStatus()],
             'Orders'         => ['values' => $this->orderRows(), 'rowCount' => count(ADOK_Survey::CATALOG)],
             'Terms'          => ['values' => $this->termRows()],
+            'Views'          => ['values' => $views, 'rowCount' => min(25, max(3, count($views)))],
             'SurveyStatus'   => ['caption' => $this->surveyStatus()],
             'ExportDirHere'  => ['caption' => ADOK_Text::t('ℹ️ On this system (%s): %s', IPS_GetKernelPlatform(), IPS_GetKernelDir() . 'doku')],
         ];
@@ -199,7 +202,7 @@ class AnlagenDoku extends IPSModule
     {
         $snapshot = $this->collect();
         $rooms = $this->rooms($snapshot);
-        $survey = ADOK_Survey::measure($snapshot, $rooms ?? ADOK_Rooms::fromCategory($snapshot, (int) $snapshot['meta']['root']), $this->keyDevices());
+        $survey = ADOK_Survey::measure($snapshot, $rooms ?? ADOK_Rooms::fromCategory($snapshot, (int) $snapshot['meta']['root']), $this->keyDevices(), $this->skippedViews());
         [$orders, $extras] = $this->orders();
         $compare = ADOK_Survey::compare($survey['counts'], $orders, $extras);
         $reference = trim((string) $this->ReadPropertyString('OrderRef'));
@@ -261,6 +264,34 @@ class AnlagenDoku extends IPSModule
         return array_map(fn ($r) => ['Key' => $r['key'], 'Name' => $r['name'], 'Edition' => $r['edition'], 'Provider' => $r['provider'], 'Holder' => $r['holder'],
             'Expires' => ADOK_Terms::date($r['expires']), 'Renewal' => $r['renewal'], 'After' => $r['after'], 'deletable' => $r['key'] === ''],
             ADOK_Terms::rows($license, ADOK_Terms::read((string) $this->ReadPropertyString('Terms'))));
+    }
+
+    /** @return int[] Visualisierungen und Ansichten, die im Leistungsnachweis nicht zählen */
+    private function skippedViews(): array
+    {
+        $rows = json_decode((string) $this->ReadPropertyString('Views'), true);
+        $off = array_filter(is_array($rows) ? $rows : [], fn ($r) => is_array($r) && isset($r['ObjectID'], $r['Counted']) && !$r['Counted']);
+        return array_values(array_map(fn ($r) => (int) $r['ObjectID'], $off));
+    }
+
+    /** Alle Visualisierungen und Ansichten der Anlage. Neue zählen, bis der Nutzer sie abwählt. */
+    private function viewRows(): array
+    {
+        $found = [];
+        foreach (IPS_GetInstanceList() as $id) {
+            $found[$id] = ADOK_Survey::visualOfModule(IPS_GetInstance($id)['ModuleInfo']['ModuleID']);
+        }
+        foreach (IPS_GetMediaList() as $id) {
+            $found[$id] = ADOK_Survey::visualOfMedia(basename((string) IPS_GetMedia($id)['MediaFile']), IPS_GetName($id));
+        }
+        $skip = $this->skippedViews();
+        $kinds = ['tilevisu' => ADOK_Text::t('Symcon visualization'), 'ipsview' => ADOK_Text::t('IPSView view')];
+        $rows = [];
+        foreach (array_filter($found) as $id => $kind) {
+            $rows[] = ['ObjectID' => $id, 'Name' => ADOK_Survey::viewName(IPS_GetName($id)), 'Kind' => $kinds[$kind], 'Counted' => !in_array($id, $skip, true)];
+        }
+        usort($rows, fn ($a, $b) => strnatcasecmp($b['Kind'], $a['Kind']) ?: strnatcasecmp($a['Name'], $b['Name']));
+        return $rows;
     }
 
     private static function options(array $list): array

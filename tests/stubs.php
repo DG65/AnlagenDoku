@@ -11,6 +11,8 @@ const KL_WARNING = 10204;
 function fx(): array { return $GLOBALS['FX']; }
 function IPS_GetObjectList(): array { return array_merge(array_keys(fx()['objects']), fx()['vanished'] ?? []); }
 function IPS_GetObject(int $id): array { return fx()['objects'][$id]; }
+function IPS_GetInstanceList(): array { return array_keys(fx()['instances']); }
+function IPS_GetMediaList(): array { return array_keys(fx()['media']); }
 function IPS_GetName(int $id): string { return fx()['objects'][$id]['ObjectName']; }
 function IPS_ObjectExists(int $id): bool { return isset(fx()['objects'][$id]); }
 function IPS_GetChildrenIDs(int $id): array

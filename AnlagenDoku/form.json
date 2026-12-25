@@ -49,6 +49,16 @@
                     ]
                 },
                 { "type": "Label", "name": "OrderExtrasHint", "caption": "For special requests that are not in the catalog. Without a tick at “Ordered” the row appears as an additional service." },
+                {
+                    "type": "List", "name": "Views", "caption": "Visualizations and views", "rowCount": 8, "add": false, "delete": false, "loadValuesFromConfiguration": false, "values": [],
+                    "columns": [
+                        { "caption": "Name", "name": "Name", "width": "auto", "add": "" },
+                        { "caption": "Kind", "name": "Kind", "width": "220px", "add": "" },
+                        { "caption": "ID", "name": "ObjectID", "width": "90px", "add": 0, "save": true },
+                        { "caption": "Count", "name": "Counted", "width": "90px", "add": true, "edit": { "type": "CheckBox" } }
+                    ]
+                },
+                { "type": "Label", "name": "ViewsHint", "caption": "Only ticked ones count in the service record. Untick drafts and tests. Views with “Sicherung”, “Backup”, “Kopie” or “Copy” in their name are left out from the start." },
                 { "type": "Label", "name": "SurveyStatus", "caption": "" }
             ]
         },

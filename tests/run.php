@@ -831,6 +831,36 @@ $diele = $two['rooms'][0]['kinds'];
 check($two['counts']['motion'] === 1 && $two['counts']['climate'] === 0 && ($diele['motion'] ?? []) === ['Bewegung'], 'Aufmaß: Melder mit Helligkeit zählt einmal als Melder: ' . json_encode($diele));
 check(($diele['other'] ?? []) === ['Wohnzimmer – Sonos Player'], 'Aufmaß: unklarer Name mit Gerät: ' . json_encode($diele));
 
+// Wärmepumpen: ein Gerät über zwei Module, Speicher am Wechselrichter
+$pump = function (array $devices) use ($o): array {
+    $s = ['objects' => [0 => $o(0, '', 0)], 'instances' => [], 'links' => [], 'variables' => [], 'events' => [], 'archive' => ['variables' => []]];
+    foreach ($devices as $n => [$name, $module, $vendor, $storage]) {
+        $s['objects'][500 + $n] = $o(1, $name, 0);
+        $s['instances'][500 + $n] = ['moduleType' => 3, 'moduleName' => $module, 'status' => 102, 'connectionId' => 0, 'product' => ['vendor' => $vendor, 'moduleVendor' => '']] + ($storage ? ['storage' => true] : []);
+    }
+    return ADOK_Survey::measure($s, []);
+};
+$one = $pump([['Heizung', 'HeishaMon', 'HeishaMon', false], ['Heizung Cloud', 'WPHub', 'panasonic', false]]);
+check($one['counts']['heatpump'] === 1 && $one['central']['heatpump'] === ['Heizung (auch eingebunden über Heizung Cloud)'], 'Aufmaß: Wärmepumpe über zwei Module einmal: ' . json_encode($one['central'], JSON_UNESCAPED_UNICODE));
+check($pump([['WP 1', 'HeishaMon', 'HeishaMon', false], ['WP 2', 'HeishaMon', 'HeishaMon', false]])['counts']['heatpump'] === 2, 'Aufmaß: zwei Instanzen desselben Moduls bleiben zwei');
+$three = $pump([['Cloud', 'WPHub', 'Panasonic', false], ['WP 1', 'HeishaMon', 'HeishaMon', false], ['WP 2', 'HeishaMon', 'HeishaMon', false]]);
+check($three['counts']['heatpump'] === 2 && $three['central']['heatpump'] === ['WP 1 (auch eingebunden über Cloud)', 'WP 2'], 'Aufmaß: Kaskade und Cloud: ' . json_encode($three['central'], JSON_UNESCAPED_UNICODE));
+check($pump([['WP 1', 'WPHub', 'Vaillant', false], ['WP 2', 'HeishaMon', 'HeishaMon', false]])['counts']['heatpump'] === 2, 'Aufmaß: verschiedene Hersteller bleiben zwei');
+$hybrid = $pump([['WR Dach', 'InverterHub', 'GoodWe', true], ['WR Garage', 'InverterHub', 'GoodWe', false]]);
+check($hybrid['counts']['inverter'] === 2 && $hybrid['central']['battery'] === ['an WR Dach'], 'Aufmaß: Speicher am Wechselrichter: ' . json_encode($hybrid['central'], JSON_UNESCAPED_UNICODE));
+check($pump([['WR', 'InverterHub', 'GoodWe', true], ['Batteriespeicher', 'Modul', 'Beispiel', false]])['central']['battery'] === ['Batteriespeicher'], 'Aufmaß: eigener Speicher zählt nicht doppelt');
+check(!isset($pump([['Roboter', 'RoboHub', 'Beispiel', true]])['central']['battery']), 'Aufmaß: Akku anderer Geräte ist kein Stromspeicher');
+foreach ([['bat1_soc', 'x', 2, 54, true], ['soc', 'x', 1, 54, true], ['bat_soh', 'x', 1, 98, true], ['', 'Bat.1 SOC', 1, 54, true], ['', 'Batterie-Ladezustand', 1, 54, true], ['soc', 'x', 1, 0, false], ['ctl_soc_min', 'SOC Min. Entladung', 1, 10, false], ['ctl_fastcharge_soc', 'Schnellladung bis SOC (%)', 1, 50, false], ['society', 'x', 1, 5, false], ['soc', 'x', 3, '54', false]] as [$ident, $name, $type, $value, $want]) {
+    $GLOBALS['FX'] = adok_fixture();
+    $GLOBALS['FX']['objects'][30202]['ObjectIdent'] = $ident;
+    $GLOBALS['FX']['objects'][30202]['ObjectName'] = $name;
+    $GLOBALS['FX']['variables'][30202]['VariableType'] = $type;
+    $GLOBALS['FX']['variables'][30202]['VariableUpdated'] = 1;
+    $GLOBALS['FX']['values'][30202] = $value;
+    check(!empty((new ADOK_Collector(new ADOK_SecretFilter()))->collect(0, '')['instances'][20200]['storage']) === $want, 'Speicherwert „' . $ident . '“/„' . $name . '“ = ' . $value);
+}
+$GLOBALS['FX'] = adok_fixture();
+
 // Abgleich
 $line = fn (string $key, int $count, string $state = '', bool $ordered = true) => ['key' => $key, 'ordered' => $ordered, 'count' => $count, 'state' => $state, 'note' => ''];
 $cmp = ADOK_Survey::compare(['light' => 14, 'blinds' => 2, 'socket' => 3, 'camera' => 0, 'wallbox' => 1, 'dim' => 5] , [$line('light', 12), $line('blinds', 8), $line('socket', 0), $line('camera', 1), $line('scenes', 0), $line('voice', 0, 'open'), $line('dim', 2, 'dropped'), $line('wallbox', 0, 'existing', false), $line('alarm', 0, 'done', false)],
@@ -891,6 +921,8 @@ check($snap['system']['license']['ipsview'] === strtotime('today +60 days'), 'IP
 noCanary(json_encode($snap, JSON_UNESCAPED_UNICODE), 'Snapshot mit IPSView-Lizenz');
 $sv = ADOK_Survey::measure($snap, []);
 check($sv['visuals'] === ['tilevisu' => ['Visualisierung Familie'], 'ipsview' => ['Tablet Flur']] && $sv['counts']['tilevisu'] === 1 && $sv['counts']['ipsview'] === 1, 'Aufmaß: Visualisierungen, Sicherungen zählen nicht');
+$off = ADOK_Survey::measure($snap, [], [], [52200, 25100]);
+check($off['visuals'] === [] && $off['counts']['tilevisu'] === 0 && $off['counts']['ipsview'] === 0, 'Aufmaß: abgewählte Ansichten zählen nicht');
 $GLOBALS['FX']['viewLicense'] = '';
 check((new ADOK_Collector(new ADOK_SecretFilter()))->collect(0, '')['system']['license']['ipsview'] === 0, 'IPSView: ohne Lizenz kein Datum');
 unset($GLOBALS['FX']['modules']['{62BF2392-753F-444F-B4B4-C6F657A22CD4}'], $GLOBALS['FX']['instances'][25200], $GLOBALS['FX']['objects'][25200]);
@@ -922,6 +954,17 @@ foreach ($list()['columns'] as $c) {
         check(count($c['edit']['options']) === count($c['name'] === 'Holder' ? ADOK_Terms::HOLDERS : ADOK_Terms::RENEWALS) && $c['edit']['options'][0]['value'] === '', 'Formular: Auswahl ' . $c['name']);
     }
 }
+
+// Ansichten abwählen
+$views = fn () => array_values(array_filter($panel($form('de'), 'PanelOrder')['items'], fn ($i) => ($i['name'] ?? '') === 'Views'))[0]['values'];
+check(array_column($views(), 'Counted', 'Name') === ['Visualisierung Familie' => true, 'Tablet Flur' => true] && array_column($views(), 'Kind') === ['Symcon-Visualisierung', 'IPSView-Ansicht'], 'Formular: Ansichten ohne Sicherungen, alle gezählt: ' . json_encode($views(), JSON_UNESCAPED_UNICODE));
+$m->setProps(['Views' => json_encode([['ObjectID' => 52200, 'Counted' => false], ['ObjectID' => 99999, 'Counted' => false], 'kaputt', ['ObjectID' => 25100]])]);
+check(array_column($views(), 'Counted', 'Name') === ['Visualisierung Familie' => true, 'Tablet Flur' => false], 'Formular: abgewählte Ansicht bleibt abgewählt');
+$quiet(fn () => $m->GenerateServiceRecord(), true, 'Leistungsnachweis', 'GenerateServiceRecord() mit abgewählter Ansicht');
+check(strpos($doc('Leistungsnachweis'), 'Tablet Flur</td>') === false && strpos($doc('Leistungsnachweis'), 'Visualisierung Familie') !== false, 'Leistungsnachweis: abgewählte Ansicht fehlt');
+check(array_values(array_filter($panel($form('de'), 'PanelOrder')['items'], fn ($i) => ($i['name'] ?? '') === 'Views'))[0]['rowCount'] === 3, 'Formular: Liste der Ansichten wächst mit');
+$m->setProps(['Views' => 'kein JSON']);
+check(count($views()) === 2, 'Formular: Ansichten bei unlesbarer Einstellung');
 
 echo $fail === 0 ? "OK: $n Prüfungen bestanden\n" : "$fail von $n Prüfungen fehlgeschlagen\n";
 exit($fail === 0 ? 0 : 1);

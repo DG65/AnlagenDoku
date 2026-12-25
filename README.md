@@ -48,7 +48,9 @@ Unter „Lizenzen und Laufzeiten“ steht, was befristet ist: Anbieter, Lizenzne
 - Die Ausgabe von IPSView (Standard oder Professional) bitte eintragen, sie ist nicht sicher erkennbar.
 - Andere Dienste, etwa Hersteller-Clouds, bitte von Hand ergänzen.
 
-Im Aufmaß zählen Symcon-Visualisierungen und IPSView-Ansichten. Ansichten mit „Sicherung“, „Backup“, „Kopie“ oder „Copy“ im Namen zählen nicht.
+Im Aufmaß zählen Symcon-Visualisierungen und IPSView-Ansichten. Ansichten mit „Sicherung“, „Backup“, „Kopie“ oder „Copy“ im Namen zählen nicht. Weitere lassen sich unter „Bestellter Umfang“ in der Liste „Visualisierungen und Ansichten“ abwählen.
+
+Eine Wärmepumpe, die über zwei Module desselben Herstellers eingebunden ist (zum Beispiel HeishaMon und die Panasonic-Cloud), zählt einmal, der zweite Weg steht in Klammern dahinter. Zwei Instanzen desselben Moduls zählen als zwei Geräte. Ein Stromspeicher ohne eigenes Gerät zählt, sobald der Wechselrichter einen Ladezustand über 0 meldet.
 
 ## Zugangsdaten
 

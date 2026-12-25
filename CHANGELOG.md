@@ -5,7 +5,8 @@
 - Neuer Leistungsnachweis: Unter „Bestellter Umfang“ ankreuzen, was bestellt war. Das Modul zählt je Raum, was es in der Anlage findet, und stellt beides gegenüber: umgesetzt, weniger gefunden, nicht gefunden, zusätzlich. Dazu eine Seite für Einweisung, Restarbeiten und Unterschriften. Je Raum eine Zeile, jedes Gerät zählt einmal mit seiner wichtigsten Funktion.
 - Der Katalog beginnt mit der Infrastruktur: Rechner, Einrichtung auf vorhandenem Rechner, Lizenzen, Gateways, Netzwerk, Datensicherung. Betriebssystem, Symcon-Version, Lizenzumfang und die Gateways mit ihrer Gerätezahl stehen im Aufmaß.
 - Lizenzen und Laufzeiten: eine Tabelle mit Anbieter, Lizenznehmer, Ablaufdatum, Verlängerung und den Folgen, in Betreiber-Doku und Leistungsnachweis. Das Ende der Subskription von Symcon und IPSView liest das Modul aus. Was in den nächsten 90 Tagen endet, ist hervorgehoben.
-- Der Katalog zählt Symcon-Visualisierungen und IPSView-Ansichten und kennt die IPSView-Lizenz als eigene Position.
+- Der Katalog zählt Symcon-Visualisierungen und IPSView-Ansichten und kennt die IPSView-Lizenz als eigene Position. Entwürfe und Tests lassen sich unter „Visualisierungen und Ansichten“ abwählen.
+- Eine Wärmepumpe, die über zwei Module eingebunden ist, zählt einmal. Ein Stromspeicher zählt auch dann, wenn nur der Wechselrichter seine Werte liefert.
 - Der Schalter „Zusätzlich PDF-Dateien erzeugen“ gilt für Betreiber-Doku und Leistungsnachweis.
 - Name „DG65-Toolkit Anlagendoku“, Lizenz PolyForm Noncommercial 1.0.0.
 - Formular nach der gemeinsamen Regel der DG65-Module: Wozu, Dokumentation & Hilfe, wählbarer Aufbau, Über dieses Modul. Kurze Beschriftungen, die Erklärung steht darunter.

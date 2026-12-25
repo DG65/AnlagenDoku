@@ -47,6 +47,9 @@ class ADOK_Collector
     /** Idents von Batteriestand (in Prozent) und Warnung bei schwacher Batterie */
     private const BATTERY_LEVEL = '/^(battery|batteryvariable|battery_?level|.*BatPercentRemaining|.*battery_percent)$/i';
     private const BATTERY_LOW = '/^(battery_?low|batterylowvariable|low_?bat(tery)?)$/i';
+    /** Ladezustand oder Gesundheit eines Stromspeichers, Grenzwerte und Sollwerte (soc_min …) gehören nicht dazu */
+    private const STORAGE_IDENT = '/^(v_)?(bat(tery|terie)?_?\d*_?)?(soc|soh)(_sys)?$|^state_?of_?(charge|health)$/i';
+    private const STORAGE_NAME = '/^((bat\S*|akku|speicher)\s*\d*\s*-?\s*)?(soc|soh|ladezustand|ladestand|state of charge)( \(?%\)?)?$/iu';
     private int $formQueries = 0;
     /** @var array<string, array{fields: array<string,bool>, pw: array<string,bool>}> Felder je Modul, aus bereits gelesenen Formularen */
     private array $forms = [];
@@ -171,6 +174,7 @@ class ADOK_Collector
         $this->fillConfigs($snap['instances']);
         $this->fillProducts($snap);
         $this->fillBatteries($snap);
+        $this->fillStorages($snap);
         $snap['meta']['formQueries'] = $this->formQueries;
         $snap['libraries'] = $this->libraries();
         $snap['archive'] = $this->archive($snap['variables']);
@@ -339,6 +343,24 @@ class ADOK_Collector
                     $snap['instances'][$o['parent']]['battery']['level'] = $level;
                     $snap['instances'][$o['parent']]['battery']['time'] = $v['updated'];
                 }
+            }
+        }
+    }
+
+    /**
+     * Geräte, die einen Stromspeicher mitliefern (Hybrid-Wechselrichter). Ohne Batterie melden sie 0 oder gar nichts,
+     * deshalb zählt nur ein Wert über 0. Auch ein leerer Speicher hat noch eine Gesundheit (SOH).
+     */
+    private function fillStorages(array &$snap): void
+    {
+        foreach ($snap['variables'] as $vid => $v) {
+            $o = $snap['objects'][$vid];
+            if (!in_array($v['type'], [1, 2], true) || $v['updated'] <= 0 || !(preg_match(self::STORAGE_IDENT, $o['ident']) || preg_match(self::STORAGE_NAME, $o['name']))) {
+                continue;
+            }
+            $dev = ADOK_Rooms::deviceOf($snap, $vid);
+            if ($dev > 0 && $snap['instances'][$dev]['moduleType'] === 3 && (float) @GetValue($vid) > 0) {
+                $snap['instances'][$dev]['storage'] = true;
             }
         }
     }
