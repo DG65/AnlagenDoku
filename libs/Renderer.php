@@ -406,30 +406,40 @@ class ADOK_Renderer
 
     public function renderBetreiber(): string
     {
-        $sec = [];
-        foreach ($this->betreiberSections() as [$head, $blocks]) {
-            $sec[] = [$head, implode('', array_map(fn ($b) => $this->blockHtml($b), $blocks))];
-        }
-        return $this->page(ADOK_Text::t('System documentation'), ADOK_Text::t('Operator manual'), $sec, '');
+        return $this->html(ADOK_Text::t('System documentation'), ADOK_Text::t('Operator manual'), $this->betreiberSections());
+    }
+
+    private function html(string $title, string $short, array $sections): string
+    {
+        return $this->page($title, $short, array_map(fn ($x) => [$x[0], implode('', array_map(fn ($b) => $this->blockHtml($b), $x[1])), $x[2] ?? false], $sections), '');
     }
 
     /** Gleicher Inhalt wie renderBetreiber() als PDF. $logoOk ist false, wenn das Logo nicht übernommen werden konnte. */
     public function renderBetreiberPdf(?bool &$logoOk = null): string
     {
+        return $this->pdf(ADOK_Text::t('System documentation'), ADOK_Text::t('Operator manual'), $this->betreiberSections(), $logoOk);
+    }
+
+    private function pdf(string $title, string $short, array $sections, ?bool &$logoOk): string
+    {
         $b = $this->b;
         $created = $this->d($this->s['meta']['created']);
         $pdf = new ADOK_Pdf(
-            ADOK_Text::t('System documentation') . ($b['plant'] !== '' ? ' – ' . $b['plant'] : ''),
-            ($b['plant'] !== '' ? $b['plant'] . ' · ' : '') . ADOK_Text::t('Operator manual') . ' · ' . $created,
+            $title . ($b['plant'] !== '' ? ' – ' . $b['plant'] : ''),
+            ($b['plant'] !== '' ? $b['plant'] . ' · ' : '') . $short . ' · ' . $created,
             (int) $this->s['meta']['created'],
             ADOK_Text::t('Page')
         );
         $logo = preg_match('#^data:image/\w+;base64,#', $b['logo'], $m) ? (string) base64_decode(substr($b['logo'], strlen($m[0]))) : '';
         $logoOk = $pdf->brand($logo, $b['company'], trim($b['address'] . "\n" . $b['contact']));
-        $pdf->title(ADOK_Text::t('System documentation'));
+        $pdf->title($title);
         $meta = [[ADOK_Text::t('System name'), $b['plant']], [ADOK_Text::t('Location'), $b['location']], [ADOK_Text::t('Operator'), $b['operator']], [ADOK_Text::t('Created on'), $created]];
         $pdf->keyValues(array_values(array_filter($meta, fn ($r) => trim((string) $r[1]) !== '')));
-        foreach ($this->betreiberSections() as $n => [$head, $blocks]) {
+        foreach ($sections as $n => $section) {
+            [$head, $blocks] = $section;
+            if (!empty($section[2])) {
+                $pdf->pageBreak();
+            }
             $pdf->heading(($n + 1) . '  ' . $head);
             foreach ($blocks as $x) {
                 switch ($x['t']) {
@@ -451,7 +461,7 @@ class ADOK_Renderer
             case 'kv':
                 return '<table class="kv">' . implode('', array_map(fn ($r) => '<tr><th>' . $this->h($r[0]) . '</th><td>' . $this->h($r[1]) . '</td></tr>', $x['rows'])) . '</table>';
             case 'table':
-                $cell = fn ($c) => is_array($c) ? '<span class="lvl err">' . $this->h($c['text']) . '</span>' : $this->h($c);
+                $cell = fn ($c) => is_array($c) ? '<span class="lvl err">' . $this->h($c['text']) . '</span>' : nl2br($this->h($c));
                 return $this->table($x['head'], array_map(fn ($r) => array_map($cell, $r), $x['rows']));
         }
         return '';
@@ -519,6 +529,111 @@ class ADOK_Renderer
             $sec[] = [ADOK_Text::t('Devices with a battery'), $batteries];
         }
         return $sec;
+    }
+
+    // -------------------------------------------------------------- Leistungsnachweis
+
+    /**
+     * @param array  $survey  aus ADOK_Survey::measure()
+     * @param array  $compare aus ADOK_Survey::compare()
+     * @param string $order   Bezeichnung des Auftrags
+     */
+    public function renderService(array $survey, array $compare, string $order): string
+    {
+        return $this->html(ADOK_Text::t('Service record'), ADOK_Text::t('Service record'), $this->serviceSections($survey, $compare, $order));
+    }
+
+    public function renderServicePdf(array $survey, array $compare, string $order, ?bool &$logoOk = null): string
+    {
+        return $this->pdf(ADOK_Text::t('Service record'), ADOK_Text::t('Service record'), $this->serviceSections($survey, $compare, $order), $logoOk);
+    }
+
+    private function serviceSections(array $survey, array $compare, string $order): array
+    {
+        $states = ['done' => 'implemented', 'partly' => 'partly implemented', 'open' => 'open', 'dropped' => 'cancelled', 'existing' => 'already existed', 'less' => 'fewer found than ordered', 'missing' => 'not found, please check', 'confirm' => 'to be confirmed'];
+        $say = function (array $r) use ($states) {
+            $text = ADOK_Text::t($states[$r['state']]) . ($r['more'] > 0 ? ', ' . ADOK_Text::t('%d additional', $r['more']) : '');
+            return in_array($r['state'], ['open', 'partly', 'less', 'missing'], true) ? ['text' => $text, 'err' => true] : $text;
+        };
+        $found = fn (array $r) => $r['found'] === null ? '–' : (string) $r['found'];
+        $has = fn (string $state) => count(array_filter($compare['ordered'], fn ($r) => $r['state'] === $state));
+        $more = count($compare['additional']) + count(array_filter($compare['ordered'], fn ($r) => $r['more'] > 0));
+
+        $rows = trim($order) !== '' ? [[ADOK_Text::t('Order'), trim($order)]] : [];
+        if ($compare['ordered']) {
+            $rows[] = [ADOK_Text::t('Ordered services'), (string) count($compare['ordered'])];
+            foreach (array_keys($states) as $state) {
+                if ($has($state) > 0) {
+                    $rows[] = [ADOK_Text::t($states[$state]), (string) $has($state)];
+                }
+            }
+            $rows[] = [ADOK_Text::t('Services with additional scope'), (string) $more];
+        }
+        $rows[] = [ADOK_Text::t('As of'), $this->d($this->s['meta']['created'])];
+        $sec = [[ADOK_Text::t('Overview'), [
+            ['t' => 'p', 'text' => $compare['ordered']
+                ? ADOK_Text::t('This record compares the ordered scope with what was found in the system on the day it was created.')
+                : ADOK_Text::t('This record shows what was found in the system on the day it was created. No ordered scope has been entered, so there is no comparison.')],
+            ['t' => 'kv', 'rows' => $rows],
+        ]]];
+
+        if ($compare['ordered']) {
+            $sec[] = [ADOK_Text::t('Ordered scope'), [
+                ['t' => 'table', 'w' => [36, 11, 11, 20, 22], 'head' => [ADOK_Text::t('Service'), ADOK_Text::t('Ordered'), ADOK_Text::t('Found'), ADOK_Text::t('State'), ADOK_Text::t('Remark')],
+                    'rows' => array_map(fn ($r) => [$r['text'], $r['count'] > 0 ? (string) $r['count'] : ADOK_Text::t('yes'), $found($r), $say($r), $r['note'] !== '' ? $r['note'] : '–'], $compare['ordered'])],
+                ['t' => 'p', 'text' => ADOK_Text::t('“Found” is the number of pieces recognized. A dash means that the service cannot be recognized automatically. Whether an automation does what was agreed is confirmed by the installer.')],
+            ]];
+            $extra = array_merge(
+                array_map(fn ($r) => [$r['text'], (string) $r['more'], ADOK_Text::t('beyond the ordered quantity'), '–'], array_values(array_filter($compare['ordered'], fn ($r) => $r['more'] > 0))),
+                array_map(fn ($r) => [$r['text'], $r['found'] !== null ? $found($r) : ($r['count'] > 0 ? (string) $r['count'] : '–'), ADOK_Text::t($states[$r['state']]), $r['note'] !== '' ? $r['note'] : '–'], $compare['additional'])
+            );
+            $sec[] = [ADOK_Text::t('Beyond the order'), $extra ? [
+                ['t' => 'table', 'w' => [38, 12, 26, 24], 'head' => [ADOK_Text::t('Service'), ADOK_Text::t('Quantity'), ADOK_Text::t('State'), ADOK_Text::t('Remark')], 'rows' => $extra],
+                ['t' => 'p', 'text' => ADOK_Text::t('Listed is everything found that is not part of the order. This may also include equipment that existed before.')],
+            ] : [['t' => 'p', 'text' => ADOK_Text::t('Nothing was found beyond the order.')]]];
+        }
+
+        $sec[] = [ADOK_Text::t('Survey'), $this->surveyBlocks($survey)];
+        $sec[] = [ADOK_Text::t('Handover'), [
+            ['t' => 'table', 'w' => [64, 18, 18], 'head' => [ADOK_Text::t('Confirmed at handover'), ADOK_Text::t('Yes'), ADOK_Text::t('No')], 'rows' => array_map(fn ($t) => [ADOK_Text::t($t), '', ''], [
+                'The functions were demonstrated.', 'The operator was instructed in the operation.', 'The operator manual was handed over.', 'Credentials were handed over separately.',
+            ])],
+            ['t' => 'table', 'w' => [100], 'head' => [ADOK_Text::t('Remarks and agreed remaining work')], 'rows' => [["\n\n\n\n\n"]]],
+            ['t' => 'table', 'w' => [24, 38, 38], 'head' => ['', ADOK_Text::t('Installer'), ADOK_Text::t('Operator')], 'rows' => [
+                [ADOK_Text::t('Place, date'), "\n\n", ''], [ADOK_Text::t('Name'), "\n\n", ''], [ADOK_Text::t('Signature'), "\n\n\n", ''],
+            ]],
+        ], true]; // eigene Seite zum Unterschreiben
+        return $sec;
+    }
+
+    /** Aufmaß: Summen, je Raum und zentrale Technik mit Bezeichnungen zum Nachprüfen. */
+    private function surveyBlocks(array $survey): array
+    {
+        $name = fn (string $kind) => ADOK_Text::t(ADOK_Survey::CATALOG[$kind][0]);
+        $blocks = [['t' => 'p', 'text' => ADOK_Text::t('Counted are functions, not cables, installation or working time. Each device counts once, in the first room that contains it. Devices that are not assigned to a room are not included, except for the central equipment. Kinds are partly recognized by names, please check them. This record does not replace a survey under construction contract law.')]];
+        $total = array_filter($survey['counts']);
+        if (!$total) {
+            $blocks[] = ['t' => 'p', 'text' => ADOK_Text::t('Nothing countable was found.')];
+            return $blocks;
+        }
+        $blocks[] = ['t' => 'h', 'text' => ADOK_Text::t('Totals')];
+        $blocks[] = ['t' => 'table', 'w' => [80, 20], 'head' => [ADOK_Text::t('Service'), ADOK_Text::t('Quantity')], 'rows' => array_map(fn ($k) => [$name($k), (string) $total[$k]], array_keys($total))];
+        $floors = [];
+        foreach ($survey['rooms'] as $r) {
+            foreach ($r['kinds'] as $kind => $labels) {
+                $floors[$r['floor']][] = [$r['name'], $name($kind), (string) count($labels), implode(', ', $labels)];
+            }
+        }
+        foreach ($floors as $floor => $rows) {
+            $blocks[] = ['t' => 'h', 'text' => (string) $floor !== '' ? (string) $floor : ADOK_Text::t('Rooms')];
+            $blocks[] = ['t' => 'table', 'w' => [20, 30, 10, 40], 'head' => [ADOK_Text::t('Room'), ADOK_Text::t('Service'), ADOK_Text::t('Quantity'), ADOK_Text::t('Name')], 'rows' => $rows];
+        }
+        if ($survey['central']) {
+            $blocks[] = ['t' => 'h', 'text' => ADOK_Text::t('Central equipment')];
+            $blocks[] = ['t' => 'table', 'w' => [44, 12, 44], 'head' => [ADOK_Text::t('Service'), ADOK_Text::t('Quantity'), ADOK_Text::t('Name')],
+                'rows' => array_map(fn ($k) => [$name($k), (string) count($survey['central'][$k]), implode(', ', $survey['central'][$k])], array_keys($survey['central']))];
+        }
+        return $blocks;
     }
 
     private function helpBlocks(bool $hasContact): array
@@ -786,10 +901,11 @@ class ADOK_Renderer
         $created = $this->d($this->s['meta']['created']);
         $toc = '';
         $body = '';
-        foreach ($sections as $n => [$head, $html]) {
+        foreach ($sections as $n => $section) {
+            [$head, $html] = $section;
             $no = $n + 1;
             $toc .= '<li><a href="#s' . $no . '">' . $this->h($head) . '</a></li>';
-            $body .= '<section id="s' . $no . '"><h2>' . $no . '&nbsp; ' . $this->h($head) . '</h2>' . $html . '</section>';
+            $body .= '<section id="s' . $no . '"' . (!empty($section[2]) ? ' class="own"' : '') . '><h2>' . $no . '&nbsp; ' . $this->h($head) . '</h2>' . $html . '</section>';
         }
         $meta = [];
         foreach ([ADOK_Text::t('System name') => $b['plant'], ADOK_Text::t('Location') => $b['location'], ADOK_Text::t('Operator') => $b['operator'], ADOK_Text::t('Created on') => $created] as $k => $v) {
@@ -863,7 +979,8 @@ table.small{font-size:11.5px;min-width:0;width:100%}
 html{font-size:10pt}
 body{padding:0;max-width:none}
 .toolbar{display:none}
-.cover{break-after:page}
+.cover,.own{break-after:page}
+.own{break-before:page}
 h2{break-after:avoid}h3{break-after:avoid}
 thead{display:table-header-group}
 tr{break-inside:avoid}

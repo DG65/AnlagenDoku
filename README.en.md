@@ -14,9 +14,10 @@ Creates handover documentation of the Symcon installation at the push of a butto
 
 - **Technical manual**: complete, with object IDs, connection chains, filtered configuration, parts list by manufacturer, dependencies, archive and module versions. For installers and professionals.
 - **Operator manual**: easy to understand, sorted by rooms, with explanations, switching times, battery list and help in case of faults. Without IDs and configuration, to be handed to the residents.
+- **Service record**: compares the ordered scope with what is found in the system, with a survey per room and a page for the signatures. Without prices.
 - **Change report**: compares the saved handover state with the current state.
 
-The documents are self-contained HTML files. The operator manual is also created as a PDF (can be switched off), the others can be saved from the browser via “Print / save as PDF”. Form and documents appear in the language of the Symcon console, German or English.
+The documents are self-contained HTML files. The operator manual and the service record are also created as PDF (can be switched off), the others can be saved from the browser via “Print / save as PDF”. Form and documents appear in the language of the Symcon console, German or English.
 
 Status: v0.2.0, see [CHANGELOG.md](CHANGELOG.md) (German). Not published yet.
 
@@ -29,6 +30,15 @@ Status: v0.2.0, see [CHANGELOG.md](CHANGELOG.md) (German). Not published yet.
 5. The documents are stored as media objects below the instance and, if desired, also as files in a folder on the Symcon server. The form names the usual path for each operating system.
 
 For the change report, click “Save handover state” at handover and “Create change report” later.
+
+## Service record
+
+1. Tick what was ordered under “Ordered scope”. Enter the quantity only if it was agreed. Special requests go into “Further services”.
+2. Click “Apply”, then “Create service record”. When the form is opened again, the quantities found are shown next to the order.
+3. Check the state. “Automatic” proposes it from the quantity. Services marked “by hand”, such as scenes or voice control, are not recognized, so choose their state yourself.
+4. Create the record again and have it signed at handover.
+
+Counted are functions, not cables, installation or working time. Each device counts once, in the first room that contains it. Devices without a room are missing, except for the central equipment. The record does not replace a survey under construction contract law.
 
 ## Credentials
 
@@ -46,6 +56,7 @@ Passwords, tokens and keys are removed while reading. They are recognized by the
 ```php
 ADOK_Generate(int $InstanceID): bool;         // create technical and operator manual
 ADOK_SaveBaseline(int $InstanceID): bool;     // save handover state
+ADOK_GenerateServiceRecord(int $InstanceID): bool; // create service record
 ADOK_GenerateDiff(int $InstanceID): bool;     // create change report
 ADOK_GetLastMessage(int $InstanceID): string; // message of the last run
 ```

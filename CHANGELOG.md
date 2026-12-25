@@ -2,6 +2,8 @@
 
 ## 0.2.0 (25.12.2026)
 
+- Neuer Leistungsnachweis: Unter „Bestellter Umfang“ ankreuzen, was bestellt war. Das Modul zählt je Raum, was es in der Anlage findet, und stellt beides gegenüber: umgesetzt, weniger gefunden, nicht gefunden, zusätzlich. Dazu eine Seite für Einweisung, Restarbeiten und Unterschriften.
+- Der Schalter „Zusätzlich PDF-Dateien erzeugen“ gilt für Betreiber-Doku und Leistungsnachweis.
 - Name „DG65-Toolkit Anlagendoku“, Lizenz PolyForm Noncommercial 1.0.0.
 - Formular nach der gemeinsamen Regel der DG65-Module: Wozu, Dokumentation & Hilfe, wählbarer Aufbau, Über dieses Modul. Kurze Beschriftungen, die Erklärung steht darunter.
 - Statuszeilen zeigen, woher die Räume kommen, wann zuletzt eine Doku erzeugt wurde und ob ein Übergabestand gespeichert ist. Während eines Laufs erscheint eine Fortschrittsanzeige.

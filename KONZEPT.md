@@ -94,6 +94,10 @@ Keine IDs, keine GUIDs, keine Konfigurationswerte, keine IP-Adressen.
 
 Vergleich „Übergabestand“ ↔ „aktuell“: neue/entfernte Objekte, umbenannt/verschoben, geänderte Konfiguration, Statuswechsel, geänderte Skripte (über Hash), geänderte Ereignisse, geänderte Modulversionen, geänderte Archiv-Einstellungen.
 
+### Leistungsnachweis
+
+Bestellter Umfang (Katalog zum Ankreuzen, freie Zeilen) ↔ Aufmaß aus der Anlage. `ADOK_Survey` zählt Funktionen je Raum, zentrale Technik, Zeitpläne und aufgezeichnete Werte. Vorgeschlagener Stand: umgesetzt, weniger gefunden, nicht gefunden, zu bestätigen; der Installateur kann ihn überschreiben. Bewusst ohne Preise und ohne Bezug auf eine Abrechnungsnorm: Montage, Leitungen und Arbeitszeit kennt Symcon nicht.
+
 ## 4. Datenquellen
 
 Alle Funktionen gegen die aktuelle Befehlsreferenz geprüft, soweit nicht anders vermerkt.

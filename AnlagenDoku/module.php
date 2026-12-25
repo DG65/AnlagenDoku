@@ -10,6 +10,7 @@ require_once __DIR__ . '/../libs/Analyzer.php';
 require_once __DIR__ . '/../libs/Rooms.php';
 require_once __DIR__ . '/../libs/Parts.php';
 require_once __DIR__ . '/../libs/Guide.php';
+require_once __DIR__ . '/../libs/Survey.php';
 require_once __DIR__ . '/../libs/Pdf.php';
 require_once __DIR__ . '/../libs/Renderer.php';
 require_once __DIR__ . '/../libs/Differ.php';
@@ -24,6 +25,14 @@ class AnlagenDoku extends IPSModule
     private const FORUM_URL = '';
     private const MEDIA_DOCUMENT = 5;
     private const MODULE_GUID = '{5BC93252-CA15-4BEA-B3C4-9490AF90BAB5}';
+    private const STATE_OPTIONS = [
+        ['caption' => 'Automatic', 'value' => ''],
+        ['caption' => 'implemented', 'value' => 'done'],
+        ['caption' => 'partly implemented', 'value' => 'partly'],
+        ['caption' => 'open', 'value' => 'open'],
+        ['caption' => 'cancelled', 'value' => 'dropped'],
+        ['caption' => 'already existed', 'value' => 'existing'],
+    ];
     private const ROOMS_GUID = '{CA700334-0982-F356-0617-6952868137E9}'; // DG65-Toolkit Raumstruktur
 
     public function Create()
@@ -48,9 +57,13 @@ class AnlagenDoku extends IPSModule
         $this->RegisterPropertyInteger('RoomsRootID', 1);
         $this->RegisterPropertyString('KeyDevices', '[]');
         $this->RegisterPropertyString('Parts', '[]');
+        $this->RegisterPropertyString('OrderRef', '');
+        $this->RegisterPropertyString('Orders', '[]');
+        $this->RegisterPropertyString('OrderExtras', '[]');
 
         $this->registerPanels();
         $this->RegisterAttributeString('BaselineSchema', ''); // Aufbau, in dem der Übergabestand gespeichert wurde
+        $this->RegisterAttributeString('LastSurvey', '{}'); // Zeitpunkt und Stückzahlen des letzten Aufmaßes
         $this->RegisterAttributeString('LastRun', '{}'); // Ergebnis des letzten Laufs für die Statuszeilen im Formular
     }
 
@@ -75,11 +88,18 @@ class AnlagenDoku extends IPSModule
             'RoomsStatus'    => $this->roomsStatus((int) $this->ReadPropertyInteger('RoomsRootID')),
             'RunStatus'      => ['caption' => $this->runStatus()],
             'BaselineStatus' => ['caption' => $this->baselineStatus()],
+            'Orders'         => ['values' => $this->orderRows(), 'rowCount' => count(ADOK_Survey::CATALOG)],
+            'SurveyStatus'   => ['caption' => $this->surveyStatus()],
             'ExportDirHere'  => ['caption' => ADOK_Text::t('ℹ️ On this system (%s): %s', IPS_GetKernelPlatform(), IPS_GetKernelDir() . 'doku')],
         ];
         $fill = function (array &$items) use (&$fill, $set): void {
             foreach ($items as &$item) {
                 $item = array_merge($item, $set[$item['name'] ?? ''] ?? []);
+                foreach (array_keys($item['columns'] ?? []) as $c) {
+                    if ($item['columns'][$c]['name'] === 'State') {
+                        $item['columns'][$c]['edit']['options'] = self::STATE_OPTIONS;
+                    }
+                }
                 if (isset($item['items'])) {
                     $fill($item['items']);
                 }
@@ -108,6 +128,12 @@ class AnlagenDoku extends IPSModule
         return $this->run(fn () => $this->generateDocs());
     }
 
+    /** Erzeugt den Leistungsnachweis: bestellter Umfang gegen Aufmaß. */
+    public function GenerateServiceRecord(): bool
+    {
+        return $this->run(fn () => $this->serviceRecord());
+    }
+
     /** Speichert den aktuellen Stand als Übergabestand. */
     public function SaveBaseline(): bool
     {
@@ -131,6 +157,7 @@ class AnlagenDoku extends IPSModule
             $this->UpdateFormField('RunProgress', 'visible', false);
             $this->UpdateFormField('RunStatus', 'caption', $this->runStatus());
             $this->UpdateFormField('BaselineStatus', 'caption', $this->baselineStatus());
+            $this->UpdateFormField('SurveyStatus', 'caption', $this->surveyStatus());
         }
     }
 
@@ -161,6 +188,82 @@ class AnlagenDoku extends IPSModule
         $this->WriteAttributeString('LastRun', $this->encode(['time' => time(), 'rooms' => $rooms === null ? 0 : count($rooms)]));
         $masked = array_sum($snapshot['filterLog']);
         return $this->report(true, ADOK_Text::t('Documentation created: %d objects, %d fields filtered. The documents are stored as media objects below this instance.', count($snapshot['objects']), $masked) . $hint);
+    }
+
+    private function serviceRecord(): bool
+    {
+        $snapshot = $this->collect();
+        $rooms = $this->rooms($snapshot);
+        $survey = ADOK_Survey::measure($snapshot, $rooms ?? ADOK_Rooms::fromCategory($snapshot, (int) $snapshot['meta']['root']), $this->keyDevices());
+        [$orders, $extras] = $this->orders();
+        $compare = ADOK_Survey::compare($survey['counts'], $orders, $extras);
+        $reference = trim((string) $this->ReadPropertyString('OrderRef'));
+
+        $renderer = new ADOK_Renderer($snapshot, $this->branding(), ['rooms' => $rooms]);
+        $this->store('Leistungsnachweis', ADOK_Text::t('Service record'), 'html', $renderer->renderService($survey, $compare, $reference));
+        $this->WriteAttributeString('LastSurvey', $this->encode(['time' => time(), 'counts' => $survey['counts']]));
+        $hint = '';
+        if ($this->ReadPropertyBoolean('CreatePdf')) {
+            try {
+                $pdf = $renderer->renderServicePdf($survey, $compare, $reference, $logoOk);
+            } catch (Throwable $e) {
+                return $this->report(false, ADOK_Text::t('The service record has been created as HTML, but the PDF failed: %s', $e->getMessage()));
+            }
+            $this->store('LeistungsnachweisPdf', ADOK_Text::t('Service record (PDF)'), 'pdf', $pdf);
+            $hint = $logoOk ? '' : ' ' . ADOK_Text::t('The logo could not be included in the PDF, please provide it as JPEG.');
+        }
+        if ($rooms === null) {
+            $hint .= ' ' . ADOK_Text::t('No rooms found, the survey follows the object tree. The category with the rooms can be selected under “Operator manual”.');
+        }
+        if (!$compare['ordered']) {
+            return $this->report(true, ADOK_Text::t('Service record created without comparison, because nothing is ticked under “Ordered scope”. The quantities found appear there when the form is opened again.') . $hint);
+        }
+        $count = array_count_values(array_column($compare['ordered'], 'state'));
+        return $this->report(true, ADOK_Text::t(
+            'Service record created: %d ordered services, %d implemented, %d partly or open, %d to be confirmed. The quantities found appear in the form when it is opened again.',
+            count($compare['ordered']), $count['done'] ?? 0, ($count['partly'] ?? 0) + ($count['open'] ?? 0) + ($count['less'] ?? 0) + ($count['missing'] ?? 0), $count['confirm'] ?? 0
+        ) . $hint);
+    }
+
+    /** @return array{0: array, 1: array} Katalogzeilen und freie Zeilen für ADOK_Survey::compare() */
+    private function orders(): array
+    {
+        $rows = function (string $property): array {
+            $list = json_decode((string) $this->ReadPropertyString($property), true);
+            return array_map(fn ($r) => [
+                'key' => (string) ($r['Key'] ?? ''), 'text' => trim((string) ($r['Text'] ?? '')), 'ordered' => !empty($r['Ordered']), 'count' => max(0, (int) ($r['Count'] ?? 0)),
+                'state' => in_array($r['State'] ?? '', ADOK_Survey::STATES, true) ? (string) ($r['State'] ?? '') : '', 'note' => trim((string) ($r['Note'] ?? '')),
+            ], array_values(array_filter(is_array($list) ? $list : [], 'is_array')));
+        };
+        return [$rows('Orders'), array_values(array_filter($rows('OrderExtras'), fn ($r) => $r['text'] !== ''))];
+    }
+
+    /** Katalog für das Formular mit den Stückzahlen des letzten Aufmaßes. */
+    private function orderRows(): array
+    {
+        $saved = array_column($this->orders()[0], null, 'key');
+        $counts = $this->lastSurvey()['counts'] ?? [];
+        $out = [];
+        foreach (ADOK_Survey::CATALOG as $key => [$text, $source]) {
+            $r = $saved[$key] ?? ['ordered' => false, 'count' => 0, 'state' => '', 'note' => ''];
+            $out[] = ['Key' => $key, 'Service' => ADOK_Text::t($text), 'Ordered' => $r['ordered'], 'Count' => $r['count'],
+                'Found' => $source === 'manual' ? ADOK_Text::t('by hand') : (isset($counts[$key]) ? (string) $counts[$key] : '–'), 'State' => $r['state'], 'Note' => $r['note']];
+        }
+        return $out;
+    }
+
+    private function lastSurvey(): array
+    {
+        $survey = json_decode((string) $this->ReadAttributeString('LastSurvey'), true);
+        return is_array($survey) ? $survey : [];
+    }
+
+    private function surveyStatus(): string
+    {
+        $time = (int) ($this->lastSurvey()['time'] ?? 0);
+        return $time > 0
+            ? ADOK_Text::t('✅ Quantities found on %s.', date(ADOK_Text::t('Y-m-d H:i'), $time))
+            : ADOK_Text::t('ℹ️ Nothing counted yet. Click “Apply” and then “Create service record” at the bottom.');
     }
 
     private function saveState(): bool

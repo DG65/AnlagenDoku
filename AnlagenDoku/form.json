@@ -21,6 +21,38 @@
             ]
         },
         {
+            "type": "ExpansionPanel", "name": "PanelOrder", "caption": "Ordered scope",
+            "items": [
+                { "type": "Label", "caption": "Tick what was ordered and enter the quantity if it was agreed. The service record compares this with what is found in the system." },
+                { "type": "ValidationTextBox", "name": "OrderRef", "caption": "Order (number, date)", "width": "400px" },
+                {
+                    "type": "List", "name": "Orders", "caption": "Catalog", "rowCount": 16, "add": false, "delete": false, "loadValuesFromConfiguration": false, "values": [],
+                    "columns": [
+                        { "caption": "Service", "name": "Service", "width": "auto", "add": "" },
+                        { "caption": "Key", "name": "Key", "width": "0px", "visible": false, "add": "", "save": true },
+                        { "caption": "Ordered", "name": "Ordered", "width": "90px", "add": false, "edit": { "type": "CheckBox" } },
+                        { "caption": "Quantity", "name": "Count", "width": "90px", "add": 0, "edit": { "type": "NumberSpinner", "minimum": 0, "maximum": 9999 } },
+                        { "caption": "Found", "name": "Found", "width": "100px", "add": "" },
+                        { "caption": "State", "name": "State", "width": "190px", "add": "", "edit": { "type": "Select", "options": [] } },
+                        { "caption": "Remark", "name": "Note", "width": "220px", "add": "", "edit": { "type": "ValidationTextBox" } }
+                    ]
+                },
+                { "type": "Label", "name": "OrdersHint", "caption": "Quantity 0 means: ordered without a fixed quantity. “Automatic” proposes the state from the quantity found. Services marked “by hand” cannot be recognized, please choose their state yourself." },
+                {
+                    "type": "List", "name": "OrderExtras", "caption": "Further services", "rowCount": 5, "add": true, "delete": true, "changeOrder": true,
+                    "columns": [
+                        { "caption": "Service", "name": "Text", "width": "auto", "add": "", "edit": { "type": "ValidationTextBox" } },
+                        { "caption": "Ordered", "name": "Ordered", "width": "90px", "add": true, "edit": { "type": "CheckBox" } },
+                        { "caption": "Quantity", "name": "Count", "width": "90px", "add": 0, "edit": { "type": "NumberSpinner", "minimum": 0, "maximum": 9999 } },
+                        { "caption": "State", "name": "State", "width": "190px", "add": "", "edit": { "type": "Select", "options": [] } },
+                        { "caption": "Remark", "name": "Note", "width": "220px", "add": "", "edit": { "type": "ValidationTextBox" } }
+                    ]
+                },
+                { "type": "Label", "name": "OrderExtrasHint", "caption": "For special requests that are not in the catalog. Without a tick at “Ordered” the row appears as an additional service." },
+                { "type": "Label", "name": "SurveyStatus", "caption": "" }
+            ]
+        },
+        {
             "type": "ExpansionPanel", "name": "PanelOperator", "caption": "Operator manual",
             "items": [
                 { "type": "SelectCategory", "name": "RoomsRootID", "caption": "Category with the rooms", "width": "400px", "onChange": "IPS_RequestAction($id, 'RoomsStatus', $RoomsRootID);" },
@@ -75,8 +107,8 @@
             "type": "ExpansionPanel", "name": "PanelOutput", "caption": "Output",
             "items": [
                 { "type": "Label", "caption": "The documents are stored as media objects below this instance." },
-                { "type": "CheckBox", "name": "CreatePdf", "caption": "Operator manual as PDF" },
-                { "type": "Label", "name": "CreatePdfHint", "caption": "If switched off, an existing PDF keeps its old content." },
+                { "type": "CheckBox", "name": "CreatePdf", "caption": "Also create PDF files" },
+                { "type": "Label", "name": "CreatePdfHint", "caption": "Applies to the operator manual and the service record. If switched off, existing PDF files keep their old content." },
                 { "type": "ValidationTextBox", "name": "ExportDir", "caption": "Folder for copies (full path)", "width": "600px" },
                 { "type": "Label", "name": "ExportDirHint", "caption": "Optional. The documents are additionally written to this folder on the Symcon server. It must already exist. Enter the full path, for example:" },
                 { "type": "Label", "caption": "Windows: C:\\ProgramData\\Symcon\\doku" },
@@ -90,6 +122,7 @@
         { "type": "Label", "name": "RunStatus", "caption": "" },
         { "type": "ProgressBar", "name": "RunProgress", "caption": "Documentation is being created …", "indeterminate": true, "visible": false, "width": "400px" },
         { "type": "Button", "caption": "Create documentation", "onClick": "ADOK_Generate($id); echo ADOK_GetLastMessage($id);" },
+        { "type": "Button", "caption": "Create service record", "onClick": "ADOK_GenerateServiceRecord($id); echo ADOK_GetLastMessage($id);" },
         { "type": "Label", "name": "BaselineStatus", "caption": "" },
         {
             "type": "RowLayout",

@@ -14,9 +14,10 @@ Erzeugt auf Knopfdruck eine Übergabedokumentation der Symcon-Installation:
 
 - **Technik-Doku**: vollständig, mit Objekt-IDs, Verbindungsketten, gefilterter Konfiguration, Stückliste nach Hersteller, Abhängigkeiten, Archiv und Modulversionen. Für Installateure und Fachleute.
 - **Betreiber-Doku**: verständlich, nach Räumen geordnet, mit Erklärungen, Schaltzeiten, Batterieliste und Hilfe bei Störungen. Ohne IDs und ohne Konfiguration, zum Übergeben an die Bewohner.
+- **Leistungsnachweis**: stellt den bestellten Umfang dem gegenüber, was in der Anlage gefunden wird, mit Aufmaß je Raum und einer Seite für die Unterschriften. Ohne Preise.
 - **Änderungsbericht**: vergleicht den festgeschriebenen Übergabestand mit dem aktuellen Stand.
 
-Die Dokumente sind eigenständige HTML-Dateien. Die Betreiber-Doku entsteht zusätzlich als PDF (abschaltbar), die übrigen lassen sich im Browser über „Drucken / als PDF speichern“ ausgeben. Formular und Dokumente erscheinen in der Sprache der Symcon-Konsole, Deutsch oder Englisch.
+Die Dokumente sind eigenständige HTML-Dateien. Betreiber-Doku und Leistungsnachweis entstehen zusätzlich als PDF (abschaltbar), die übrigen lassen sich im Browser über „Drucken / als PDF speichern“ ausgeben. Formular und Dokumente erscheinen in der Sprache der Symcon-Konsole, Deutsch oder Englisch.
 
 Stand: v0.2.0, siehe [CHANGELOG.md](CHANGELOG.md). Noch nicht veröffentlicht. Hintergrund und offene Fragen: [KONZEPT.md](KONZEPT.md).
 
@@ -30,6 +31,15 @@ Stand: v0.2.0, siehe [CHANGELOG.md](CHANGELOG.md). Noch nicht veröffentlicht. H
 
 Für den Änderungsbericht bei der Übergabe „Übergabestand festschreiben“ klicken, später „Änderungsbericht erzeugen“.
 
+## Leistungsnachweis
+
+1. Unter „Bestellter Umfang“ ankreuzen, was bestellt war. Die Anzahl nur eintragen, wenn sie vereinbart war. Sonderwünsche kommen in „Weitere Leistungen“.
+2. „Übernehmen“, danach „Leistungsnachweis erzeugen“. Beim nächsten Öffnen des Formulars stehen die gefundenen Mengen neben der Bestellung.
+3. Den Stand prüfen. „Automatisch“ schlägt ihn aus der Menge vor. Leistungen mit „von Hand“, etwa Szenen oder Sprachsteuerung, erkennt das Modul nicht, dort den Stand selbst wählen.
+4. Noch einmal erzeugen und bei der Übergabe unterschreiben lassen.
+
+Gezählt werden Funktionen, keine Leitungen, keine Montage und keine Arbeitszeit. Jedes Gerät zählt einmal, im ersten Raum, der es enthält. Geräte ohne Raum fehlen, ausgenommen die zentrale Technik. Der Nachweis ersetzt kein Aufmaß nach Bauvertragsrecht.
+
 ## Zugangsdaten
 
 Passwörter, Tokens und Schlüssel werden beim Auslesen entfernt. Erkannt werden sie am Feldtyp im Formular, am Feldnamen und am Aussehen des Wertes. Ein kurzes Geheimnis in einem unauffällig benannten Feld kann durchrutschen: Die Technik-Doku vor der Weitergabe bitte einmal durchsehen und fehlende Feldnamen unter „Weitere Filterwörter“ eintragen.
@@ -38,6 +48,7 @@ Passwörter, Tokens und Schlüssel werden beim Auslesen entfernt. Erkannt werden
 
 - Das Modul liest nur. Es ändert nichts an der Installation.
 - Steckdosen erkennt es an der eigenen Messung von Leistung und Energie oder am Namen. Heißt eine Steckdose ohne Messung nur „Lampe“, erscheint sie wie eine Lampe.
+- Lampen, Jalousien, Heizungsregler und Melder erkennt der Leistungsnachweis am Namen. Was er nicht zuordnen kann, zählt als „Weitere bedienbare Geräte“.
 - Der Inhalt von Skripten wird nicht ausgegeben, auch der Änderungsbericht zeigt nur, dass sich ein Skript geändert hat.
 - Geänderte Passwörter sind nicht erkennbar, weil sie nicht gespeichert werden.
 
@@ -45,6 +56,7 @@ Passwörter, Tokens und Schlüssel werden beim Auslesen entfernt. Erkannt werden
 
 ```php
 ADOK_Generate(int $InstanzID): bool;         // Technik- und Betreiber-Doku erzeugen
+ADOK_GenerateServiceRecord(int $InstanzID): bool; // Leistungsnachweis erzeugen
 ADOK_SaveBaseline(int $InstanzID): bool;     // Übergabestand festschreiben
 ADOK_GenerateDiff(int $InstanzID): bool;     // Änderungsbericht erzeugen
 ADOK_GetLastMessage(int $InstanzID): string; // Meldung des letzten Laufs

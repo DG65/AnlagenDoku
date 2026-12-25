@@ -218,7 +218,7 @@ $m->setProps([
 $m->ApplyChanges();
 
 // Ausgaben würden in Symcon den Rückgabewert verfälschen
-$quiet = function (callable $call, bool $expect, string $message, string $what) use ($m) {
+$quiet = function (callable $call, bool $expect, string $message, string $what) use (&$m) {
     ob_start();
     $r = $call();
     $out = ob_get_clean();
@@ -598,7 +598,7 @@ $GLOBALS['FX']['objects'][23900] = ['ObjectID' => 23900, 'ObjectType' => 1, 'Obj
 $m = new AnlagenDoku(23900);
 $m->Create();
 $locale = json_decode((string) file_get_contents(__DIR__ . '/../AnlagenDoku/locale.json'), true)['translations']['de'];
-$form = function (string $language = 'en') use ($m): array {
+$form = function (string $language = 'en') use (&$m): array {
     $m->language = $language;
     return json_decode($m->GetConfigurationForm(), true);
 };
@@ -619,12 +619,12 @@ $walk = function (array $items) use (&$walk): array {
     }
     return $all;
 };
-$subject = ['PanelCompany', 'PanelPlant', 'PanelOperator', 'PanelParts', 'PanelScope', 'PanelSecrets', 'PanelOutput'];
+$subject = ['PanelCompany', 'PanelPlant', 'PanelOrder', 'PanelOperator', 'PanelParts', 'PanelScope', 'PanelSecrets', 'PanelOutput'];
 $f = $form();
 check($panels($f) === array_merge(['PurposeIntroPanel', 'DocPanel'], $subject, ['LayoutPanel', '🧡  About this module']), 'Formular: Reihenfolge der Bereiche');
 $url = (new ReflectionClassConstant('AnlagenDoku', 'FORUM_URL'))->getValue();
 check(($panel($f, 'ForumHintPanel') !== []) === ($url !== ''), 'Formular: Feedback nur mit Forum-Thread');
-check(count($panel($f, 'LayoutPanel')['items'][2]['values']) === 7, 'Aufbau: alle Fachbereiche in der Liste');
+check(count($panel($f, 'LayoutPanel')['items'][2]['values']) === 8, 'Aufbau: alle Fachbereiche in der Liste');
 
 // Feedback-Bereich mit gesetztem Thread
 if (!class_exists('AnlagenDokuForum')) {
@@ -653,11 +653,11 @@ check($panel($f, 'PanelCompany')['expanded'] === false && $panel($f, 'PanelOutpu
 check(($panel($f, 'PanelScope')['visible'] ?? true) === false && $panel($f, 'PanelScope')['items'] !== [], 'Aufbau: ausgeblendet, aber mit Feldern');
 check($panel($f, 'LayoutPanel')['caption'] === '🪟  Formular: Aufbau (1 ausgeblendet)' && strpos($panel($f, 'LayoutPanel')['items'][0]['caption'], 'Umfang') !== false, 'Aufbau: Ausgeblendetes wird genannt');
 check(strpos($m->ResetFormLayout(), '✅') === 0 && in_array(['ReloadForm'], $m->formUpdates, true), 'Aufbau: Zurücksetzen meldet Ergebnis');
-check(array_slice($panels($form()), 1, 7) === $subject, 'Aufbau: Standard nach Zurücksetzen');
+check(array_slice($panels($form()), 1, 8) === $subject, 'Aufbau: Standard nach Zurücksetzen');
 $m->setProps(['FormLayout' => json_encode(array_slice($layout, 0, 1))]);
 check($panels($form())[2] === 'PanelOutput', 'Aufbau: neue Einstellung gilt wieder');
 $m->setProps(['FormLayout' => 'kein JSON']);
-check(array_slice($panels($form()), 1, 7) === $subject, 'Aufbau: unlesbare Einstellung schadet nicht');
+check(array_slice($panels($form()), 1, 8) === $subject, 'Aufbau: unlesbare Einstellung schadet nicht');
 
 // Beschriftungen, Erklärungen, Übersetzung
 $f = $form();
@@ -726,14 +726,14 @@ ob_start();
 $ok = $m->Generate();
 ob_end_clean();
 $progress = array_values(array_filter($m->formUpdates, fn ($u) => $u[0] === 'RunProgress'));
-check(strpos($form('de')['actions'][3]['caption'], 'ℹ️ Noch kein Übergabestand') === 0, 'Statuszeile: kein Übergabestand');
+check(strpos($form('de')['actions'][4]['caption'], 'ℹ️ Noch kein Übergabestand') === 0, 'Statuszeile: kein Übergabestand');
 ob_start();
 $m->SaveBaseline();
 ob_end_clean();
-check(strpos($form('de')['actions'][3]['caption'], '✅ Übergabestand vom') === 0, 'Statuszeile: Übergabestand');
+check(strpos($form('de')['actions'][4]['caption'], '✅ Übergabestand vom') === 0, 'Statuszeile: Übergabestand');
 $write = new ReflectionMethod($m, 'WriteAttributeString');
 $write->invoke($m, 'BaselineSchema', '');
-check(strpos($form('de')['actions'][3]['caption'], '⚠️ Der Übergabestand') === 0, 'Statuszeile: Übergabestand aus älterer Fassung');
+check(strpos($form('de')['actions'][4]['caption'], '⚠️ Der Übergabestand') === 0, 'Statuszeile: Übergabestand aus älterer Fassung');
 check($ok && $progress === [['RunProgress', 'visible', true], ['RunProgress', 'visible', false]], 'Fortschritt: erscheint und verschwindet');
 check(strpos($form('de')['actions'][0]['caption'], '✅ Doku zuletzt erzeugt am') === 0, 'Statuszeile: letzter Lauf');
 
@@ -747,6 +747,76 @@ check(strpos($m->GetLastMessage(), '✅ Documentation created') === 0, 'Englisch
 $html = $doc('BetreiberDoku');
 check(strpos($html, 'lang="en"') !== false && strpos($html, 'Your system at a glance') !== false && strpos($html, 'Ihre Anlage') === false, 'Englisch: Betreiber-Doku');
 noCanary($html . $doc('TechnikDoku'), 'Englische Dokumente');
+
+// ---- Leistungsnachweis
+ADOK_Text::use('adok_german');
+$GLOBALS['FX'] = adok_fixture();
+$snap = json_decode(json_encode((new ADOK_Collector(new ADOK_SecretFilter()))->collect(0, ''), JSON_PRESERVE_ZERO_FRACTION), true);
+$roomList = ADOK_Rooms::fromCategory($snap, 10700);
+$sv = ADOK_Survey::measure($snap, $roomList, [['id' => 20200, 'text' => ''], ['id' => 20200, 'text' => 'doppelt'], ['id' => 1, 'text' => 'fehlt']]);
+check($sv['counts']['light'] === 5 && $sv['counts']['socket'] === 1, 'Aufmaß: Lampen und Steckdose');
+check($sv['counts']['inverter'] === 1 && $sv['central']['inverter'] === ['Wechselrichter 1'], 'Aufmaß: von Hand genannte zentrale Technik zählt einmal');
+$sum = [];
+foreach ($sv['rooms'] as $r) {
+    foreach ($r['kinds'] as $k => $labels) {
+        $sum[$k] = ($sum[$k] ?? 0) + count($labels);
+    }
+}
+$isRoom = fn ($k) => ADOK_Survey::CATALOG[$k][1] === 'room';
+$total = array_filter($sv['counts'], fn ($n, $k) => $n > 0 && $isRoom($k), ARRAY_FILTER_USE_BOTH);
+ksort($sum);
+ksort($total);
+check($sum === $total, 'Aufmaß: Räume ergeben die Summe');
+check(ADOK_Survey::measure($snap, array_merge($roomList, $roomList))['counts'] === ADOK_Survey::measure($snap, $roomList)['counts'], 'Aufmaß: doppelt verknüpft zählt einmal');
+
+// Kleine Anlage mit Sonderfällen
+$o = fn (int $type, string $name, int $parent) => ['type' => $type, 'name' => $name, 'parent' => $parent, 'position' => 0, 'hidden' => false];
+$v = fn (int $type, int $action = 0) => ['type' => $type, 'action' => $action, 'customAction' => 0];
+$mini = ['objects' => [0 => $o(0, '', 0), 1 => $o(0, 'Bad', 0), 2 => $o(0, 'Flur', 0), 10 => $o(1, 'Deckenleuchte', 1), 11 => $o(2, 'Status', 10), 12 => $o(2, 'Helligkeit', 10),
+    20 => $o(1, 'Aktor 2-fach', 0), 21 => $o(2, 'Licht Spiegel', 20), 22 => $o(2, 'Licht Dusche', 20), 23 => $o(6, 'Licht Spiegel', 1), 24 => $o(6, 'Licht Dusche', 1), 25 => $o(6, 'Licht Spiegel', 2),
+    30 => $o(1, 'Rollladen', 1), 31 => $o(2, 'Status', 30), 40 => $o(1, 'Heizung', 1), 41 => $o(2, 'Solltemperatur', 40), 50 => $o(1, 'Bad', 1), 51 => $o(2, 'Temperatur', 50), 60 => $o(3, 'Alles aus', 1),
+    70 => $o(6, 'Lampe an', 1), 71 => $o(6, 'Lampe hell', 2)],
+    'instances' => [], 'links' => [23 => ['target' => 21], 24 => ['target' => 22], 25 => ['target' => 21], 70 => ['target' => 11], 71 => ['target' => 12]],
+    'variables' => [11 => $v(0, 10010), 12 => $v(1, 10010), 21 => $v(0, 10020), 22 => $v(0, 10020), 31 => $v(0, 10030), 41 => $v(2, 10040), 51 => $v(2)],
+    'events' => [80 => ['active' => true, 'type' => 2, 'timeType' => 0], 81 => ['active' => false, 'type' => 2, 'timeType' => 0], 82 => ['active' => true, 'type' => 1, 'timeType' => 2]], 'archive' => ['variables' => []]];
+foreach ([10, 20, 30, 40, 50] as $id) {
+    $mini['instances'][$id] = ['moduleType' => 3, 'moduleName' => 'Gerät', 'status' => 102];
+}
+$got = array_filter(ADOK_Survey::measure($mini, [['floor' => '', 'name' => 'Bad', 'id' => 1], ['floor' => '', 'name' => 'Flur', 'id' => 2]])['counts']);
+check($got === ['light' => 2, 'dim' => 1, 'blinds' => 1, 'heating' => 1, 'climate' => 1, 'sequence' => 1, 'schedule' => 1], 'Aufmaß: Kanäle einzeln, Gerät mit mehreren Werten einmal, Dimmen vor Schalten: ' . json_encode($got));
+
+// Abgleich
+$line = fn (string $key, int $count, string $state = '', bool $ordered = true) => ['key' => $key, 'ordered' => $ordered, 'count' => $count, 'state' => $state, 'note' => ''];
+$cmp = ADOK_Survey::compare(['light' => 14, 'blinds' => 2, 'socket' => 3, 'camera' => 0, 'wallbox' => 1, 'dim' => 5] , [$line('light', 12), $line('blinds', 8), $line('socket', 0), $line('camera', 1), $line('scenes', 0), $line('voice', 0, 'open'), $line('dim', 2, 'dropped'), $line('wallbox', 0, 'existing', false), $line('alarm', 0, 'done', false)],
+    [['text' => 'Klingel', 'count' => 1, 'ordered' => true, 'state' => '', 'note' => ''], ['text' => 'WLAN', 'count' => 0, 'ordered' => false, 'state' => 'done', 'note' => '']]);
+check(array_column($cmp['ordered'], 'state') === ['done', 'dropped', 'less', 'done', 'missing', 'confirm', 'open', 'confirm'], 'Abgleich: Stand je bestellter Leistung');
+check(array_column($cmp['ordered'], 'more') === [2, 0, 0, 0, 0, 0, 0, 0], 'Abgleich: Mehrmenge nur bei fester, nicht entfallener Bestellung');
+check(array_column($cmp['additional'], 'state') === ['existing', 'done', 'done'], 'Abgleich: zusätzliche Leistungen');
+
+// Über das Modul
+$GLOBALS['FX']['objects'][23900] = ['ObjectID' => 23900, 'ObjectType' => 1, 'ObjectName' => 'Anlagendoku', 'ParentID' => 10100, 'ObjectInfo' => '', 'ObjectIdent' => '', 'ObjectPosition' => 0, 'ObjectIsHidden' => false, 'ObjectIsDisabled' => false];
+$GLOBALS['FX']['instances'][23900] = ['InstanceID' => 23900, 'ConnectionID' => 0, 'InstanceStatus' => 102, 'InstanceChanged' => 0, 'ModuleInfo' => ['ModuleID' => '{5BC93252-CA15-4BEA-B3C4-9490AF90BAB5}']];
+$m = new AnlagenDoku(23900);
+$m->Create();
+$m->language = 'de';
+$m->setProps(['RoomsRootID' => 10700, 'ExtraSecretKeywords' => 'fernwartung']);
+$quiet(fn () => $m->GenerateServiceRecord(), true, 'Leistungsnachweis ohne Vergleich', 'GenerateServiceRecord() ohne Bestellung');
+check(strpos($doc('Leistungsnachweis'), 'Ein bestellter Umfang ist nicht eingetragen') !== false && strpos($doc('Leistungsnachweis'), 'Zusätzlich zum Auftrag') === false, 'Leistungsnachweis ohne Bestellung: nur Aufmaß');
+$m->setProps(['OrderRef' => 'A-1 <b>', 'Orders' => json_encode([['Key' => 'light', 'Ordered' => true, 'Count' => 4, 'State' => '', 'Note' => 'Notiz <i>'], ['Key' => 'gibtsnicht', 'Ordered' => true], ['Key' => 'voice', 'Ordered' => true, 'State' => 'unsinn'], 'kaputt']),
+    'OrderExtras' => json_encode([['Text' => 'Klingel', 'Ordered' => true, 'Count' => 1, 'State' => 'done'], ['Text' => ' ', 'Ordered' => true]])]);
+$quiet(fn () => $m->GenerateServiceRecord(), true, 'Leistungsnachweis erzeugt: 3 bestellte Leistungen, 2 umgesetzt, 0 teilweise oder offen, 1 zu bestätigen.', 'GenerateServiceRecord()');
+$html = $doc('Leistungsnachweis');
+check(strpos($html, 'A-1 &lt;b&gt;') !== false && strpos($html, 'Notiz &lt;i&gt;') !== false && strpos($html, 'umgesetzt, 1 zusätzlich') !== false, 'Leistungsnachweis: Auftrag, Bemerkung und Mehrmenge');
+check(strpos($html, '20210') === false && !preg_match('/#\d{5}/', $html), 'Leistungsnachweis: keine Objekt-IDs');
+check(strncmp($doc('LeistungsnachweisPdf'), '%PDF', 4) === 0, 'Leistungsnachweis: PDF');
+noCanary($html, 'Leistungsnachweis');
+$rows = array_column($panel($form('de'), 'PanelOrder')['items'][2]['values'], null, 'Key');
+check(count($rows) === count(ADOK_Survey::CATALOG) && $rows['light']['Ordered'] === true && $rows['light']['Count'] === 4 && $rows['light']['Found'] === '5' && $rows['voice']['Found'] === 'von Hand' && $rows['voice']['State'] === '', 'Katalog: Bestellung und gefundene Menge');
+check($panel($form('de'), 'PanelOrder')['items'][2]['rowCount'] === count(ADOK_Survey::CATALOG), 'Katalog: alle Zeilen sichtbar');
+check(strpos(end($panel($form('de'), 'PanelOrder')['items'])['caption'], '✅ Gefundene Mengen vom') === 0, 'Katalog: Statuszeile');
+foreach (ADOK_Survey::CATALOG as [$text]) {
+    check(isset($locale[$text]), 'Katalog: deutsche Fassung für „' . $text . '“');
+}
 
 echo $fail === 0 ? "OK: $n Prüfungen bestanden\n" : "$fail von $n Prüfungen fehlgeschlagen\n";
 exit($fail === 0 ? 0 : 1);

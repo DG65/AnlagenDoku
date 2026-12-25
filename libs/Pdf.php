@@ -217,6 +217,12 @@ class ADOK_Pdf
         $this->y += 8;
     }
 
+    /** Neue Seite, damit ein Abschnitt für sich steht. */
+    public function pageBreak(): void
+    {
+        $this->newPage();
+    }
+
     /** Fertiges PDF als Zeichenkette. */
     public function output(): string
     {

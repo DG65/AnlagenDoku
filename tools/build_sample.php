@@ -14,6 +14,7 @@ require __DIR__ . '/../libs/Analyzer.php';
 require __DIR__ . '/../libs/Rooms.php';
 require __DIR__ . '/../libs/Parts.php';
 require __DIR__ . '/../libs/Guide.php';
+require __DIR__ . '/../libs/Survey.php';
 require __DIR__ . '/../libs/Pdf.php';
 require __DIR__ . '/../libs/Renderer.php';
 require __DIR__ . '/../libs/Differ.php';
@@ -41,6 +42,13 @@ $r = new ADOK_Renderer($old, $branding, $layout);
 file_put_contents("$out/technik-doku.html", $r->renderTechnik());
 file_put_contents("$out/betreiber-doku.html", $r->renderBetreiber());
 file_put_contents("$out/betreiber-doku.pdf", $r->renderBetreiberPdf());
+
+$survey = ADOK_Survey::measure($old, $layout['rooms'], $layout['key']);
+$order = fn (string $key, int $count, string $state = '', string $note = '') => ['key' => $key, 'ordered' => true, 'count' => $count, 'state' => $state, 'note' => $note];
+$compare = ADOK_Survey::compare($survey['counts'], [$order('light', 4), $order('socket', 1), $order('blinds', 3), $order('climate', 7), $order('inverter', 1), $order('presence', 0), $order('visual', 0, 'done', 'Tablet im Flur')],
+    [['text' => 'Klingel mit Durchsage', 'count' => 1, 'ordered' => true, 'state' => 'partly', 'note' => 'Lautsprecher folgt'], ['text' => 'WLAN im Keller', 'count' => 1, 'ordered' => false, 'state' => 'done', 'note' => '']]);
+file_put_contents("$out/leistungsnachweis.html", $r->renderService($survey, $compare, 'A-1024 vom 12.10.2026'));
+file_put_contents("$out/leistungsnachweis.pdf", $r->renderServicePdf($survey, $compare, 'A-1024 vom 12.10.2026'));
 
 // Änderungen nach der Übergabe simulieren
 $fx = &$GLOBALS['FX'];

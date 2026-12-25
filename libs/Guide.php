@@ -96,7 +96,7 @@ class ADOK_Guide
     /**
      * Erkannte zentrale Technik für den Fall, dass die Liste in der Instanz leer ist. Nur Geräte mit bekanntem Hersteller.
      *
-     * @return array<int, array{id:int, text:string}>
+     * @return array<int, array{id:int, text:string, kind:string}>
      */
     public static function central(array $s): array
     {
@@ -119,13 +119,24 @@ class ADOK_Guide
                     }
                     $seen[$same] = true;
                     // Zähler zuletzt
-                    $out[] = ['id' => $id, 'text' => ADOK_Text::t($kind) . ', ' . ADOK_Text::t($what), 'order' => $order === 0 ? 99 : $order];
+                    $out[] = ['id' => $id, 'text' => ADOK_Text::t($kind) . ', ' . ADOK_Text::t($what), 'kind' => $kind, 'order' => $order === 0 ? 99 : $order];
                     break;
                 }
             }
         }
         usort($out, fn ($a, $b) => [$a['order'], mb_strtolower($s['objects'][$a['id']]['name'])] <=> [$b['order'], mb_strtolower($s['objects'][$b['id']]['name'])]);
         return $out;
+    }
+
+    /** Art der zentralen Technik nach Namen von Modul und Instanz, '' = unbekannt. */
+    public static function centralKind(string $name): string
+    {
+        foreach (self::CENTRAL as [$re, $kind]) {
+            if (preg_match($re, $name)) {
+                return $kind;
+            }
+        }
+        return '';
     }
 
     /**
