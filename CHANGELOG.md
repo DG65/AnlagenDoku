@@ -1,6 +1,8 @@
 # Änderungen
 
-## 0.2.0 (25.12.2026)
+## 0.2.0 (26.12.2026)
+
+Erste veröffentlichte Fassung (Beta).
 
 - Neuer Leistungsnachweis: Unter „Bestellter Umfang“ ankreuzen, was bestellt war. Das Modul zählt je Raum, was es in der Anlage findet, und stellt beides gegenüber: umgesetzt, weniger gefunden, nicht gefunden, zusätzlich. Dazu eine Seite für Einweisung, Restarbeiten und Unterschriften. Je Raum eine Zeile, jedes Gerät zählt einmal mit seiner wichtigsten Funktion.
 - Der Katalog beginnt mit der Infrastruktur: Rechner, Einrichtung auf vorhandenem Rechner, Lizenzen, Gateways, Netzwerk, Datensicherung. Betriebssystem, Symcon-Version, Lizenzumfang und die Gateways mit ihrer Gerätezahl stehen im Aufmaß.

@@ -19,7 +19,9 @@ Erzeugt auf Knopfdruck eine Übergabedokumentation der Symcon-Installation:
 
 Die Dokumente sind eigenständige HTML-Dateien. Betreiber-Doku und Leistungsnachweis entstehen zusätzlich als PDF (abschaltbar), die übrigen lassen sich im Browser über „Drucken / als PDF speichern“ ausgeben. Formular und Dokumente erscheinen in der Sprache der Symcon-Konsole, Deutsch oder Englisch.
 
-Stand: v0.2.0, siehe [CHANGELOG.md](CHANGELOG.md). Noch nicht veröffentlicht. Hintergrund und offene Fragen: [KONZEPT.md](KONZEPT.md).
+Stand: v0.2.0, siehe [CHANGELOG.md](CHANGELOG.md). Hintergrund und offene Fragen: [KONZEPT.md](KONZEPT.md).
+
+**Beta:** Im Module Store nach dem genauen Namen „DG65-Toolkit Anlagendoku“ suchen, nur dann wird die Beta angezeigt. Erprobt ist das Modul bisher unter Symcon 10.0.
 
 ## Erste Schritte
 

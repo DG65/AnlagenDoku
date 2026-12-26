@@ -4,20 +4,29 @@ declare(strict_types=1);
 
 /**
  * Feste Bereiche des Formulars nach der gemeinsamen Regel aller DG65-Module (SUITE.md, „Einheitliche Formular-Optik“):
- * Wozu, Dokumentation und Hilfe, Fachbereiche mit wählbarem Aufbau, Über dieses Modul.
+ * Wozu, Neuigkeiten, Dokumentation und Hilfe, Fachbereiche mit wählbarem Aufbau, Über dieses Modul.
  *
  * Feste Texte bleiben englisch, die Konsole übersetzt sie selbst über locale.json. Nur Texte mit eingesetzten Werten
  * und Listenzellen laufen durch ADOK_Text::t().
  *
- * „Neu bis Version …“ kommt erst mit der ersten Veröffentlichung dazu. „Feedback im Symcon-Forum“ ist fertig und
- * erscheint, sobald FORUM_URL im Modul gesetzt ist: ohne Thread kein Hinweis.
+ * „Feedback im Symcon-Forum“ ist fertig und erscheint, sobald FORUM_URL im Modul gesetzt ist: ohne Thread kein Hinweis.
  */
 trait ADOK_FormPanels
 {
+    /** Neuigkeiten je Version, beginnend mit der ersten veröffentlichten, neueste zuletzt */
+    private static array $news = [
+        '0.2.0' => [
+            '• First published version: technical manual, operator manual, service record and change report.',
+            '• The operator manual describes the installation room by room and also contains weak batteries, a maintenance plan and expiring licenses.',
+            '• The service record compares what was ordered with what is found in the installation, without prices.',
+        ],
+    ];
+
     protected function registerPanels(): void
     {
         $this->RegisterAttributeBoolean('PurposeIntroGone', false);
         $this->RegisterAttributeBoolean('ForumHintGone', false);
+        $this->RegisterAttributeString('SeenNews', ''); // zuletzt bestätigte Version
         $this->RegisterAttributeString('FormLayoutResetOf', ''); // Prüfsumme des Aufbaus, der nach „Auf Standard“ nicht mehr gilt
         $this->RegisterPropertyString('FormLayout', '[]');
     }
@@ -26,6 +35,20 @@ trait ADOK_FormPanels
     {
         $this->WriteAttributeBoolean('PurposeIntroGone', true);
         $this->UpdateFormField('PurposeIntroPanel', 'visible', false);
+    }
+
+    public function AckNews(): void
+    {
+        $this->WriteAttributeString('SeenNews', (string) preg_replace('/-.*$/', '', (string) ($this->library()['Version'] ?? array_key_last(self::$news))));
+        $this->UpdateFormField('NewsPanel', 'visible', false);
+    }
+
+    /** Zeigt die letzten drei Versionen mit Neuigkeiten noch einmal. */
+    public function ShowNews(): void
+    {
+        $versions = array_keys(self::$news);
+        $this->WriteAttributeString('SeenNews', (string) ($versions[count($versions) - 4] ?? ''));
+        $this->ReloadForm();
     }
 
     public function AckForumHint(): void
@@ -55,6 +78,24 @@ trait ADOK_FormPanels
         ]];
     }
 
+    private function newsPanel(): ?array
+    {
+        $seen = (string) $this->ReadAttributeString('SeenNews');
+        $new = array_filter(self::$news, fn ($version) => $seen === '' || version_compare((string) $version, $seen, '>'), ARRAY_FILTER_USE_KEY);
+        if (!$new) {
+            return null;
+        }
+        $items = [];
+        foreach (array_reverse($new, true) as $version => $lines) {
+            $items[] = ['type' => 'Label', 'bold' => true, 'caption' => ADOK_Text::t('Version %s', (string) $version)];
+            foreach ($lines as $line) {
+                $items[] = ['type' => 'Label', 'caption' => $line];
+            }
+        }
+        $items[] = ['type' => 'Button', 'caption' => 'Got it – don\'t show again', 'onClick' => 'ADOK_AckNews($id);'];
+        return ['type' => 'ExpansionPanel', 'name' => 'NewsPanel', 'expanded' => true, 'caption' => ADOK_Text::t('🆕  New up to version %s', (string) array_key_last($new)), 'items' => $items];
+    }
+
     private function docPanel(): array
     {
         $library = $this->library();
@@ -65,6 +106,7 @@ trait ADOK_FormPanels
             ['type' => 'Label', 'caption' => 'Credentials are removed while reading. Please look through the technical manual once before passing it on.'],
             ['type' => 'Label', 'caption' => 'If a device is recognized as a socket, it only switches the power. The module recognizes this by its own power and energy measurement or by the name.'],
             ['type' => 'Button', 'caption' => 'To the documentation', 'onClick' => "echo '" . self::REPO_URL . "/blob/main/README.md';", 'link' => true],
+            ['type' => 'Button', 'caption' => '🆕  Show news again', 'onClick' => 'ADOK_ShowNews($id);'],
         ]];
     }
 

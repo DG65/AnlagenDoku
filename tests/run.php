@@ -997,7 +997,7 @@ $walk = function (array $items) use (&$walk): array {
 };
 $subject = ['PanelCompany', 'PanelPlant', 'PanelOrder', 'PanelOperator', 'PanelTerms', 'PanelMaintenance', 'PanelParts', 'PanelScope', 'PanelSecrets', 'PanelOutput'];
 $f = $form();
-check($panels($f) === array_merge(['PurposeIntroPanel', 'DocPanel'], $subject, ['LayoutPanel', '🧡  About this module']), 'Formular: Reihenfolge der Bereiche');
+check($panels($f) === array_merge(['PurposeIntroPanel', 'NewsPanel', 'DocPanel'], $subject, ['LayoutPanel', '🧡  About this module']), 'Formular: Reihenfolge der Bereiche');
 $url = (new ReflectionClassConstant('AnlagenDoku', 'FORUM_URL'))->getValue();
 check(($panel($f, 'ForumHintPanel') !== []) === ($url !== ''), 'Formular: Feedback nur mit Forum-Thread');
 check(count($panel($f, 'LayoutPanel')['items'][2]['values']) === count($subject), 'Aufbau: alle Fachbereiche in der Liste');
@@ -1018,7 +1018,13 @@ $mf->AckForumHint();
 check($panel(json_decode($mf->GetConfigurationForm(), true), 'ForumHintPanel') === [], 'Feedback: bleibt nach „Verstanden“ weg');
 
 $m->AckPurposeIntro();
-check($panels($form())[0] === 'DocPanel' && in_array(['PurposeIntroPanel', 'visible', false], $m->formUpdates, true), 'Formular: „Wozu“ bleibt nach „Verstanden“ weg');
+check($panels($form())[0] === 'NewsPanel' && in_array(['PurposeIntroPanel', 'visible', false], $m->formUpdates, true), 'Formular: „Wozu“ bleibt nach „Verstanden“ weg');
+check(strpos((string) json_encode($form('de'), JSON_UNESCAPED_UNICODE), 'Neu bis Version 0.2.0') !== false, 'Formular: Neuigkeiten nennen die Version');
+$m->AckNews();
+check($panels($form())[0] === 'DocPanel' && in_array(['NewsPanel', 'visible', false], $m->formUpdates, true), 'Formular: Neuigkeiten bleiben nach „Verstanden“ weg');
+$m->ShowNews();
+check($panels($form())[0] === 'NewsPanel', 'Formular: Neuigkeiten lassen sich erneut anzeigen');
+$m->AckNews();
 
 // Aufbau
 $layout = [['Key' => 'PanelOutput', 'Pos' => 1, 'Opened' => true], ['Key' => 'PanelCompany', 'Pos' => 1, 'Closed' => true, 'Opened' => true], ['Key' => 'PanelScope', 'Hidden' => true, 'Closed' => true, 'Pos' => 5], ['Key' => 'Gibtsnicht'], 'kaputt'];

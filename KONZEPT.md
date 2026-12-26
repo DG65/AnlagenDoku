@@ -45,7 +45,7 @@ Lücken gegenüber unserem Ziel:
 
 ### Module Store
 
-Geprüft über die Liste „Module A–Z“ auf symcon.de (A bis W gelesen, Rest X–Z nicht einsehbar). Dort fand sich kein Modul, das die Installation als Ganzes dokumentiert. Nachtrag 25.12.2026: Im Beta-Kanal gibt es „Symdoc“ mit PDF-Ausgabe, es steht nicht in der Webliste. Thematisch benachbart:
+Geprüft über die Liste „Module A–Z“ auf symcon.de (A bis W gelesen, Rest X–Z nicht einsehbar). Im Beta-Kanal gibt es „Symdoc“ mit PDF-Ausgabe, es steht nicht in der Webliste. Thematisch benachbart:
 
 - **Homematic Inventory Module** (bumaas): HTML-Übersicht, aber nur Homematic-Geräte einer CCU.
 - **Symcon Integrity-Check** (Ch. Damsky): findet Inkonsistenzen (fehlende Objekte/Skripte), keine Dokumentation.
@@ -207,7 +207,7 @@ Nur `Collector.php` und `module.php` rufen Symcon-Funktionen auf. Filter, Auswer
 ## 9. Offene Fragen
 
 1. **Symcon-Version**: Mindestversion? Angenommen ist 7.0. Ab 8.x gibt es Variablen-Darstellungen statt Profile, die sind noch nicht ausgewertet.
-2. **Bibliothek**: eigenes Repo (jetzt so) oder als Modul in eine bestehende DG65-Toolkit-Bibliothek? GUIDs und Präfix `ADOK` sind vorläufig.
+2. **Bibliothek**: eigenes Repo (jetzt so) oder als Modul in eine bestehende DG65-Toolkit-Bibliothek? Entschieden: eigenes Repo, GUIDs und Präfix `ADOK` sind fest.
 3. **Benutzernamen**: Standard „maskiert“ richtig, oder sollen sie in der Technik-Doku sichtbar sein?
 4. **IP-Adressen in der Technik-Doku**: entschieden. Adressen im Heimnetz sichtbar, öffentliche nur mit „Öffentliche Adressen anzeigen“. In der Betreiber-Doku keine.
 5. **Skriptinhalt**: ganz weglassen (jetzt so) oder optional mit Zeilenmaskierung?
@@ -224,11 +224,11 @@ Nur `Collector.php` und `module.php` rufen Symcon-Funktionen auf. Filter, Auswer
 | Paket | Stand | Rest |
 |---|---|---|
 | Gerüst, Filter, Collector, Renderer, Vergleich, Tests mit Beispieldaten | v0.1 in diesem Repo | – |
-| Test an echter Installation (Medien-Ablage, Archivfelder, Laufzeit, Formulare fremder Module) | offen | 0,5–1 Tag |
+| Test an echter Installation (Medien-Ablage, Archivfelder, Laufzeit, Formulare fremder Module) | an einer Anlage mit rund 7.700 Objekten erprobt | weitere, kleinere Anlagen |
 | Formular nach DG65-Konvention, Deutsch und Englisch | umgesetzt (0.2.0) | – |
 | Variablen-Darstellungen (8.x), Wochenplan im Detail | offen | 1–2 Tage |
 | PDF der Betreiber-Doku | umgesetzt | Lauf an echter Installation |
-| Store-Einreichung (Doku, Screenshots, Lokalisierung, Review) | offen | 1 Tag |
+| Store-Einreichung | Beta 0.2.0 (26.12.2026) | Rückmeldungen, danach Stable |
 
 ## Quellen
 

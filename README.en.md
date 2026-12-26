@@ -19,7 +19,9 @@ Creates handover documentation of the Symcon installation at the push of a butto
 
 The documents are self-contained HTML files. The operator manual and the service record are also created as PDF (can be switched off), the others can be saved from the browser via “Print / save as PDF”. Form and documents appear in the language of the Symcon console, German or English.
 
-Status: v0.2.0, see [CHANGELOG.md](CHANGELOG.md) (German). Not published yet.
+Status: v0.2.0, see [CHANGELOG.md](CHANGELOG.md) (German).
+
+**Beta:** Search the Module Store for the exact name “DG65-Toolkit Anlagendoku”, otherwise the beta is not shown. So far the module has been tested with Symcon 10.0.
 
 ## First steps
 

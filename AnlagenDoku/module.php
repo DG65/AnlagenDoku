@@ -24,7 +24,7 @@ class AnlagenDoku extends IPSModule
 
     private const LIBRARY_GUID = '{0EDBCDCD-E192-4E33-A2C9-6E0DCD47FF1D}';
     private const REPO_URL = 'https://github.com/DG65/AnlagenDoku';
-    /** Leer bis zur Veröffentlichung. Ist der Forum-Thread eingetragen, erscheint der Feedback-Hinweis im Formular. */
+    /** Leer, solange es keinen Forum-Thread gibt. Ist der Forum-Thread eingetragen, erscheint der Feedback-Hinweis im Formular. */
     private const FORUM_URL = '';
     private const MEDIA_DOCUMENT = 5;
     private const MODULE_GUID = '{5BC93252-CA15-4BEA-B3C4-9490AF90BAB5}';
@@ -86,7 +86,7 @@ class AnlagenDoku extends IPSModule
         $this->useTexts();
         $form = json_decode((string) file_get_contents(__DIR__ . '/form.json'), true);
         $form['elements'] = array_values(array_filter(array_merge(
-            [$this->purposePanel(), $this->docPanel()],
+            [$this->purposePanel(), $this->newsPanel(), $this->docPanel()],
             $this->arrangePanels($form['elements']),
             [$this->forumPanel(), $this->licensePanel()]
         )));
