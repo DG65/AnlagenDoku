@@ -16,6 +16,8 @@ class ADOK_Pdf
     private const TOP = 46.0;
     private const BOTTOM = 56.0;
     private const PAD = 4.0;
+    /** Bis zu diesem Anteil der Seite bleibt eine Gruppe zusammen, sonst entstünden große Lücken */
+    private const KEEP = 0.4;
 
     private const INK = '0.11 0.14 0.19';
     private const MUTE = '0.36 0.41 0.46';
@@ -136,6 +138,27 @@ class ADOK_Pdf
         $this->y += 4;
     }
 
+    /**
+     * Zusammengehöriges (Überschrift, Text, kurze Tabelle) nicht auf zwei Seiten verteilen: Passt es nicht mehr auf die
+     * Seite, beginnt es auf der nächsten. Größere Gruppen laufen normal weiter.
+     */
+    public function keep(callable $draw): void
+    {
+        $before = [$this->pages, $this->y, $this->outline];
+        $draw();
+        if (count($this->pages) === count($before[0])) {
+            return;
+        }
+        $flow = [$this->pages, $this->y, $this->outline];
+        [$this->pages, $this->y, $this->outline] = $before;
+        $this->newPage();
+        $page = count($this->pages);
+        $draw();
+        if (count($this->pages) > $page || $this->y - self::TOP > self::KEEP * ($this->limit() - self::TOP)) {
+            [$this->pages, $this->y, $this->outline] = $flow;
+        }
+    }
+
     /** Zweispaltige Übersicht. @param array<int, array{0:string, 1:string}> $rows */
     public function keyValues(array $rows): void
     {
@@ -192,8 +215,18 @@ class ADOK_Pdf
         $headH = $headCells ? $height($headCells) : 0.0;
         $maxLines = max(1, (int) floor((self::H - self::TOP - self::BOTTOM - $headH - 2 * self::PAD) / $lh));
         $first = true;
-        foreach ($rows as $row) {
+        $rows = array_values($rows);
+        foreach ($rows as $n => $row) {
             $rest = $prepare($row, false);
+            // Die letzte Zeile nicht allein auf eine neue Seite setzen
+            if ($n > 0 && $n === count($rows) - 2) {
+                $h = $height($rest);
+                $both = $h + $height($prepare($rows[$n + 1], false));
+                if ($this->y + $h <= $this->limit() && $this->y + $both > $this->limit() && $both + $headH <= $this->limit() - self::TOP) {
+                    $this->newPage();
+                    $first = true;
+                }
+            }
             do {
                 // Zeilen, die höher als eine Seite sind, auf mehrere Seiten verteilen
                 $part = $rest;

@@ -440,14 +440,27 @@ class ADOK_Renderer
             if (!empty($section[2])) {
                 $pdf->pageBreak();
             }
-            $pdf->heading(($n + 1) . '  ' . $head);
+            // Überschrift und Text bleiben bei der Tabelle, zu der sie gehören
+            $groups = [[['t' => 'section', 'text' => ($n + 1) . '  ' . $head]]];
             foreach ($blocks as $x) {
-                switch ($x['t']) {
-                    case 'p': $pdf->paragraph($x['text']); break;
-                    case 'h': $pdf->heading($x['text'], 3); break;
-                    case 'kv': $pdf->keyValues($x['rows']); break;
-                    case 'table': $pdf->table($x['head'], $x['rows'], $x['w']); break;
+                $last = count($groups) - 1;
+                $groups[$last][] = $x;
+                if (in_array($x['t'], ['kv', 'table'], true)) {
+                    $groups[] = [];
                 }
+            }
+            foreach (array_filter($groups) as $group) {
+                $pdf->keep(function () use ($pdf, $group): void {
+                    foreach ($group as $x) {
+                        switch ($x['t']) {
+                            case 'section': $pdf->heading($x['text']); break;
+                            case 'p': $pdf->paragraph($x['text']); break;
+                            case 'h': $pdf->heading($x['text'], 3); break;
+                            case 'kv': $pdf->keyValues($x['rows']); break;
+                            case 'table': $pdf->table($x['head'], $x['rows'], $x['w']); break;
+                        }
+                    }
+                });
             }
         }
         return $pdf->output();
@@ -632,7 +645,7 @@ class ADOK_Renderer
         return array_merge(
             [['t' => 'p', 'text' => ADOK_Text::t('Some licenses and services are limited in time. This table shows until when they are valid, who takes care of the renewal and what is missing afterwards.')]],
             $urgent ? [['t' => 'p', 'text' => ADOK_Text::t('Please note:') . ' ' . implode(' ', $urgent)]] : [],
-            [['t' => 'table', 'w' => [20, 15, 14, 14, 14, 23], 'rows' => $rows,
+            [['t' => 'table', 'w' => [19, 12, 14, 12, 13, 30], 'rows' => $rows,
                 'head' => [ADOK_Text::t('License or service'), ADOK_Text::t('Provider'), ADOK_Text::t('Licensee'), ADOK_Text::t('Valid until'), ADOK_Text::t('Renewal by'), ADOK_Text::t('After expiry')]]]
         );
     }

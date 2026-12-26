@@ -8,6 +8,7 @@
 - Der Katalog zählt Symcon-Visualisierungen und IPSView-Ansichten und kennt die IPSView-Lizenz als eigene Position. Entwürfe und Tests lassen sich unter „Visualisierungen und Ansichten“ abwählen.
 - Eine Wärmepumpe, die über zwei Module eingebunden ist, zählt einmal. Ein Stromspeicher zählt auch dann, wenn nur der Wechselrichter seine Werte liefert.
 - Der Schalter „Zusätzlich PDF-Dateien erzeugen“ gilt für Betreiber-Doku und Leistungsnachweis.
+- PDF: Kurze Tabellen bleiben mit ihrer Überschrift auf einer Seite, die letzte Zeile einer langen Tabelle steht nicht mehr allein.
 - Name „DG65-Toolkit Anlagendoku“, Lizenz PolyForm Noncommercial 1.0.0.
 - Formular nach der gemeinsamen Regel der DG65-Module: Wozu, Dokumentation & Hilfe, wählbarer Aufbau, Über dieses Modul. Kurze Beschriftungen, die Erklärung steht darunter.
 - Statuszeilen zeigen, woher die Räume kommen, wann zuletzt eine Doku erzeugt wurde und ob ein Übergabestand gespeichert ist. Während eines Laufs erscheint eine Fortschrittsanzeige.

@@ -18,11 +18,11 @@ require __DIR__ . '/../AnlagenDoku/module.php';
 ADOK_Text::use('adok_german');
 
 $fail = 0;
-$n = 0;
+$checks = 0;
 function check(bool $ok, string $what): void
 {
-    global $fail, $n;
-    $n++;
+    global $fail, $checks;
+    $checks++;
     if (!$ok) {
         $fail++;
         echo "FEHLER: $what\n";
@@ -308,6 +308,36 @@ check(strpos($tx, 'Kapitel (1) \\ Test') !== false, 'PDF: Klammern und Rückstri
 check(strpos($tx, 'Zerlegt: Über 5 °C -> 6 €, Delta T, „?“') !== false, 'PDF: Sonderzeichen ersetzt');
 check(substr_count($tx, 'Kopf') === preg_match_all('#/Type/Page/#', $out), 'PDF: Tabellenkopf auf jeder Seite');
 check(substr_count(str_replace("\n", '', $tx), 'Endlos') >= 2900, 'PDF: überlange Zelle vollständig umbrochen');
+// Seitenumbruch: Text je Seite
+$pdfPages = function (string $pdf) use ($pdfText): array {
+    $pages = preg_split('/^Seite \d+ \/ \d+$/mu', $pdfText($pdf)) ?: [];
+    return array_values(array_filter(array_map('trim', $pages), fn ($t) => $t !== ''));
+};
+$short = function (int $lead, int $rows, bool $keep) use ($pdfPages): array {
+    $p = new ADOK_Pdf('T', 'Fuss', 0, 'Seite');
+    for ($i = 0; $i < $lead; $i++) {
+        $p->paragraph('Vorlauf');
+    }
+    $draw = function () use ($p, $rows): void {
+        $p->heading('Gruppe');
+        $p->table(['Kopf', 'B'], array_map(fn ($i) => ["Eintrag$i.", 'x'], range(1, $rows)), [1, 1]);
+    };
+    $keep ? $p->keep($draw) : $draw();
+    $out = $p->output();
+    return [$pdfPages($out), substr_count($out, '/Dest[')];
+};
+$splits = 0;
+for ($lead = 20; $lead <= 42; $lead++) {
+    [$pages, $marks] = $short($lead, 5, true);
+    $with = array_values(array_filter($pages, fn ($t) => strpos($t, 'Eintrag') !== false));
+    check(count($with) === 1 && strpos($with[0], 'Gruppe') !== false && substr_count(implode($pages), 'Eintrag') === 5 && substr_count(implode($pages), 'Vorlauf') === $lead && $marks === 1, "PDF: kurze Tabelle bleibt bei der Überschrift (Vorlauf $lead)");
+    $splits += count(array_filter($short($lead, 5, false)[0], fn ($t) => strpos($t, 'Eintrag') !== false)) > 1 ? 1 : 0;
+    [$pages] = $short($lead, 45, true);
+    $tail = substr_count((string) end($pages), 'Eintrag');
+    check(count($pages) < 2 || $tail >= 2, "PDF: letzte Zeile nicht allein (Vorlauf $lead, $tail)");
+    check(substr_count(implode($pages), 'Eintrag') === 45 && strpos($pages[0], 'Eintrag1.') !== false || $lead > 35, "PDF: lange Tabelle beginnt sofort (Vorlauf $lead)");
+}
+check($splits > 0, 'PDF: ohne Zusammenhalten würde geteilt');
 if (function_exists('imagecreatetruecolor')) {
     $img = imagecreatetruecolor(40, 20);
     foreach (['png' => 'imagepng', 'jpeg' => 'imagejpeg'] as $kind => $fn) {
@@ -946,6 +976,10 @@ foreach (['BetreiberDoku', 'Leistungsnachweis'] as $ident) {
     check(strpos($html, '08.12.2029') !== false && strpos($html, 'verlängert sich selbst') !== false && strpos($html, '€') === false, $ident . ': Symcon-Datum, Verlängerung, keine Preise');
     noCanary($html, $ident . ' mit Laufzeiten');
 }
+foreach (['BetreiberPdf', 'LeistungsnachweisPdf'] as $ident) {
+    $lines = explode("\n", $pdfText($doc($ident)));
+    check(!array_diff(['Lizenz oder Dienst', 'Anbieter', 'Lizenznehmer', 'Gültig bis', 'Nach Ablauf', 'IPSView-Subskription', '08.12.2029'], $lines), $ident . ': Lizenztabelle ohne getrennte Wörter');
+}
 check(strpos($doc('Leistungsnachweis'), 'Tablet Flur</td>') !== false, 'Leistungsnachweis: Ansichten mit Namen');
 $rows = $list()['values'];
 check($rows[1]['Expires'] === ADOK_Terms::date(strtotime('+60 days')) && array_column($rows, 'deletable') === [false, false, true] && $rows[2]['Name'] === 'Alarm-SIM', 'Formular: IPSView-Datum nach dem Lauf, erkannte Zeilen fest');
@@ -966,5 +1000,5 @@ check(array_values(array_filter($panel($form('de'), 'PanelOrder')['items'], fn (
 $m->setProps(['Views' => 'kein JSON']);
 check(count($views()) === 2, 'Formular: Ansichten bei unlesbarer Einstellung');
 
-echo $fail === 0 ? "OK: $n Prüfungen bestanden\n" : "$fail von $n Prüfungen fehlgeschlagen\n";
+echo $fail === 0 ? "OK: $checks Prüfungen bestanden\n" : "$fail von $checks Prüfungen fehlgeschlagen\n";
 exit($fail === 0 ? 0 : 1);
