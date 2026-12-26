@@ -525,9 +525,9 @@ class ADOK_Renderer
 
         if ($key) {
             $rows = [];
-            foreach ($key as $k) {
+            foreach ($found ? $this->centralDevices($key) : $key as $k) {
                 $dev = ADOK_Rooms::deviceOf($s, $k['id']);
-                $rows[] = [ADOK_Rooms::clean($this->longName($k['id'])), trim($k['text']) !== '' ? trim($k['text']) : '–', $dev > 0 ? $this->plainStatus($s['instances'][$dev]['status']) : '–'];
+                $rows[] = [$k['label'] ?? ADOK_Rooms::clean($this->longName($k['id'])), trim($k['text']) !== '' ? trim($k['text']) : '–', $dev > 0 ? $this->plainStatus($s['instances'][$dev]['status']) : '–'];
             }
             $sec[] = [ADOK_Text::t('Central equipment'), array_merge(
                 $found ? [['t' => 'p', 'text' => ADOK_Text::t('These devices were recognized by their names.')]] : [],
@@ -740,10 +740,47 @@ class ADOK_Renderer
         ];
     }
 
+    /**
+     * Erkannte zentrale Technik wie im Leistungsnachweis: Wärmepumpe über zwei Module einmal, Speicher am Wechselrichter mit eigener Zeile.
+     *
+     * @param array $key aus ADOK_Guide::central()
+     * @return array wie $key, dazu label
+     */
+    private function centralDevices(array $key): array
+    {
+        $names = [];
+        foreach ($key as $k) {
+            $names[$k['kind']][$k['id']] = ADOK_Rooms::clean($this->name($k['id'])) ?: ADOK_Text::t('without name');
+        }
+        $pumps = ADOK_Survey::mergeHeatPumps($this->s, $names['Heat pump'] ?? []);
+        $storages = isset($names['Battery storage']) ? [] : ADOK_Survey::storages($this->s, $names['Inverter'] ?? []);
+        $out = [];
+        $add = function () use (&$out, &$storages): void {
+            foreach ($storages as $id => $at) {
+                $out[] = ['id' => $id, 'label' => ADOK_Text::t('Battery storage') . ' (' . $at . ')', 'text' => ADOK_Text::t('Battery storage') . ', ' . ADOK_Text::t('stores electricity for later')];
+            }
+            $storages = [];
+        };
+        foreach ($key as $k) {
+            if ($k['kind'] !== 'Inverter') {
+                $add(); // gleich nach den Wechselrichtern
+            }
+            if ($k['kind'] === 'Heat pump' && !isset($pumps[$k['id']])) {
+                continue;
+            }
+            $out[] = ['label' => $pumps[$k['id']] ?? $names[$k['kind']][$k['id']]] + $k;
+        }
+        $add();
+        return $out;
+    }
+
+    /** Schwache und lange stumme Geräte einzeln, alle übrigen in einem Satz. */
     private function batteryBlocks(array $plan): array
     {
-        $list = ADOK_Guide::batteries($this->s);
-        if (!$list) {
+        $all = ADOK_Guide::batteries($this->s, $replaced);
+        $list = array_values(array_filter($all, fn ($b) => $b['low'] || $b['silent']));
+        $fine = array_values(array_filter($all, fn ($b) => !$b['low'] && !$b['silent']));
+        if (!$all) {
             return [];
         }
         $where = [];
@@ -754,19 +791,32 @@ class ADOK_Renderer
         }
         $rows = [];
         foreach (array_slice($list, 0, self::MAX_BATTERIES) as $b) {
-            $state = $b['level'] !== null ? $b['level'] . ' %' : ($b['low'] ? '' : ADOK_Text::t('OK'));
+            $state = $b['level'] !== null ? $b['level'] . ' %' : '';
             $rows[] = [
                 ADOK_Rooms::clean($this->name($b['id'])) ?: ADOK_Text::t('without name'),
                 implode(', ', $where[$b['id']] ?? []) ?: '–',
-                $b['silent'] ? ADOK_Text::t('no message since %s', $this->d($b['silent'])) : ($b['low'] ? ['text' => $state !== '' ? ADOK_Text::t('low (%s)', $state) : ADOK_Text::t('low'), 'err' => true] : $state),
+                $b['silent'] ? ADOK_Text::t('no message since %s', $this->d($b['silent'])) : ['text' => $state !== '' ? ADOK_Text::t('low (%s)', $state) : ADOK_Text::t('low'), 'err' => true],
             ];
         }
-        $out = [
-            ['t' => 'p', 'text' => ADOK_Text::t('Battery levels as of %s, lowest first. The system itself shows the current level.', $this->d($this->s['meta']['created']))],
-            ['t' => 'table', 'head' => [ADOK_Text::t('Device'), ADOK_Text::t('Room'), ADOK_Text::t('Battery')], 'rows' => $rows, 'w' => [45, 33, 22]],
-        ];
+        $date = $this->d($this->s['meta']['created']);
+        $out = [['t' => 'p', 'text' => $rows
+            ? ADOK_Text::t('Listed are devices with a low battery and devices that have not reported for a long time, as of %s. The system itself shows the current level.', $date)
+            : ADOK_Text::t('Battery levels as of %s. The system itself shows the current level.', $date)]];
+        if ($rows) {
+            $out[] = ['t' => 'table', 'head' => [ADOK_Text::t('Device'), ADOK_Text::t('Room'), ADOK_Text::t('Battery')], 'rows' => $rows, 'w' => [40, 28, 32]];
+        }
         if (count($list) > count($rows)) {
             $out[] = ['t' => 'p', 'text' => ADOK_Text::t('%d more devices with a battery are listed in the technical manual.', count($list) - count($rows))];
+        }
+        if ($fine) {
+            $text = $rows ? ADOK_Text::t('Other devices with a battery: %d, none of them low.', count($fine)) : ADOK_Text::t('Devices with a battery: %d, none of them low.', count($fine));
+            if ($fine[0]['level'] !== null) { // nach Stand sortiert, ohne Prozentwert zuletzt
+                $text .= ' ' . ADOK_Text::t('Lowest level: %d %% (%s).', $fine[0]['level'], ADOK_Rooms::clean($this->name($fine[0]['id'])) ?: ADOK_Text::t('without name'));
+            }
+            $out[] = ['t' => 'p', 'text' => $text];
+        }
+        if ($replaced) {
+            $out[] = ['t' => 'p', 'text' => ADOK_Text::t('Not listed: silent devices whose namesake still reports via another module: %d. They are in the technical manual.', $replaced)];
         }
         return $out;
     }
@@ -890,6 +940,14 @@ class ADOK_Renderer
             // Objekt-IDs im Namen, z. B. „bei Änderung Markise (46492)“, sagen dem Betreiber nichts
             $name = trim((string) preg_replace_callback('/\s*[(#]?\b(\d{5})\b\)?/', fn ($m) => isset($this->s['objects'][(int) $m[1]]) ? '' : $m[0], ADOK_Rooms::clean($this->name($id))));
             $affects = $target > 0 && isset($this->s['objects'][$target]) ? $say($target) : '';
+            $above = $this->s['objects'][$this->s['objects'][$target]['parent'] ?? 0] ?? null;
+            if ($affects !== '' && $this->s['objects'][$target]['type'] === 3 && $above && in_array($above['type'], [1, 2], true)) {
+                $affects = ADOK_Rooms::clean($above['name']) . ' – ' . $affects; // „Aktionsskript“ allein sagt nichts
+            }
+            if ($name === '' && $target > 0) {
+                $subject = $label[$target] ?? $this->holder($target);
+                $name = $subject === '' ? '' : ($e['type'] === 2 ? ADOK_Text::t('%s, weekly schedule', $subject) : ($e['type'] === 1 ? ADOK_Text::t('%s, fixed time', $subject) : ADOK_Text::t('%s, automatic', $subject)));
+            }
             $when = ADOK_Analyzer::describeEvent(['scheduleActions' => $plans($e['scheduleActions'])] + $e, fn ($x) => ADOK_Text::t('“%s”', $say($x)));
             $busy = false;
             $times = $e['type'] === 2 ? ADOK_Guide::schedule($e, $busy) : '';
@@ -922,6 +980,19 @@ class ADOK_Renderer
                 : ADOK_Text::t('%d more automations run in the background, for example regular queries. Details are in the technical manual.', $rest)];
         }
         return $out;
+    }
+
+    /** Wozu ein Objekt gehört: Gerät oder oberstes Skript bzw. oberste Variable, ohne die Kategorien darüber. */
+    private function holder(int $id): string
+    {
+        for ($guard = 0; $guard < 50 && ($this->s['objects'][$id]['type'] ?? 0) > 1; $guard++) {
+            $up = (int) $this->s['objects'][$id]['parent'];
+            if (!in_array($this->s['objects'][$up]['type'] ?? 0, [1, 2, 3], true)) {
+                break;
+            }
+            $id = $up;
+        }
+        return isset($this->s['objects'][$id]) ? ADOK_Rooms::clean($this->name($id)) : '';
     }
 
     /** @return string|array{text:string, err:bool} */

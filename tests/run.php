@@ -424,7 +424,7 @@ foreach (['Derzeit gestört', 'Speichert Solarstrom', 'Sensor Bad', 'In den meis
 }
 check(strpos($bt, 'Unnamed') === false && strpos($bt, 'Leistung abfragen') === false && !preg_match('/\b\d{5}\b/', str_replace('12345', '', $bt)), 'Betreiber nach Räumen: keine Platzhalter, Abfragen, IDs');
 
-foreach (['Wenn etwas nicht funktioniert', 'ein- und ausschalten', 'misst die Temperatur', 'Geräte mit Batterie', '85 %', 'schwach'] as $needle) {
+foreach (['Wenn etwas nicht funktioniert', 'ein- und ausschalten', 'misst die Temperatur', 'Geräte mit Batterie', 'schwach', 'Weitere Geräte mit Batterie: 2, keine davon schwach. Niedrigster Stand: 40 % (Sensor Hauswirtschaftsraum).'] as $needle) {
     check(strpos($bt, $needle) !== false, "Betreiber ausführlich: enthält „{$needle}“");
 }
 $bat = ADOK_Guide::batteries($rs);
@@ -435,6 +435,26 @@ $old['instances'][24113]['battery']['level'] = 13;
 $b2 = ADOK_Guide::batteries($old);
 check(array_column($b2, 'id') === [24113, 24111, 24112] && $b2[0]['low'] && $b2[2]['silent'] > 0, 'Batterien: niedriger Stand gilt als schwach, lange stumme zuletzt');
 check(strpos((new ADOK_Renderer($old, [], ['rooms' => $rooms]))->renderBetreiber(), 'keine Meldung seit') !== false, 'Batterien: Hinweis bei fehlender Meldung');
+check(strpos($bt, '85 %') === false && strpos($bt, 'Nicht aufgeführt sind stumme') === false, 'Batterien: volle Geräte nicht einzeln');
+$plain = fn (array $s) => html_entity_decode(strip_tags(str_replace('<', ' <', (new ADOK_Renderer($s, [], ['rooms' => $rooms]))->renderBetreiber())));
+$good = $rs;
+$good['instances'][24112]['battery'] = ['level' => 90, 'time' => $rs['meta']['created']];
+check(strpos($plain($good), 'Geräte mit Batterie: 3, keine davon schwach. Niedrigster Stand: 40 % (Sensor Hauswirtschaftsraum).') !== false && strpos($plain($good), 'Weitere Geräte mit Batterie') === false, 'Batterien: ohne schwache nur ein Satz');
+// Stumme Doppelte: nur weglassen, wenn dasselbe Gerät über ein anderes Modul noch meldet
+$twin = $old;
+$twin['objects'][24112]['name'] = $twin['objects'][24111]['name'];
+$ids = array_column(ADOK_Guide::batteries($twin, $gone), 'id');
+check($ids === [24113, 24111, 24112] && $gone === 0, 'Batterien: Namensvetter desselben Moduls bleibt stehen');
+$twin['instances'][24112]['moduleName'] = 'Altes Modul';
+$ids = array_column(ADOK_Guide::batteries($twin, $gone), 'id');
+check($ids === [24113, 24111] && $gone === 1 && strpos($plain($twin), 'noch meldet: 1.') !== false, 'Batterien: alte Einbindung entfällt und wird erwähnt');
+$twin['instances'][24111]['battery']['time'] = $rs['meta']['created'] - 200 * 86400;
+check(count(ADOK_Guide::batteries($twin, $gone)) === 3 && $gone === 0, 'Batterien: sind beide stumm, bleiben beide stehen');
+$demo = $old;
+$demo['objects'][24112]['name'] = 'Bad (Demo)';
+check(array_column(ADOK_Guide::batteries($demo), 'id') === [24113, 24111], 'Batterien: stummes Demo-Gerät entfällt');
+$demo['instances'][24112]['battery']['time'] = $rs['meta']['created'];
+check(count(ADOK_Guide::batteries($demo)) === 3, 'Batterien: Demo-Gerät, das meldet, bleibt');
 $sw = $rs;
 $sw['links'][51301]['target'] = 24101;
 $bedeutung = function (array $s) use ($rooms) {
@@ -521,6 +541,46 @@ check(in_array(20210, $ids2, true) && !in_array(20200, $ids2, true), 'Zentrale T
 $cen['instances'][20200]['moduleName'] = 'InverterHub Tile';
 check(!in_array(20200, array_column(ADOK_Guide::central($cen), 'id'), true), 'Zentrale Technik: ohne Kacheln');
 check(strpos((new ADOK_Renderer($cen, [], ['rooms' => $rooms]))->renderBetreiber(), 'anhand ihrer Bezeichnung erkannt') !== false && strpos($bt, 'anhand ihrer Bezeichnung') === false, 'Zentrale Technik: eigene Liste geht vor');
+
+// Wärmepumpe über zwei Module und Speicher am Wechselrichter wie im Leistungsnachweis
+$ct = $rs;
+unset($ct['instances'][20300], $ct['objects'][20300]);
+foreach ([20200 => ['InverterHub', 'GoodWe', 'WR Dach'], 21200 => ['HeishaMon', 'HeishaMon', 'Heizung'], 20210 => ['WPHub', 'Panasonic', 'Heizung Cloud']] as $id => [$module, $vendor, $name]) {
+    $ct['instances'][$id]['moduleName'] = $module;
+    $ct['instances'][$id]['product']['vendor'] = $vendor;
+    $ct['objects'][$id]['name'] = $name;
+}
+$ct['instances'][20200]['storage'] = true;
+$ct['instances'][20210]['status'] = 201;
+$list = function (array $s) use ($rooms): array {
+    preg_match('~<h2[^>]*>[^<]*Zentrale Technik.*?<table.*?</table>~s', (new ADOK_Renderer($s, [], ['rooms' => $rooms]))->renderBetreiber(), $m);
+    preg_match_all('~<tr><td>(.*?)</td>~s', $m[0] ?? '', $c);
+    return $c[1];
+};
+check($list($ct) === ['WR Dach', 'Stromspeicher (an WR Dach)', 'Heizung (auch eingebunden über Heizung Cloud)'], 'Zentrale Technik: Wärmepumpe einmal, Speicher am Wechselrichter: ' . json_encode($list($ct), JSON_UNESCAPED_UNICODE));
+check((bool) preg_match('/Derzeit gestört.*Heizung Cloud.*Wenn etwas nicht/s', $plain($ct)), 'Zentrale Technik: Störung der zusammengefassten Einbindung bleibt sichtbar');
+$ct['instances'][20200]['storage'] = false;
+check(count($list($ct)) === 2, 'Zentrale Technik: ohne Speicher keine Zeile');
+
+// Automatiken ohne Namen: Gerät oder Raum statt „ohne Namen“
+$un = $rs;
+$ev = function (int $id, int $type, int $parent) use (&$un, $rs) {
+    $from = [0 => 50600, 1 => 50100, 2 => 50400][$type];
+    $un['objects'][$id] = ['name' => 'Unnamed Object (ID: ' . $id . ')', 'parent' => $parent] + $rs['objects'][$from];
+    $un['events'][$id] = ['active' => true] + $rs['events'][$from];
+};
+$un['objects'][40900] = ['name' => 'Aktionsskript', 'parent' => 31210] + $rs['objects'][40200];
+$un['scripts'][40900] = $rs['scripts'][40200];
+$ev(50701, 2, 31210);
+$ev(50702, 1, 40900);
+$ev(50703, 0, 31105);
+$ut = $plain($un);
+foreach (['Kaffeemaschine, Wochenplan', 'Kaffeemaschine, feste Uhrzeit', 'Status – Aktionsskript', 'Licht (Bad), automatisch', 'Nachtlicht'] as $needle) {
+    check(strpos($ut, $needle) !== false, "Automatik ohne Namen: enthält „{$needle}“");
+}
+check(strpos($ut, 'ohne Namen') === false, 'Automatik ohne Namen: kein leerer Name');
+$un['objects'][24120]['name'] = '';
+check(strpos($plain($un), 'ohne Namen') !== false, 'Automatik ohne Namen: Gerät ebenfalls ohne Namen');
 
 $dup = $rs;
 foreach ([50601, 50602] as $eid) {

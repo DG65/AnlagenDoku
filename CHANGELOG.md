@@ -8,6 +8,9 @@
 - Der Katalog zählt Symcon-Visualisierungen und IPSView-Ansichten und kennt die IPSView-Lizenz als eigene Position. Entwürfe und Tests lassen sich unter „Visualisierungen und Ansichten“ abwählen.
 - Eine Wärmepumpe, die über zwei Module eingebunden ist, zählt einmal. Ein Stromspeicher zählt auch dann, wenn nur der Wechselrichter seine Werte liefert.
 - Der Schalter „Zusätzlich PDF-Dateien erzeugen“ gilt für Betreiber-Doku und Leistungsnachweis.
+- Betreiber-Doku: Die zentrale Technik nennt eine Wärmepumpe über zwei Module einmal und den Speicher am Wechselrichter, wie im Leistungsnachweis.
+- Betreiber-Doku: Einzeln stehen nur noch Geräte mit schwacher Batterie und solche, die lange nichts gemeldet haben. Die übrigen fasst ein Satz zusammen. Alte Einbindungen, deren gleichnamiges Gerät über ein anderes Modul noch meldet, und stumme Demo-Geräte entfallen.
+- Betreiber-Doku: Automatiken ohne Namen heißen nach dem, was sie schalten, zum Beispiel „Kaffeemaschine, Wochenplan“.
 - PDF: Kurze Tabellen bleiben mit ihrer Überschrift auf einer Seite, die letzte Zeile einer langen Tabelle steht nicht mehr allein.
 - Name „DG65-Toolkit Anlagendoku“, Lizenz PolyForm Noncommercial 1.0.0.
 - Formular nach der gemeinsamen Regel der DG65-Module: Wozu, Dokumentation & Hilfe, wählbarer Aufbau, Über dieses Modul. Kurze Beschriftungen, die Erklärung steht darunter.

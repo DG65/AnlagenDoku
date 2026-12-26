@@ -13,7 +13,7 @@ Teil des **DG65-Toolkit** — Werkzeuge ohne Energiebezug, für jede Symcon-Inst
 Erzeugt auf Knopfdruck eine Übergabedokumentation der Symcon-Installation:
 
 - **Technik-Doku**: vollständig, mit Objekt-IDs, Verbindungsketten, gefilterter Konfiguration, Stückliste nach Hersteller, Abhängigkeiten, Archiv und Modulversionen. Für Installateure und Fachleute.
-- **Betreiber-Doku**: verständlich, nach Räumen geordnet, mit Erklärungen, Schaltzeiten, Batterieliste und Hilfe bei Störungen. Ohne IDs und ohne Konfiguration, zum Übergeben an die Bewohner.
+- **Betreiber-Doku**: verständlich, nach Räumen geordnet, mit Erklärungen, Schaltzeiten, schwachen Batterien und Hilfe bei Störungen. Ohne IDs und ohne Konfiguration, zum Übergeben an die Bewohner.
 - **Leistungsnachweis**: stellt den bestellten Umfang dem gegenüber, was in der Anlage gefunden wird, mit Aufmaß je Raum und einer Seite für die Unterschriften. Ohne Preise.
 - **Änderungsbericht**: vergleicht den festgeschriebenen Übergabestand mit dem aktuellen Stand.
 

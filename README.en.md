@@ -13,7 +13,7 @@ Part of the **DG65-Toolkit** — tools unrelated to energy, for any Symcon insta
 Creates handover documentation of the Symcon installation at the push of a button:
 
 - **Technical manual**: complete, with object IDs, connection chains, filtered configuration, parts list by manufacturer, dependencies, archive and module versions. For installers and professionals.
-- **Operator manual**: easy to understand, sorted by rooms, with explanations, switching times, battery list and help in case of faults. Without IDs and configuration, to be handed to the residents.
+- **Operator manual**: easy to understand, sorted by rooms, with explanations, switching times, low batteries and help in case of faults. Without IDs and configuration, to be handed to the residents.
 - **Service record**: compares the ordered scope with what is found in the system, with a survey per room and a page for the signatures. Without prices.
 - **Change report**: compares the saved handover state with the current state.
 

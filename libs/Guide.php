@@ -16,6 +16,9 @@ class ADOK_Guide
     /** So lange ohne neue Meldung ist der Stand nicht mehr aussagekräftig */
     private const SILENT_DAYS = 90;
 
+    /** Vorführgeräte: Schweigen sie, ist nichts zu tun */
+    private const DEMO = '/\bdemo\b/iu';
+
     /** Bedeutung reiner Anzeigen nach Namen, der erste Treffer gilt */
     private const READ = [
         '/sabotage/iu'                 => 'reports when the housing is opened',
@@ -141,11 +144,15 @@ class ADOK_Guide
 
     /**
      * Geräte mit Batterie zum Wechseln: schwache zuerst, lange stumme zuletzt.
+     * Ein stummes Gerät entfällt, wenn ein gleichnamiges eines anderen Moduls noch meldet: Dann ist es die alte Einbindung.
+     * Beim selben Modul bleibt es stehen, dort kann es ein zweites, ausgefallenes Gerät sein.
      *
+     * @param int|null $replaced Anzahl der weggelassenen alten Einbindungen
      * @return array<int, array{id:int, level:?int, low:bool, silent:int}> silent = Zeitpunkt der letzten Meldung, wenn sie zu lange her ist, sonst 0
      */
-    public static function batteries(array $s): array
+    public static function batteries(array $s, ?int &$replaced = null): array
     {
+        $replaced = 0;
         $out = [];
         foreach ($s['instances'] as $id => $i) {
             if (empty($i['battery']) || !empty($s['objects'][$id]['outOfScope']) || preg_match(self::NO_BATTERY, $i['moduleName'])) {
@@ -156,6 +163,23 @@ class ADOK_Guide
             $silent = $time > 0 && $s['meta']['created'] - $time > self::SILENT_DAYS * 86400 ? $time : 0;
             $out[] = ['id' => $id, 'level' => $level, 'low' => !empty($i['battery']['low']) || ($level !== null && $level <= self::LOW_LEVEL), 'silent' => $silent];
         }
+        $name = fn (array $b) => mb_strtolower(ADOK_Rooms::clean($s['objects'][$b['id']]['name']));
+        $alive = [];
+        foreach ($out as $b) {
+            if (!$b['silent']) {
+                $alive[$name($b)][$s['instances'][$b['id']]['moduleName']] = true;
+            }
+        }
+        $out = array_filter($out, function ($b) use ($s, $name, $alive, &$replaced) {
+            if (!$b['silent']) {
+                return true;
+            }
+            if ($name($b) !== '' && array_diff_key($alive[$name($b)] ?? [], [$s['instances'][$b['id']]['moduleName'] => true])) {
+                $replaced++;
+                return false;
+            }
+            return !preg_match(self::DEMO, $name($b));
+        });
         usort($out, fn ($a, $b) => [$a['silent'] > 0, !$a['low'], $a['level'] ?? 101, mb_strtolower($s['objects'][$a['id']]['name'])] <=> [$b['silent'] > 0, !$b['low'], $b['level'] ?? 101, mb_strtolower($s['objects'][$b['id']]['name'])]);
         return $out;
     }

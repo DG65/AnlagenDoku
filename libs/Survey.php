@@ -125,13 +125,8 @@ class ADOK_Survey
         if (isset($central['heatpump'])) {
             $central['heatpump'] = self::mergeHeatPumps($s, $central['heatpump']);
         }
-        if (!isset($central['battery'])) {
-            // Speicher ohne eigenes Gerät, seine Werte liefert der Wechselrichter
-            foreach ($central['inverter'] ?? [] as $id => $name) {
-                if (!empty($s['instances'][$id]['storage'])) {
-                    $central['battery'][$id] = ADOK_Text::t('connected to %s', $name);
-                }
-            }
+        if (!isset($central['battery']) && ($storages = self::storages($s, $central['inverter'] ?? []))) {
+            $central['battery'] = $storages;
         }
         $central = array_map('array_values', $central);
         $children = [];
@@ -258,7 +253,7 @@ class ADOK_Survey
      * @param array<int,string> $names Name je Instanz
      * @return array<int,string>
      */
-    private static function mergeHeatPumps(array $s, array $names): array
+    public static function mergeHeatPumps(array $s, array $names): array
     {
         $brands = [];
         foreach (array_keys($names) as $id) {
@@ -279,6 +274,17 @@ class ADOK_Survey
             }
         }
         return $names;
+    }
+
+    /**
+     * Speicher ohne eigenes Gerät, seine Werte liefert der Wechselrichter.
+     *
+     * @param array<int,string> $inverters Name je Instanz
+     * @return array<int,string>
+     */
+    public static function storages(array $s, array $inverters): array
+    {
+        return array_map(fn ($name) => ADOK_Text::t('connected to %s', $name), array_filter($inverters, fn ($id) => !empty($s['instances'][$id]['storage']), ARRAY_FILTER_USE_KEY));
     }
 
     /** Art einer Visualisierung (Schlüssel im Katalog) nach Modul der Instanz, '' = keine */
