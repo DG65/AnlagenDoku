@@ -17,7 +17,7 @@ class ADOK_Parts
     /**
      * @param array $manual von Hand: [['id' => Objekt oder 0, 'vendor', 'model', 'count'], …], count 0 = nicht aufführen
      * @return array{vendors: array<string, array>, unknown: array, plain: array<string,int>}
-     *         Zeile: ['label', 'module', 'count', 'devices' => [['id', 'serial', 'firmware'], …]]
+     *         Zeile: ['label', 'module', 'count', 'devices' => [['id', 'serial', 'firmware', 'entered' => Hersteller oder Modell von Hand], …]]
      */
     public static function build(array $s, array $manual = []): array
     {
@@ -35,12 +35,12 @@ class ADOK_Parts
             $auto['vendor'] = $m['vendor'] !== '' ? $m['vendor'] : $auto['vendor'];
             $auto['model'] = $m['model'] !== '' ? $m['model'] : $auto['model'];
             if ($m['count'] > 0 && $auto['vendor'] . $auto['model'] . $auto['module'] !== '') {
-                $entries[] = ['count' => $m['count'], 'manual' => true] + $auto;
+                $entries[] = ['count' => $m['count'], 'manual' => true, 'entered' => $dev === 0 || $m['vendor'] . $m['model'] !== ''] + $auto;
             }
         }
         foreach ($s['instances'] as $id => $i) {
             if ($i['moduleType'] === 3 && !isset($done[$id])) {
-                $entries[] = ['count' => 1, 'manual' => false] + self::entry($s, $id);
+                $entries[] = ['count' => 1, 'manual' => false, 'entered' => false] + self::entry($s, $id);
             }
         }
 
@@ -83,7 +83,7 @@ class ADOK_Parts
             }
             $list[$row] = $list[$row] ?? ['label' => $label, 'module' => $e['module'], 'via' => $e['via'], 'count' => 0, 'devices' => []];
             $list[$row]['count'] += $e['count'];
-            $list[$row]['devices'][] = ['id' => $e['id'], 'serial' => $e['serial'], 'firmware' => $e['firmware']];
+            $list[$row]['devices'][] = ['id' => $e['id'], 'serial' => $e['serial'], 'firmware' => $e['firmware'], 'entered' => $e['entered']];
             unset($list);
         }
         $sort = function (array $rows): array {
@@ -93,6 +93,12 @@ class ADOK_Parts
         uksort($vendors, 'strnatcasecmp');
         uksort($plain, 'strnatcasecmp');
         return ['vendors' => array_map($sort, $vendors), 'unknown' => $sort($unknown), 'plain' => $plain];
+    }
+
+    /** Anzahl der Geräte ohne auslesbaren Hersteller in einer Stückliste aus build(). */
+    public static function missing(array $parts): int
+    {
+        return array_sum(array_column($parts['unknown'], 'count'));
     }
 
     /** Geräte mit bekanntem Hersteller. @return int[] */

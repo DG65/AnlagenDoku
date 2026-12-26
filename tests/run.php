@@ -401,6 +401,18 @@ $man = [['id' => 20200, 'vendor' => 'SMA', 'model' => 'Tripower', 'count' => 1],
     ['id' => 22100, 'vendor' => '', 'model' => '', 'count' => 0], ['id' => 30301, 'vendor' => 'BYD', 'model' => '', 'count' => 1], ['id' => 99999, 'vendor' => 'Weg', 'model' => '', 'count' => 1]];
 $pm = ADOK_Parts::build($rs, $man);
 check(array_keys($pm['vendors']) === ['BYD', 'Shelly', 'SMA'], 'Stückliste: von Hand ergänzt, berichtigt, weggelassen');
+$entered = fn (array $rows) => array_column(array_merge(...array_column($rows, 'devices')), 'entered');
+check($entered($pm['vendors']['SMA']) === [true, true] && $entered($pm['vendors']['Shelly']) === [false] && $entered($pt['unknown']) === [false, false, false], 'Stückliste: erkannt und eingetragen getrennt');
+$countOnly = ADOK_Parts::build($rs, [['id' => 30301, 'vendor' => '', 'model' => '', 'count' => 3]]);
+check(!in_array(true, $entered(array_merge($countOnly['unknown'], ...array_values($countOnly['vendors']))), true), 'Stückliste: nur die Anzahl geändert gilt als erkannt');
+check(ADOK_Parts::missing($pt) === 3 && ADOK_Parts::missing($pm) === 1 && ADOK_Parts::missing(ADOK_Parts::build(['instances' => []])) === 0, 'Stückliste: Lücken gezählt');
+$gap = 'Einträge ohne auslesbaren Hersteller: 3.';
+check(strpos($technik, $gap) !== false && strpos($technik, $gap) < strpos($technik, 'SN SH3-0815-4711') && strpos($betreiber, 'ohne auslesbaren Hersteller') === false, 'Stückliste: Lückenhinweis steht am Anfang');
+$mh = (new ADOK_Renderer($rs, [], ['parts' => $man]))->renderTechnik();
+check(strpos($technik, 'Die meisten davon: ' . $pt['unknown'][0]['label'] . ' (3).') !== false, 'Stückliste: Hinweis nennt die größten Posten');
+check(strpos($mh, '<td>eingetragen</td>') !== false && strpos($mh, '<td>erkannt</td>') !== false && strpos($mh, 'Hersteller: 1.') !== false, 'Stückliste: Spalte Angaben');
+$full = (new ADOK_Renderer($rs, [], ['parts' => array_map(fn ($r) => ['id' => $r['id'], 'vendor' => 'X', 'model' => '', 'count' => 1], $pt['unknown'][0]['devices'])]))->renderTechnik();
+check(strpos($full, 'Einträge ohne auslesbaren Hersteller') === false, 'Stückliste: ohne Lücken kein Hinweis');
 check(array_column($pm['vendors']['SMA'], 'count', 'label') === ['Home Manager' => 2, 'Tripower' => 1] && $pm['unknown'][0]['count'] === 1, 'Stückliste: Anzahl und Schreibweise');
 $two = $rs;
 $two['instances'][24101]['product'] = ['vendor' => 'Allterco', 'serial' => 'sh3-0815-4711'];
@@ -749,12 +761,12 @@ $walk = function (array $items) use (&$walk): array {
     }
     return $all;
 };
-$subject = ['PanelCompany', 'PanelPlant', 'PanelOrder', 'PanelOperator', 'PanelTerms', 'PanelParts', 'PanelScope', 'PanelSecrets', 'PanelOutput'];
+$subject = ['PanelCompany', 'PanelPlant', 'PanelOrder', 'PanelOperator', 'PanelTerms', 'PanelMaintenance', 'PanelParts', 'PanelScope', 'PanelSecrets', 'PanelOutput'];
 $f = $form();
 check($panels($f) === array_merge(['PurposeIntroPanel', 'DocPanel'], $subject, ['LayoutPanel', '🧡  About this module']), 'Formular: Reihenfolge der Bereiche');
 $url = (new ReflectionClassConstant('AnlagenDoku', 'FORUM_URL'))->getValue();
 check(($panel($f, 'ForumHintPanel') !== []) === ($url !== ''), 'Formular: Feedback nur mit Forum-Thread');
-check(count($panel($f, 'LayoutPanel')['items'][2]['values']) === 9, 'Aufbau: alle Fachbereiche in der Liste');
+check(count($panel($f, 'LayoutPanel')['items'][2]['values']) === count($subject), 'Aufbau: alle Fachbereiche in der Liste');
 
 // Feedback-Bereich mit gesetztem Thread
 if (!class_exists('AnlagenDokuForum')) {
@@ -783,11 +795,11 @@ check($panel($f, 'PanelCompany')['expanded'] === false && $panel($f, 'PanelOutpu
 check(($panel($f, 'PanelScope')['visible'] ?? true) === false && $panel($f, 'PanelScope')['items'] !== [], 'Aufbau: ausgeblendet, aber mit Feldern');
 check($panel($f, 'LayoutPanel')['caption'] === '🪟  Formular: Aufbau (1 ausgeblendet)' && strpos($panel($f, 'LayoutPanel')['items'][0]['caption'], 'Umfang') !== false, 'Aufbau: Ausgeblendetes wird genannt');
 check(strpos($m->ResetFormLayout(), '✅') === 0 && in_array(['ReloadForm'], $m->formUpdates, true), 'Aufbau: Zurücksetzen meldet Ergebnis');
-check(array_slice($panels($form()), 1, 9) === $subject, 'Aufbau: Standard nach Zurücksetzen');
+check(array_slice($panels($form()), 1, count($subject)) === $subject, 'Aufbau: Standard nach Zurücksetzen');
 $m->setProps(['FormLayout' => json_encode(array_slice($layout, 0, 1))]);
 check($panels($form())[2] === 'PanelOutput', 'Aufbau: neue Einstellung gilt wieder');
 $m->setProps(['FormLayout' => 'kein JSON']);
-check(array_slice($panels($form()), 1, 9) === $subject, 'Aufbau: unlesbare Einstellung schadet nicht');
+check(array_slice($panels($form()), 1, count($subject)) === $subject, 'Aufbau: unlesbare Einstellung schadet nicht');
 
 // Beschriftungen, Erklärungen, Übersetzung
 $f = $form();
@@ -1087,6 +1099,53 @@ foreach ($list()['columns'] as $c) {
     if (($c['edit']['type'] ?? '') === 'Select') {
         check(count($c['edit']['options']) === count($c['name'] === 'Holder' ? ADOK_Terms::HOLDERS : ADOK_Terms::RENEWALS) && $c['edit']['options'][0]['value'] === '', 'Formular: Auswahl ' . $c['name']);
     }
+}
+
+// ---- Wartungsplan
+$read = ADOK_Maintenance::read(json_encode([['Key' => 'backup', 'Interval' => 6, 'Last' => ADOK_Terms::date($day(8, 31, 2026)), 'Who' => 'installer'], ['Key' => 'update', 'Interval' => 0], ['Key' => 'gibtesnicht', 'Name' => 'weg'],
+    ['Name' => 'Filter <b>', 'Interval' => 1, 'Last' => ADOK_Terms::date($day(11, 20, 2026)), 'Who' => 'unsinn', 'Note' => 'im Keller'], ['Name' => 'Rauchmelder', 'Interval' => 999], ['Name' => ' '], 'kaputt']));
+$tasks = ADOK_Maintenance::rows($read);
+check(ADOK_Maintenance::read('kein JSON') === [] && array_column(ADOK_Maintenance::rows([]), 'months') === [12, 12, 12], 'Wartung: Vorgaben ohne Eintrag');
+check(array_column($tasks, 'key') === ['backup', 'update', 'firmware', '', ''] && $tasks[3]['who'] === '' && $tasks[4]['months'] === 120 && $tasks[0]['note'] !== '', 'Wartung: Vorgaben zuerst, Unbekanntes leer');
+$ws = json_decode($baseline, true);
+$ws['meta']['created'] = $noon;
+foreach ($ws['instances'] as &$wi) {
+    unset($wi['battery']);
+}
+unset($wi);
+$terms = ADOK_Terms::rows(['subscription' => $day(1, 20, 2027)], ADOK_Terms::read(json_encode([['Name' => 'Selbstläufer', 'Expires' => ADOK_Terms::date($day(1, 5, 2027)), 'Renewal' => 'auto'], ['Name' => 'Unnötig', 'Expires' => ADOK_Terms::date($day(1, 5, 2027)), 'Renewal' => 'none'], ['Name' => 'Ohne Datum']])));
+$wp = ADOK_Maintenance::plan($ws, $tasks, $terms);
+check(array_column($wp, 'name') === ['Filter <b>', 'Verlängern: Symcon-Subskription', 'Datensicherung prüfen', 'Firmware der Geräte prüfen', 'Rauchmelder'], 'Wartung: Reihenfolge nach Termin, abgewählte und selbst verlängernde fehlen: ' . json_encode(array_column($wp, 'name'), JSON_UNESCAPED_UNICODE));
+check(array_column($wp, 'due') === [$day(12, 20, 2026), $day(1, 20, 2027), $day(2, 28, 2027), 0, 0] && array_column($wp, 'state') === ['expired', 'soon', '', 'open', 'open'], 'Wartung: Termine, Monatsende und Stand: ' . json_encode(array_column($wp, 'state')));
+check(array_column($wp, 'repeat') === ['monatlich', 'bei Ablauf', 'alle 6 Monate', 'jährlich', 'alle 120 Monate'], 'Wartung: Wiederholung in Worten');
+$due = fn (int $last, int $months) => ADOK_Maintenance::plan($ws, [['name' => 'x', 'months' => $months, 'last' => $last, 'who' => '', 'note' => '']], [])[0];
+check($due($day(12, 25, 2025), 12)['state'] === 'soon' && $due($day(1, 24, 2026), 12)['state'] === 'soon' && $due($day(1, 25, 2026), 12)['state'] === '' && $due($day(2, 29, 2024), 36)['due'] === $day(2, 28, 2027), 'Wartung: 30 Tage Vorlauf, Schaltjahr');
+$wb = json_decode($baseline, true);
+$wb['instances'][24113]['battery']['time'] = $wb['meta']['created'] - 100 * 86400;
+$wp = ADOK_Maintenance::plan($wb, [], []);
+check(array_column($wp, 'name') === ['Batterien wechseln', 'Stumme Geräte prüfen'] && array_unique(array_column($wp, 'state')) === ['now'] && $wp[1]['note'] === ADOK_Rooms::clean($wb['objects'][24113]['name']), 'Wartung: schwache und stumme Geräte getrennt, sofort');
+$many = $wb;
+for ($n = 0; $n < 8; $n++) {
+    $many['instances'][90000 + $n] = $wb['instances'][24112];
+    $many['objects'][90000 + $n] = ['name' => 'Fühler ' . $n] + $wb['objects'][24112];
+}
+$note = ADOK_Maintenance::plan($many, [], [])[0]['note'];
+check(substr_count($note, ',') === 5 && preg_match('/und 3 weitere$/u', $note) === 1, 'Wartung: lange Namensliste gekürzt: ' . $note);
+check(strpos((new ADOK_Renderer($ws))->renderBetreiber(), 'Wartungsplan') === false, 'Wartung: ohne Einträge kein Kapitel');
+$html = (new ADOK_Renderer($ws, [], ['care' => $tasks, 'terms' => $terms]))->renderBetreiber();
+check(strpos($html, 'Filter &lt;b&gt;') !== false && strpos($html, 'überfällig') !== false && strpos($html, '20.12.2026') !== false && strpos($html, 'heißt: Es ist noch nicht eingetragen') !== false, 'Wartung: Kapitel in der Betreiber-Doku');
+check(array_column($panel($form('de'), 'PanelMaintenance')['items'][0]['values'], 'deletable') === [false, false, false], 'Formular: Vorgaben des Wartungsplans fest');
+$m->setProps(['Maintenance' => json_encode([['Key' => 'backup', 'Interval' => 6, 'Last' => ADOK_Terms::date(strtotime('-1 month')), 'Who' => 'installer'], ['Name' => 'Filter reinigen', 'Interval' => 3, 'Last' => '{"year":2020,"month":1,"day":2}', 'Who' => 'operator']])]);
+$quiet(fn () => $m->Generate(), true, 'Doku erzeugt', 'Generate() mit Wartungsplan');
+check(strpos($doc('BetreiberDoku'), 'Filter reinigen') !== false && strpos($doc('BetreiberDoku'), '02.04.2020') !== false && strpos($doc('BetreiberDoku'), 'Verlängern: IPSView-Subskription') !== false, 'Generate(): Wartungsplan');
+noCanary($doc('BetreiberDoku'), 'Betreiber-Doku mit Wartungsplan');
+$lines = explode("\n", $pdfText($doc('BetreiberPdf')));
+check(!array_diff(['Arbeit', 'Fällig', 'Wiederholung', 'Zuständig', 'Hinweis', 'Filter reinigen', 'überfällig'], $lines), 'PDF: Wartungsplan ohne getrennte Wörter');
+$pm = $panel($form('de'), 'PanelMaintenance')['items'][0];
+check($pm['values'][0]['Interval'] === 6 && $pm['values'][3]['Name'] === 'Filter reinigen' && $pm['values'][3]['deletable'] === true && count($pm['columns'][4]['edit']['options']) === 3, 'Formular: gespeicherte Arbeiten');
+check(strpos($panel($form('de'), 'PanelParts')['items'][0]['caption'], '⚠️ Einträge ohne auslesbaren Hersteller im letzten Lauf: ') === 0, 'Formular: Lücken der Stückliste');
+foreach (ADOK_Maintenance::PRESETS as [$name, $text]) {
+    check(isset($locale[$name], $locale[$text]), 'Wartung: deutsche Fassung für „' . $name . '“');
 }
 
 // Ansichten abwählen

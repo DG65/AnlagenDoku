@@ -16,6 +16,7 @@ require __DIR__ . '/../libs/Parts.php';
 require __DIR__ . '/../libs/Guide.php';
 require __DIR__ . '/../libs/Survey.php';
 require __DIR__ . '/../libs/Terms.php';
+require __DIR__ . '/../libs/Maintenance.php';
 require __DIR__ . '/../libs/Pdf.php';
 require __DIR__ . '/../libs/Renderer.php';
 require __DIR__ . '/../libs/Differ.php';
@@ -38,7 +39,11 @@ $terms = ADOK_Terms::rows($old['system']['license'], ADOK_Terms::read((string) j
     ['Key' => 'symcon', 'Holder' => 'operator', 'Renewal' => 'operator'], ['Key' => 'ipsview', 'Edition' => 'Professional', 'Holder' => 'operator', 'Renewal' => 'installer'],
     ['Name' => 'Wetterdienst', 'Provider' => 'Beispiel Wetter', 'Holder' => 'installer', 'Expires' => ADOK_Terms::date(mktime(0, 0, 0, 6, 30, 2028)), 'Renewal' => 'auto', 'After' => 'Die Prognose für den nächsten Tag fehlt.'],
 ])));
-$layout = ['terms' => $terms, 'rooms' => ADOK_Rooms::fromCategory($old, 10700), 'key' => [
+$care = ADOK_Maintenance::rows(ADOK_Maintenance::read((string) json_encode([
+    ['Key' => 'backup', 'Interval' => 6, 'Last' => ADOK_Terms::date(mktime(0, 0, 0, 10, 15, 2026)), 'Who' => 'installer'], ['Key' => 'update', 'Interval' => 12, 'Last' => ADOK_Terms::date(mktime(0, 0, 0, 10, 15, 2026)), 'Who' => 'installer'],
+    ['Name' => 'Luftfilter der Wärmepumpe reinigen', 'Interval' => 3, 'Last' => ADOK_Terms::date(mktime(0, 0, 0, 8, 20, 2026)), 'Who' => 'operator'],
+])));
+$layout = ['care' => $care, 'terms' => $terms, 'rooms' => ADOK_Rooms::fromCategory($old, 10700), 'key' => [
     ['id' => 20200, 'text' => 'Wandelt den Solarstrom für das Haus um'],
     ['id' => 20300, 'text' => 'Speichert überschüssigen Solarstrom für den Abend'],
     ['id' => 21200, 'text' => 'Misst den Stromverbrauch der Wärmepumpe'],

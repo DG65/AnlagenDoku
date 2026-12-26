@@ -74,7 +74,7 @@ class ADOK_Terms
     }
 
     /** Stand zum Zeitpunkt $now: '' | soon | expired. Der letzte Tag zählt noch. */
-    public static function state(int $expires, int $now): string
+    public static function state(int $expires, int $now, int $soonDays = self::SOON_DAYS): string
     {
         if ($expires <= 0) {
             return '';
@@ -83,7 +83,7 @@ class ADOK_Terms
         if ($end <= $now) {
             return 'expired';
         }
-        return $end <= strtotime('+' . (self::SOON_DAYS + 1) . ' days', (int) strtotime(date('Y-m-d', $now))) ? 'soon' : '';
+        return $end <= strtotime('+' . ($soonDays + 1) . ' days', (int) strtotime(date('Y-m-d', $now))) ? 'soon' : '';
     }
 
     /** Zeitpunkt als Wert für SelectDate. */
@@ -93,7 +93,7 @@ class ADOK_Terms
     }
 
     /** @param mixed $value Wert aus SelectDate, je nach Symcon-Version Text oder schon aufgelöst */
-    private static function time($value): int
+    public static function time($value): int
     {
         $d = is_string($value) ? json_decode($value, true) : $value;
         $d = is_array($d) ? array_map('intval', $d) : [];

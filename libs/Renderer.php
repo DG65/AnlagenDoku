@@ -24,13 +24,13 @@ class ADOK_Renderer
     /**
      * @param array $snapshot Snapshot aus ADOK_Collector
      * @param array $branding company, address, contact, logo (data-URI), plant, location, operator, notes
-     * @param array $layout   rooms (aus ADOK_Rooms, null = aus dem Objektbaum ableiten), key ([['id' => Objekt, 'text' => Beschreibung], …]), parts (von Hand, siehe ADOK_Parts), terms (aus ADOK_Terms::rows())
+     * @param array $layout   rooms (aus ADOK_Rooms, null = aus dem Objektbaum ableiten), key ([['id' => Objekt, 'text' => Beschreibung], …]), parts (von Hand, siehe ADOK_Parts), terms (aus ADOK_Terms::rows()), care (aus ADOK_Maintenance::rows())
      */
     public function __construct(array $snapshot, array $branding = [], array $layout = [])
     {
         $this->s = $snapshot;
         $this->b = $branding + ['company' => '', 'address' => '', 'contact' => '', 'logo' => '', 'plant' => '', 'location' => '', 'operator' => '', 'notes' => ''];
-        $this->layout = $layout + ['rooms' => null, 'key' => [], 'parts' => [], 'terms' => []];
+        $this->layout = $layout + ['rooms' => null, 'key' => [], 'parts' => [], 'terms' => [], 'care' => []];
         $this->usedBy = ADOK_Analyzer::usedBy($snapshot);
     }
 
@@ -166,7 +166,11 @@ class ADOK_Renderer
     private function tParts(): string
     {
         $p = ADOK_Parts::build($this->s, $this->layout['parts']);
-        $rows = function (array $list, bool $via): array {
+        $origin = function (array $devices): string {
+            $n = count(array_filter(array_column($devices, 'entered')));
+            return $n === 0 ? ADOK_Text::t('recognized') : ($n === count($devices) ? ADOK_Text::t('entered') : ADOK_Text::t('partly entered'));
+        };
+        $rows = function (array $list, bool $via) use ($origin): array {
             $out = [];
             foreach ($list as $r) {
                 $dev = [];
@@ -182,20 +186,29 @@ class ADOK_Renderer
                     $this->h($r['label']) . ($r['module'] !== '' && $r['module'] !== $r['label'] ? '<br><span class="sub">' . $this->h(ADOK_Text::t('Module %s', $r['module'])) . '</span>' : ''),
                     (string) $r['count'],
                     implode('<br>', $dev),
+                    $this->h($origin($r['devices'])),
                 ]);
             }
             return $out;
         };
         $h = '<p class="hint">' . ADOK_Text::t('Instances are counted. A device with several instances appears more than once if no serial number is known. Manufacturer, model and quantity can be corrected in the instance under “Parts list”.') . '</p>';
+        $missing = ADOK_Parts::missing($p);
+        if ($missing > 0) {
+            $most = $p['unknown'];
+            usort($most, fn ($a, $b) => $b['count'] <=> $a['count']);
+            $top = array_map(fn ($r) => $r['label'] . ' (' . $r['count'] . ')', array_slice($most, 0, 3));
+            $h .= '<p class="hint"><strong>' . ADOK_Text::t('Entries without a readable manufacturer: %d.', $missing) . '</strong> ' . ADOK_Text::t('Most of them: %s.', $this->h(implode(', ', $top)))
+                . ' ' . ADOK_Text::t('They are listed below under “Manufacturer not readable”. Please add the manufacturer in the instance under “Parts list”, first for devices that need maintenance or would have to be replaced in case of a defect.') . '</p>';
+        }
         foreach ($p['vendors'] as $vendor => $list) {
-            $h .= '<h3>' . $this->h((string) $vendor) . ' (' . array_sum(array_column($list, 'count')) . ')</h3>' . $this->table([ADOK_Text::t('Device / model'), ADOK_Text::t('Quantity'), ADOK_Text::t('Integrated as')], $rows($list, false));
+            $h .= '<h3>' . $this->h((string) $vendor) . ' (' . array_sum(array_column($list, 'count')) . ')</h3>' . $this->table([ADOK_Text::t('Device / model'), ADOK_Text::t('Quantity'), ADOK_Text::t('Integrated as'), ADOK_Text::t('Details')], $rows($list, false));
         }
         if (!$p['vendors']) {
             $h .= '<p>' . ADOK_Text::t('No manufacturer information found.') . '</p>';
         }
         if ($p['unknown']) {
             $h .= '<h3>' . ADOK_Text::t('Manufacturer not readable') . '</h3><p>' . ADOK_Text::t('Only the transmission path or the model is known here. With MQTT and Modbus in particular, many instances often belong to one device.') . '</p>'
-                . $this->table([ADOK_Text::t('Transmission'), ADOK_Text::t('Device / model'), ADOK_Text::t('Instances'), ADOK_Text::t('Integrated as')], $rows($p['unknown'], true));
+                . $this->table([ADOK_Text::t('Transmission'), ADOK_Text::t('Device / model'), ADOK_Text::t('Instances'), ADOK_Text::t('Integrated as'), ADOK_Text::t('Details')], $rows($p['unknown'], true));
         }
         if ($p['plain']) {
             $names = [];
@@ -541,6 +554,10 @@ class ADOK_Renderer
         if ($batteries) {
             $sec[] = [ADOK_Text::t('Devices with a battery'), $batteries];
         }
+        $care = $this->careBlocks();
+        if ($care) {
+            $sec[] = [ADOK_Text::t('Maintenance plan'), $care];
+        }
         if ($this->layout['terms']) {
             $sec[] = [ADOK_Text::t('Licenses and terms'), $this->termBlocks()];
         }
@@ -623,6 +640,30 @@ class ADOK_Renderer
             ]],
         ], true]; // eigene Seite zum Unterschreiben
         return $sec;
+    }
+
+    /** Was wann zu tun ist, das Nächste zuerst. */
+    private function careBlocks(): array
+    {
+        $words = ['now' => 'now', 'open' => 'set a date', 'expired' => 'overdue', 'soon' => 'due soon'];
+        $rows = [];
+        $open = false;
+        foreach (ADOK_Maintenance::plan($this->s, $this->layout['care'], $this->layout['terms']) as $r) {
+            $open = $open || $r['state'] === 'open';
+            $date = $r['due'] > 0 ? $this->d($r['due']) . ($r['state'] !== '' ? "\n" . ADOK_Text::t($words[$r['state']]) : '') : ADOK_Text::t($words[$r['state']]);
+            $rows[] = [$r['name'], $r['state'] !== '' && $r['state'] !== 'open' ? ['text' => $date, 'err' => true] : $date, $r['repeat'], ADOK_Text::t(ADOK_Terms::HOLDERS[$r['who']]), $r['note'] !== '' ? $r['note'] : '–'];
+        }
+        if (!$rows) {
+            return [];
+        }
+        $out = [
+            ['t' => 'p', 'text' => ADOK_Text::t('What has to be done and when, the next task first, as of %s. Batteries and licenses with a readable expiry date come from the system, everything else is preset or was entered by hand.', $this->d($this->s['meta']['created']))],
+            ['t' => 'table', 'head' => [ADOK_Text::t('Task'), ADOK_Text::t('Due'), ADOK_Text::t('Repetition'), ADOK_Text::t('Responsible'), ADOK_Text::t('Note')], 'rows' => $rows, 'w' => [27, 15, 15, 14, 29]],
+        ];
+        if ($open) {
+            $out[] = ['t' => 'p', 'text' => ADOK_Text::t('“Set a date” means: it has not yet been entered when this was last done.')];
+        }
+        return $out;
     }
 
     /** Wann welche Lizenz oder Subskription endet, wer sie verlängert und was danach fehlt. */

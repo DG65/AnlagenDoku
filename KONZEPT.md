@@ -64,7 +64,7 @@ Einschränkung: Store-Suche in der Konsole selbst wurde nicht geprüft, nur die 
 3. Auffälligkeiten: Instanzen mit Status ≥ 200, defekte Skripte, Links/Ereignisse ohne Ziel, inaktive Ereignisse.
 4. Schnittstellen und Gateways: I/O- und Splitter-Instanzen mit Adresse, Status, angeschlossenen Geräten.
 5. Geräte: Instanzen Typ „Gerät“ mit ID, Ort, Modul, Verbindungskette, Adresse, Status, gefilterter Konfiguration.
-   Danach die **Stückliste nach Hersteller**: Modell, Anzahl, Seriennummer, Firmware. Quelle sind Konfiguration, Variablen der Instanz und die Herstellerangabe des Moduls (`IPS_GetModule`, `Vendor`). Nennt das Modul nur einen Übertragungsweg (MQTT, Z-Wave …), steht das Gerät unter „Hersteller nicht auslesbar“. Ergänzungen von Hand gehen vor.
+   Danach die **Stückliste nach Hersteller**: Modell, Anzahl, Seriennummer, Firmware. Quelle sind Konfiguration, Variablen der Instanz und die Herstellerangabe des Moduls (`IPS_GetModule`, `Vendor`). Nennt das Modul nur einen Übertragungsweg (MQTT, Z-Wave …), steht das Gerät unter „Hersteller nicht auslesbar“. Ergänzungen von Hand gehen vor, die Spalte „Angaben“ trennt erkannt und eingetragen. Am Anfang steht die Zahl der Einträge ohne Hersteller.
 6. Weitere Instanzen: Konfiguratoren, Discovery, Kern, Visualisierung.
 7. Variablen: Typ, Profil, Aktion, Archiv, „verwendet von“.
 8. Ereignisse: Typ, Auslöser in Klartext, Ziel, aktiv, letzter/nächster Lauf.
@@ -85,6 +85,8 @@ Einschränkung: Store-Suche in der Konsole selbst wurde nicht geprüft, nur die 
 6. Räume je Etage: je Raum eine Tabelle mit Art (Bedienen/Steckdose/Ablesen) und Bedeutung. Schalter mit eigener Strommessung und ohne weitere Einstellungen gelten als Steckdose: Sie schalten nur den Strom, nicht das Gerät. Ab 200 Einträgen stattdessen eine Zeile je Raum. Verknüpfungen zählen wie Geräte.
 7. Automatiken: feste Uhrzeiten, Wochenpläne mit Schaltzeiten und alles, was in den Räumen auslöst oder schaltet, höchstens 25. Der Rest wird nur gezählt.
 8. Geräte mit Batterie: Raum und Stand zum Erstellungszeitpunkt, schwache zuerst, seit 90 Tagen stumme zuletzt, höchstens 80.
+9. Wartungsplan (`ADOK_Maintenance`): Batterien und Lizenzenden aus der Anlage, wiederkehrende Arbeiten aus dem Formular. Kein Erinnern, kein Prüfen von Sicherungen oder Firmwareständen.
+10. Lizenzen und Laufzeiten.
 
 Ziel sind 5 bis 10 Seiten. Die Räume kommen aus der gewählten Kategorie, sonst vom Modul Raumstruktur (`RAUM_GetStructure`), sonst aus dem Objektbaum. Die vollständigen Listen stehen in der Technik-Doku.
 

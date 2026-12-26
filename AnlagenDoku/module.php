@@ -12,6 +12,7 @@ require_once __DIR__ . '/../libs/Parts.php';
 require_once __DIR__ . '/../libs/Guide.php';
 require_once __DIR__ . '/../libs/Survey.php';
 require_once __DIR__ . '/../libs/Terms.php';
+require_once __DIR__ . '/../libs/Maintenance.php';
 require_once __DIR__ . '/../libs/Pdf.php';
 require_once __DIR__ . '/../libs/Renderer.php';
 require_once __DIR__ . '/../libs/Differ.php';
@@ -62,6 +63,7 @@ class AnlagenDoku extends IPSModule
         $this->RegisterPropertyString('Orders', '[]');
         $this->RegisterPropertyString('OrderExtras', '[]');
         $this->RegisterPropertyString('Terms', '[]');
+        $this->RegisterPropertyString('Maintenance', '[]');
         $this->RegisterPropertyString('Views', '[]');
 
         $this->registerPanels();
@@ -95,6 +97,8 @@ class AnlagenDoku extends IPSModule
             'BaselineStatus' => ['caption' => $this->baselineStatus()],
             'Orders'         => ['values' => $this->orderRows(), 'rowCount' => count(ADOK_Survey::CATALOG)],
             'Terms'          => ['values' => $this->termRows()],
+            'Maintenance'    => ['values' => $this->careRows()],
+            'PartsStatus'    => ['caption' => $this->partsStatus()],
             'Views'          => ['values' => $views, 'rowCount' => min(25, max(3, count($views)))],
             'SurveyStatus'   => ['caption' => $this->surveyStatus()],
             'ExportDirHere'  => ['caption' => ADOK_Text::t('ℹ️ On this system (%s): %s', IPS_GetKernelPlatform(), IPS_GetKernelDir() . 'doku')],
@@ -103,7 +107,7 @@ class AnlagenDoku extends IPSModule
             foreach ($items as &$item) {
                 $item = array_merge($item, $set[$item['name'] ?? ''] ?? []);
                 foreach (array_keys($item['columns'] ?? []) as $c) {
-                    $options = ['State' => self::STATE_OPTIONS, 'Holder' => self::options(ADOK_Terms::HOLDERS), 'Renewal' => self::options(ADOK_Terms::RENEWALS)][$item['columns'][$c]['name']] ?? null;
+                    $options = ['State' => self::STATE_OPTIONS, 'Holder' => self::options(ADOK_Terms::HOLDERS), 'Who' => self::options(ADOK_Terms::HOLDERS), 'Renewal' => self::options(ADOK_Terms::RENEWALS)][$item['columns'][$c]['name']] ?? null;
                     if ($options !== null) {
                         $item['columns'][$c]['edit']['options'] = $options;
                     }
@@ -166,6 +170,7 @@ class AnlagenDoku extends IPSModule
             $this->UpdateFormField('RunStatus', 'caption', $this->runStatus());
             $this->UpdateFormField('BaselineStatus', 'caption', $this->baselineStatus());
             $this->UpdateFormField('SurveyStatus', 'caption', $this->surveyStatus());
+            $this->UpdateFormField('PartsStatus', 'caption', $this->partsStatus());
         }
     }
 
@@ -173,7 +178,7 @@ class AnlagenDoku extends IPSModule
     {
         $snapshot = $this->collect();
         $rooms = $this->rooms($snapshot);
-        $renderer = new ADOK_Renderer($snapshot, $this->branding(), ['rooms' => $rooms, 'key' => $this->keyDevices(), 'parts' => $this->parts(), 'terms' => $this->terms($snapshot)]);
+        $renderer = new ADOK_Renderer($snapshot, $this->branding(), ['rooms' => $rooms, 'key' => $this->keyDevices(), 'parts' => $this->parts(), 'terms' => $this->terms($snapshot), 'care' => $this->care()]);
 
         $this->store('TechnikDoku', ADOK_Text::t('Technical manual'), 'html', $renderer->renderTechnik($this->ReadPropertyBoolean('IncludeVariables')));
         $this->store('BetreiberDoku', ADOK_Text::t('Operator manual'), 'html', $renderer->renderBetreiber());
@@ -193,7 +198,7 @@ class AnlagenDoku extends IPSModule
             $hint .= ' ' . ADOK_Text::t('No rooms found, the operator manual follows the object tree. The category with the rooms can be selected under “Operator manual”.');
         }
 
-        $this->WriteAttributeString('LastRun', $this->encode(['time' => time(), 'rooms' => $rooms === null ? 0 : count($rooms)]));
+        $this->WriteAttributeString('LastRun', $this->encode(['time' => time(), 'rooms' => $rooms === null ? 0 : count($rooms), 'noVendor' => ADOK_Parts::missing(ADOK_Parts::build($snapshot, $this->parts()))]));
         $masked = array_sum($snapshot['filterLog']);
         return $this->report(true, ADOK_Text::t('Documentation created: %d objects, %d fields filtered. The documents are stored as media objects below this instance.', count($snapshot['objects']), $masked) . $hint);
     }
@@ -264,6 +269,29 @@ class AnlagenDoku extends IPSModule
         return array_map(fn ($r) => ['Key' => $r['key'], 'Name' => $r['name'], 'Edition' => $r['edition'], 'Provider' => $r['provider'], 'Holder' => $r['holder'],
             'Expires' => ADOK_Terms::date($r['expires']), 'Renewal' => $r['renewal'], 'After' => $r['after'], 'deletable' => $r['key'] === ''],
             ADOK_Terms::rows($license, ADOK_Terms::read((string) $this->ReadPropertyString('Terms'))));
+    }
+
+    /** Wiederkehrende Arbeiten für den Wartungsplan. */
+    private function care(): array
+    {
+        return ADOK_Maintenance::rows(ADOK_Maintenance::read((string) $this->ReadPropertyString('Maintenance')));
+    }
+
+    /** Dieselben Arbeiten für das Formular. Vorgegebene Zeilen lassen sich nicht löschen, Abstand 0 blendet sie aus. */
+    private function careRows(): array
+    {
+        return array_map(fn ($r) => ['Key' => $r['key'], 'Name' => $r['name'], 'Interval' => $r['months'], 'Last' => ADOK_Terms::date($r['last']), 'Who' => $r['who'], 'Note' => $r['note'], 'deletable' => $r['key'] === ''], $this->care());
+    }
+
+    private function partsStatus(): string
+    {
+        $missing = $this->lastRun()['noVendor'] ?? null;
+        if ($missing === null) {
+            return ADOK_Text::t('ℹ️ After “Create documentation” you can see here how many manufacturers are missing.');
+        }
+        return $missing > 0
+            ? ADOK_Text::t('⚠️ Entries without a readable manufacturer in the last run: %d. They are listed in the technical manual under “Parts list”.', (int) $missing)
+            : ADOK_Text::t('✅ In the last run no manufacturer was missing.');
     }
 
     /** @return int[] Visualisierungen und Ansichten, die im Leistungsnachweis nicht zählen */

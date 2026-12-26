@@ -99,8 +99,27 @@
             ]
         },
         {
+            "type": "ExpansionPanel", "name": "PanelMaintenance", "caption": "Maintenance plan",
+            "items": [
+                {
+                    "type": "List", "name": "Maintenance", "caption": "Recurring tasks", "rowCount": 6, "add": true, "delete": true, "loadValuesFromConfiguration": false, "values": [],
+                    "columns": [
+                        { "caption": "Task", "name": "Name", "width": "auto", "add": "", "edit": { "type": "ValidationTextBox" } },
+                        { "caption": "Key", "name": "Key", "width": "0px", "visible": false, "add": "", "save": true },
+                        { "caption": "Interval (months)", "name": "Interval", "width": "150px", "add": 12, "edit": { "type": "NumberSpinner", "minimum": 0, "maximum": 120 } },
+                        { "caption": "Last done", "name": "Last", "width": "130px", "add": "{\"year\":0,\"month\":0,\"day\":0}", "edit": { "type": "SelectDate" } },
+                        { "caption": "Responsible", "name": "Who", "width": "130px", "add": "", "edit": { "type": "Select", "options": [] } },
+                        { "caption": "Note", "name": "Note", "width": "300px", "add": "", "edit": { "type": "ValidationTextBox" } }
+                    ]
+                },
+                { "type": "Label", "name": "MaintenanceHint", "caption": "Appears in the operator manual. The next date results from “Last done” and the interval. Interval 0 takes a task out of the plan." },
+                { "type": "Label", "caption": "Weak batteries, silent devices and expiring licenses are added automatically. After a maintenance visit please enter the new date and create the documentation again." }
+            ]
+        },
+        {
             "type": "ExpansionPanel", "name": "PanelParts", "caption": "Parts list",
             "items": [
+                { "type": "Label", "name": "PartsStatus", "caption": "" },
                 {
                     "type": "List", "name": "Parts", "caption": "Additions and corrections", "rowCount": 6, "add": true, "delete": true, "changeOrder": true,
                     "columns": [

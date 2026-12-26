@@ -40,6 +40,20 @@ For the change report, click “Save handover state” at handover and “Create
 
 Counted are functions, not cables, installation or working time. Each device counts once, in the first room that contains it and with its main function: a motion detector that also measures the brightness is a motion detector. For the infrastructure, the record lists operating system, Symcon version, license scope and each gateway with its number of devices. Who supplied computer and licenses is set by hand. Devices without a room are missing, except for the central equipment. The record does not replace a survey under construction contract law.
 
+## Maintenance plan
+
+The operator manual contains a table of what has to be done and when, the next task first. Overdue tasks and those due soon are highlighted.
+
+- Weak batteries, devices that have not reported for a long time and expiring licenses from “Licenses and terms” are added automatically. Whatever renews itself is left out.
+- Three tasks are preset: check the backup, update Symcon and modules, check the firmware of the devices. Interval 0 takes one of them out of the plan.
+- Add your own tasks in the form under “Maintenance plan”. The next date results from “Last done” and the interval in months. Without a date the table says “set a date”.
+
+The module does not send reminders and checks neither backups nor firmware versions. After maintenance, enter the new date and create the documentation again.
+
+## Parts list
+
+The technical manual sorts the devices by manufacturer. If entries lack a manufacturer, their number is shown at the beginning of the parts list and, after a run, in the form as well. It can be added under “Parts list”. The column “Details” distinguishes what the module recognized from what was entered by hand.
+
 ## Licenses and terms
 
 “Licenses and terms” lists what is limited in time: provider, licensee, expiry date, who renews and what is missing afterwards. The table appears in the operator manual and in the service record. Whatever ends within 90 days is highlighted there. Prices are not included.

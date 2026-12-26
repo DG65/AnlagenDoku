@@ -40,6 +40,20 @@ Für den Änderungsbericht bei der Übergabe „Übergabestand festschreiben“ 
 
 Gezählt werden Funktionen, keine Leitungen, keine Montage und keine Arbeitszeit. Jedes Gerät zählt einmal, im ersten Raum, der es enthält, und mit seiner wichtigsten Funktion: Ein Bewegungsmelder, der auch die Helligkeit misst, ist ein Bewegungsmelder. Zur Infrastruktur nennt der Nachweis Betriebssystem, Symcon-Version, Lizenzumfang und jedes Gateway mit seiner Gerätezahl. Wer Rechner und Lizenzen geliefert hat, wählst du von Hand. Geräte ohne Raum fehlen, ausgenommen die zentrale Technik. Der Nachweis ersetzt kein Aufmaß nach Bauvertragsrecht.
 
+## Wartungsplan
+
+Die Betreiber-Doku enthält eine Tabelle, was wann zu tun ist, das Nächste zuerst. Überfälliges und bald Fälliges ist hervorgehoben.
+
+- Automatisch hinein kommen schwache Batterien, Geräte, die lange nichts gemeldet haben, und endende Lizenzen aus „Lizenzen und Laufzeiten“. Was sich selbst verlängert, fehlt.
+- Vorgegeben sind drei Arbeiten: Datensicherung prüfen, Symcon und Module aktualisieren, Firmware der Geräte prüfen. Abstand 0 nimmt eine davon aus dem Plan.
+- Eigene Arbeiten im Formular unter „Wartungsplan“ ergänzen. Der nächste Termin ergibt sich aus „Zuletzt erledigt“ und dem Abstand in Monaten. Ohne Datum steht dort „Termin festlegen“.
+
+Das Modul erinnert nicht von selbst und prüft weder Sicherungen noch Firmwarestände. Nach einer Wartung das neue Datum eintragen und die Doku neu erzeugen.
+
+## Stückliste
+
+Die Technik-Doku ordnet die Geräte nach Hersteller. Fehlt bei Einträgen der Hersteller, steht die Zahl am Anfang der Stückliste und nach einem Lauf auch im Formular. Nachtragen lässt er sich unter „Stückliste“. Die Spalte „Angaben“ unterscheidet, was das Modul erkannt hat und was von Hand eingetragen ist.
+
 ## Lizenzen und Laufzeiten
 
 Unter „Lizenzen und Laufzeiten“ steht, was befristet ist: Anbieter, Lizenznehmer, Ablaufdatum, wer verlängert und was danach fehlt. Die Tabelle erscheint in der Betreiber-Doku und im Leistungsnachweis. Was in den nächsten 90 Tagen endet, ist dort hervorgehoben. Preise kommen nicht vor.
