@@ -105,8 +105,8 @@ ADOK_GetLastMessage(int $InstanzID): string; // Meldung des letzten Laufs
 
 ```
 php tests/run.php                          # Prüfungen mit Beispielanlage, auch auf durchgerutschte Zugangsdaten
-php tools/build_sample.php                 # Beispieldokumente nach docs/beispiel/
-php tools/build_sample.php <Ordner> en     # dieselben auf Englisch
+php .tools/build_sample.php                 # Beispieldokumente nach docs/beispiel/
+php .tools/build_sample.php <Ordner> en     # dieselben auf Englisch
 ```
 
 `tests/fixture.php` enthält eine erfundene Anlage mit absichtlich eingebauten Test-Geheimnissen. Landet eines davon in einer Ausgabe, schlagen die Prüfungen fehl.

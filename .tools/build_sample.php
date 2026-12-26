@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Erzeugt Beispieldokumente aus der synthetischen Anlage:  php tools/build_sample.php [Zielordner]
+ * Erzeugt Beispieldokumente aus der synthetischen Anlage:  php .tools/build_sample.php [Zielordner]
  */
 require __DIR__ . '/../tests/stubs.php';
 require __DIR__ . '/../tests/fixture.php';

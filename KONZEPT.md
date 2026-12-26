@@ -199,7 +199,7 @@ library.json
 AnlagenDoku/        module.json, module.php, form.json
 libs/               SecretFilter.php  Collector.php  ZWave.php  Analyzer.php  Renderer.php  Pdf.php  Differ.php
 tests/              IPS-Stubs, synthetische Anlage, Testlauf
-tools/              build_sample.php (erzeugt docs/beispiel/*.html)
+.tools/             build_sample.php (erzeugt docs/beispiel/*.html)
 ```
 
 Nur `Collector.php` und `module.php` rufen Symcon-Funktionen auf. Filter, Auswertung, Rendering und Vergleich sind reines PHP und laufen ohne Symcon – deshalb Entwicklung mit synthetischen Daten möglich.
