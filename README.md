@@ -26,7 +26,7 @@ Stand: v0.2.0, siehe [CHANGELOG.md](CHANGELOG.md). Noch nicht veröffentlicht. H
 1. Instanz „DG65-Toolkit Anlagendoku“ anlegen.
 2. Firmenkopf und Anlage ausfüllen.
 3. Unter „Betreiber-Doku“ die Kategorie mit den Räumen wählen. Mit dem Modul Raumstruktur entfällt das. Die Zeile darunter zeigt, woher die Räume kommen.
-4. „Übernehmen“, danach „Doku erzeugen“ klicken. Ein Lauf dauert bei großen Anlagen bis zu einer Minute.
+4. „Übernehmen“, danach „Doku erzeugen“ klicken. Ein Lauf dauert je nach Größe und Auslastung der Anlage wenige Sekunden bis etwa zwei Minuten.
 5. Die Dokumente liegen als Medienobjekte unter der Instanz, auf Wunsch zusätzlich als Dateien in einem Ordner auf dem Symcon-Server. Das Formular nennt den üblichen Pfad je Betriebssystem.
 
 Für den Änderungsbericht bei der Übergabe „Übergabestand festschreiben“ klicken, später „Änderungsbericht erzeugen“.
@@ -52,7 +52,9 @@ Das Modul erinnert nicht von selbst und prüft weder Sicherungen noch Firmwarest
 
 ## Stückliste
 
-Die Technik-Doku ordnet die Geräte nach Hersteller. Fehlt bei Einträgen der Hersteller, steht die Zahl am Anfang der Stückliste und nach einem Lauf auch im Formular. Nachtragen lässt er sich unter „Stückliste“. Die Spalte „Angaben“ unterscheidet, was das Modul erkannt hat und was von Hand eingetragen ist.
+Die Technik-Doku ordnet die Geräte nach Hersteller. Fehlt bei Einträgen der Hersteller, steht die Zahl am Anfang der Stückliste und nach einem Lauf auch im Formular. Nachtragen lässt er sich unter „Stückliste“. Die Spalte „Angaben“ unterscheidet, was das Modul erkannt hat, was von Hand eingetragen ist und wo der Hersteller fehlt.
+
+MQTT-Einträge mit demselben Thema (`Wallbox/strom`, `Wallbox/status`) zählen als ein Gerät. Trägst du bei einem davon den Hersteller ein, gilt er für alle. Zusatzfunktionen ohne eigenes Gerät stehen am Ende unter „Ohne Herstellerangabe“. Erkannt werden sie daran, dass der angegebene Hersteller der Autor des Moduls ist, oder dass ein anderes Modul derselben Bibliothek das eigentliche Gerät einbindet. Stimmt das im Einzelfall nicht, hilft ein Eintrag von Hand.
 
 ## Lizenzen und Laufzeiten
 

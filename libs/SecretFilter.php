@@ -400,6 +400,10 @@ class ADOK_SecretFilter
             if (preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $s)) {
                 return $s; // GUID
             }
+            // Pfad aus lauter Wörtern wie „WP/main/Z1_Heat_Curve_Low“: in jedem Stück einheitlich geschrieben, höchstens kurze Nummern
+            if (strpos($s, '/') > 0 && preg_match('~^(?>(?:[A-Za-z]?[a-z]{1,13}|[A-Z]{1,8}|[A-Za-z]{1,2}\d{1,2}|\d{1,3})(?:[/_\-]|$))+$~', $s)) {
+                return $s;
+            }
             if (preg_match('/[0-9]/', $s) && preg_match('/[A-Za-z]/', $s)) {
                 $this->hit('Value (long random string)');
                 return self::MASK;

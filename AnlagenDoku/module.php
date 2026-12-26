@@ -199,8 +199,16 @@ class AnlagenDoku extends IPSModule
         }
 
         $this->WriteAttributeString('LastRun', $this->encode(['time' => time(), 'rooms' => $rooms === null ? 0 : count($rooms), 'noVendor' => ADOK_Parts::missing(ADOK_Parts::build($snapshot, $this->parts()))]));
+        $hint .= $this->busyHint($snapshot);
         $masked = array_sum($snapshot['filterLog']);
         return $this->report(true, ADOK_Text::t('Documentation created: %d objects, %d fields filtered. The documents are stored as media objects below this instance.', count($snapshot['objects']), $masked) . $hint);
+    }
+
+    /** Fehlen Konfigurationen, weil Instanzen blockiert waren, darf die Meldung nicht nach einer vollständigen Doku klingen. */
+    private function busyHint(array $snapshot): string
+    {
+        $skipped = count(array_keys(array_column($snapshot['instances'], 'configNote'), ADOK_Collector::NOTE_BLOCKED, true));
+        return $skipped > 0 ? ' ' . ADOK_Text::t('⚠️ Incomplete: the configuration of %d instances is missing because the system was busy. Please create the documentation again later.', $skipped) : '';
     }
 
     private function serviceRecord(): bool

@@ -61,10 +61,10 @@ Einschränkung: Store-Suche in der Konsole selbst wurde nicht geprüft, nur die 
 
 1. Deckblatt: Firmenkopf/Logo, Anlage, Standort, Betreiber, Erstellungsdatum, Symcon-Version.
 2. System: Kernel-Version, Plattform, Objektzahlen.
-3. Auffälligkeiten: Instanzen mit Status ≥ 200, defekte Skripte, Links/Ereignisse ohne Ziel, inaktive Ereignisse.
+3. Auffälligkeiten: Instanzen mit Status ≥ 200 samt Klartext aus dem Formular des Moduls (`IPS_Translate`), defekte Skripte, Links/Ereignisse ohne Ziel, inaktive Ereignisse.
 4. Schnittstellen und Gateways: I/O- und Splitter-Instanzen mit Adresse, Status, angeschlossenen Geräten.
 5. Geräte: Instanzen Typ „Gerät“ mit ID, Ort, Modul, Verbindungskette, Adresse, Status, gefilterter Konfiguration.
-   Danach die **Stückliste nach Hersteller**: Modell, Anzahl, Seriennummer, Firmware. Quelle sind Konfiguration, Variablen der Instanz und die Herstellerangabe des Moduls (`IPS_GetModule`, `Vendor`). Nennt das Modul nur einen Übertragungsweg (MQTT, Z-Wave …), steht das Gerät unter „Hersteller nicht auslesbar“. Ergänzungen von Hand gehen vor, die Spalte „Angaben“ trennt erkannt und eingetragen. Am Anfang steht die Zahl der Einträge ohne Hersteller.
+   Danach die **Stückliste nach Hersteller**: Modell, Anzahl, Seriennummer, Firmware. Quelle sind Konfiguration, Variablen der Instanz und die Herstellerangabe des Moduls (`IPS_GetModule`, `Vendor`). Nennt das Modul nur einen Übertragungsweg (MQTT, Z-Wave …), steht das Gerät unter „Hersteller nicht auslesbar“. Ergänzungen von Hand gehen vor, die Spalte „Angaben“ trennt erkannt und eingetragen. Am Anfang steht die Zahl der Einträge ohne Hersteller. MQTT-Einträge werden nach Thema und Verbindung zusammengefasst, Zusatzfunktionen ohne eigenes Gerät ausgesondert.
 6. Weitere Instanzen: Konfiguratoren, Discovery, Kern, Visualisierung.
 7. Variablen: Typ, Profil, Aktion, Archiv, „verwendet von“.
 8. Ereignisse: Typ, Auslöser in Klartext, Ziel, aktiv, letzter/nächster Lauf.

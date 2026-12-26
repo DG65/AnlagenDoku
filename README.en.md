@@ -26,7 +26,7 @@ Status: v0.2.0, see [CHANGELOG.md](CHANGELOG.md) (German). Not published yet.
 1. Create an instance “DG65-Toolkit Anlagendoku”.
 2. Fill in letterhead and installation.
 3. Select the category with the rooms under “Operator manual”. This is not needed with the module Raumstruktur. The line below shows where the rooms come from.
-4. Click “Apply”, then “Create documentation”. A run takes up to a minute on large installations.
+4. Click “Apply”, then “Create documentation”. A run takes from a few seconds to about two minutes, depending on the size and load of the system.
 5. The documents are stored as media objects below the instance and, if desired, also as files in a folder on the Symcon server. The form names the usual path for each operating system.
 
 For the change report, click “Save handover state” at handover and “Create change report” later.
@@ -52,7 +52,9 @@ The module does not send reminders and checks neither backups nor firmware versi
 
 ## Parts list
 
-The technical manual sorts the devices by manufacturer. If entries lack a manufacturer, their number is shown at the beginning of the parts list and, after a run, in the form as well. It can be added under “Parts list”. The column “Details” distinguishes what the module recognized from what was entered by hand.
+The technical manual sorts the devices by manufacturer. If entries lack a manufacturer, their number is shown at the beginning of the parts list and, after a run, in the form as well. It can be added under “Parts list”. The column “Details” shows what the module recognized, what was entered by hand and where the manufacturer is missing.
+
+MQTT entries with the same topic (`Wallbox/power`, `Wallbox/state`) count as one device. If you enter the manufacturer for one of them, it applies to all. Additional functions without a device of their own are listed at the end under “Without manufacturer information”. They are recognized by the fact that the stated manufacturer is the author of the module, or that another module of the same library integrates the actual device. If this is wrong in a particular case, an entry by hand helps.
 
 ## Licenses and terms
 

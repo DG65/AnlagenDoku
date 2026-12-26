@@ -15,6 +15,7 @@ class ADOK_Collector
 
     private const ADDRESS_KEY = '/^(host|hostname|ip|ipaddress|address|adresse|url|uri|port|baudrate|readaddress|writeaddress|deviceid|unitid|unit|slaveid|stationid|topic|mqtttopic|basetopic|serial(number)?|mac(address)?|channel|kanal|groupaddress|busaddress|nodeid)$/i';
 
+    private array $statusTexts = []; // je Instanz mit schon gelesenem Formular: Status => Text
     private ADOK_SecretFilter $filter;
     private bool $withConfig;
     /**
@@ -172,6 +173,7 @@ class ADOK_Collector
         }
 
         $this->fillConfigs($snap['instances']);
+        $this->fillStatus($snap['instances']);
         $this->fillProducts($snap);
         $this->fillBatteries($snap);
         $this->fillStorages($snap);
@@ -274,6 +276,7 @@ class ADOK_Collector
             // füllt fillConfigs()
             'config'       => [],
             'configNote'   => '',
+            'statusNote'   => '', // Klartext zum Fehlerstatus, füllt fillStatus()
             'masked'       => [],
             'address'      => '',
             'references'   => $refs,
@@ -412,6 +415,49 @@ class ADOK_Collector
     }
 
     /**
+     * Klartext zu Fehlerstatus nachtragen, wie ihn die Konsole zeigt. Er steht im Formular des Moduls.
+     * Konfiguratoren und Discovery werden dafür nicht eigens gefragt, ihre Formulare suchen oft im Netz.
+     */
+    private function fillStatus(array &$instances): void
+    {
+        foreach ($instances as $id => $i) {
+            if ($i['status'] < 200 || $this->isOwn($i['moduleId'])) {
+                continue;
+            }
+            if (!isset($this->statusTexts[$id])) {
+                if ($this->blocked >= self::MAX_BLOCKED || in_array($i['moduleType'], [4, 5], true)) {
+                    continue;
+                }
+                $this->formQueries++;
+                $this->statusTexts[$id] = self::statusFromForm($this->query(fn () => IPS_GetConfigurationForm($id)));
+            }
+            $text = $this->statusTexts[$id][$i['status']] ?? '';
+            if ($text === '') {
+                continue;
+            }
+            try {
+                $local = function_exists('IPS_Translate') ? @IPS_Translate($id, $text) : $text;
+            } catch (Throwable $e) {
+                $local = $text;
+            }
+            $text = trim((string) preg_replace('/\s+/u', ' ', is_string($local) && $local !== '' ? $local : $text));
+            $instances[$id]['statusNote'] = $this->filter->filterText(mb_strlen($text) > 200 ? mb_substr($text, 0, 199) . '…' : $text);
+        }
+    }
+
+    /** @return array<int, string> Status => Text */
+    private static function statusFromForm(?array $form): array
+    {
+        $out = [];
+        foreach (is_array($form['status'] ?? null) ? $form['status'] : [] as $row) {
+            if (is_array($row) && is_numeric($row['code'] ?? null) && is_string($row['caption'] ?? null)) {
+                $out[(int) $row['code']] = $row['caption'];
+            }
+        }
+        return $out;
+    }
+
+    /**
      * Konfiguration und Passwortfelder einer Instanz. Ohne lesbares Formular gibt es keine Konfiguration,
      * weil die Passwortfelder dann nicht erkennbar sind.
      *
@@ -445,6 +491,7 @@ class ADOK_Collector
         if (!is_array($form) || !is_array($form['elements'] ?? null)) {
             return [null, [], self::NOTE_FORM];
         }
+        $this->statusTexts[$id] = self::statusFromForm($form);
         $known['pw'] += array_fill_keys(ADOK_SecretFilter::passwordFieldsFromForm($form), true);
         $known['fields'] += array_fill_keys(ADOK_SecretFilter::fieldNamesFromForm($form), true);
         $this->forms[$moduleId] = $known;

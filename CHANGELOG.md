@@ -7,6 +7,10 @@
 - Lizenzen und Laufzeiten: eine Tabelle mit Anbieter, Lizenznehmer, Ablaufdatum, Verlängerung und den Folgen, in Betreiber-Doku und Leistungsnachweis. Das Ende der Subskription von Symcon und IPSView liest das Modul aus. Was in den nächsten 90 Tagen endet, ist hervorgehoben.
 - Wartungsplan in der Betreiber-Doku: Schwache Batterien, stumme Geräte und endende Lizenzen kommen automatisch hinein. Datensicherung, Updates und Firmware sind vorgegeben, eigene Arbeiten kommen im Formular dazu. Der nächste Termin ergibt sich aus „Zuletzt erledigt“ und dem Abstand, Fälliges ist hervorgehoben.
 - Stückliste: Am Anfang steht, wie viele Einträge keinen auslesbaren Hersteller haben. Die Spalte „Angaben“ zeigt, was erkannt und was von Hand eingetragen ist. Das Formular nennt die Zahl des letzten Laufs.
+- Stückliste: MQTT-Einträge mit demselben Thema zählen als ein Gerät. Nutzt ein bekanntes Gerät das Thema, gehören sie zu ihm. Zusatzfunktionen wie Raumgruppen, Sprachausgabe oder Abrechnungen stehen nicht mehr als Gerät eines Herstellers in der Liste.
+- Technik-Doku: Bei Instanzen mit Fehler steht der Klartext des Moduls neben der Statusnummer.
+- War das System während eines Laufs ausgelastet und fehlen deshalb Konfigurationen, sagt das die Abschlussmeldung.
+- Der Schutzfilter hält lange MQTT-Themen aus lesbaren Wörtern nicht mehr für einen Schlüssel.
 - Der Katalog zählt Symcon-Visualisierungen und IPSView-Ansichten und kennt die IPSView-Lizenz als eigene Position. Entwürfe und Tests lassen sich unter „Visualisierungen und Ansichten“ abwählen.
 - Eine Wärmepumpe, die über zwei Module eingebunden ist, zählt einmal. Ein Stromspeicher zählt auch dann, wenn nur der Wechselrichter seine Werte liefert.
 - Der Schalter „Zusätzlich PDF-Dateien erzeugen“ gilt für Betreiber-Doku und Leistungsnachweis.

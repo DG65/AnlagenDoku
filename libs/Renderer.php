@@ -125,7 +125,7 @@ class ADOK_Renderer
                 $this->h(ADOK_Text::t(ADOK_Analyzer::MODULE_TYPES[$i['moduleType']] ?? '')) . '<br><span class="sub">' . $this->h($i['moduleName']) . '</span>',
                 $this->h($i['address']),
                 $i['connectionId'] ? $this->ref($i['connectionId']) : '–',
-                $this->status($i['status']),
+                $this->status($i['status'], $i['statusNote'] ?? ''),
                 $children ? implode('<br>', $children) : '–',
             ];
         }
@@ -153,7 +153,7 @@ class ADOK_Renderer
                 $this->h($i['moduleName']) . '<br><span class="sub">' . $this->h(ADOK_Text::t(ADOK_Analyzer::MODULE_TYPES[$i['moduleType']] ?? '')) . ' ' . $this->h($i['moduleId']) . '</span>',
                 $chain ? implode(' → ', $chain) : '–',
                 $this->h($i['address']),
-                $this->status($i['status']),
+                $this->status($i['status'], $i['statusNote'] ?? ''),
             ];
         }
         $h = $this->table([ADOK_Text::t('Instance / location'), ADOK_Text::t(ADOK_Text::t('Modules')), ADOK_Text::t('Connection'), ADOK_Text::t('Address'), ADOK_Text::t('Status')], $rows);
@@ -166,8 +166,11 @@ class ADOK_Renderer
     private function tParts(): string
     {
         $p = ADOK_Parts::build($this->s, $this->layout['parts']);
-        $origin = function (array $devices): string {
+        $origin = function (array $devices, bool $missing): string {
             $n = count(array_filter(array_column($devices, 'entered')));
+            if ($missing) {
+                return $n === 0 ? ADOK_Text::t('manufacturer missing') : ADOK_Text::t('model entered, manufacturer missing');
+            }
             return $n === 0 ? ADOK_Text::t('recognized') : ($n === count($devices) ? ADOK_Text::t('entered') : ADOK_Text::t('partly entered'));
         };
         $rows = function (array $list, bool $via) use ($origin): array {
@@ -175,7 +178,7 @@ class ADOK_Renderer
             foreach ($list as $r) {
                 $dev = [];
                 foreach ($r['devices'] as $d) {
-                    $extra = array_filter([$d['serial'] !== '' ? ADOK_Text::t('SN %s', $d['serial']) : '', $d['firmware'] !== '' ? ADOK_Text::t('Firmware %s', $d['firmware']) : '']);
+                    $extra = array_filter([$d['serial'] !== '' ? ADOK_Text::t('SN %s', $d['serial']) : '', $d['firmware'] !== '' ? ADOK_Text::t('Firmware %s', $d['firmware']) : '', $d['also'] > 0 ? ADOK_Text::t('plus MQTT entries: %d', $d['also']) : '']);
                     $dev[] = ($d['id'] > 0 ? $this->ref($d['id']) : ADOK_Text::t('entered manually')) . ($extra ? ' <span class="sub">' . $this->h(implode(', ', $extra)) . '</span>' : '');
                 }
                 $more = count($dev) - 25;
@@ -183,10 +186,10 @@ class ADOK_Renderer
                     $dev = array_merge(array_slice($dev, 0, 25), [ADOK_Text::t('and %d more, see chapter “Devices”', $more)]);
                 }
                 $out[] = array_merge($via ? [$this->h($r['via'] !== '' ? $r['via'] : '–')] : [], [
-                    $this->h($r['label']) . ($r['module'] !== '' && $r['module'] !== $r['label'] ? '<br><span class="sub">' . $this->h(ADOK_Text::t('Module %s', $r['module'])) . '</span>' : ''),
+                    $this->h($r['label']) . ($r['module'] !== '' && $r['module'] !== $r['label'] ? '<br><span class="sub">' . $this->h($r['merged'] > 1 ? ADOK_Text::t('Module %s, %d entries', $r['module'], $r['merged']) : ADOK_Text::t('Module %s', $r['module'])) . '</span>' : ''),
                     (string) $r['count'],
                     implode('<br>', $dev),
-                    $this->h($origin($r['devices'])),
+                    $this->h($origin($r['devices'], $via)),
                 ]);
             }
             return $out;
@@ -207,8 +210,8 @@ class ADOK_Renderer
             $h .= '<p>' . ADOK_Text::t('No manufacturer information found.') . '</p>';
         }
         if ($p['unknown']) {
-            $h .= '<h3>' . ADOK_Text::t('Manufacturer not readable') . '</h3><p>' . ADOK_Text::t('Only the transmission path or the model is known here. With MQTT and Modbus in particular, many instances often belong to one device.') . '</p>'
-                . $this->table([ADOK_Text::t('Transmission'), ADOK_Text::t('Device / model'), ADOK_Text::t('Instances'), ADOK_Text::t('Integrated as'), ADOK_Text::t('Details')], $rows($p['unknown'], true));
+            $h .= '<h3>' . ADOK_Text::t('Manufacturer not readable') . '</h3><p>' . ADOK_Text::t('Only the transmission path or the model is known here. MQTT entries with the same topic are combined into one device. With Modbus, several entries often belong to one device.') . '</p>'
+                . $this->table([ADOK_Text::t('Transmission'), ADOK_Text::t('Device / model'), ADOK_Text::t('Quantity'), ADOK_Text::t('Integrated as'), ADOK_Text::t('Details')], $rows($p['unknown'], true));
         }
         if ($p['plain']) {
             $names = [];
@@ -1258,10 +1261,10 @@ CSS;
         return implode($sep, $parts);
     }
 
-    private function status(int $status): string
+    private function status(int $status, string $note = ''): string
     {
         $t = $this->h(ADOK_Analyzer::statusText($status));
-        return $status >= 200 ? '<span class="lvl err">' . $t . '</span>' : ($status === 102 ? $t : '<span class="lvl note">' . $t . '</span>');
+        return $status >= 200 ? '<span class="lvl err">' . $t . '</span>' . ($note !== '' ? '<br><span class="sub">' . $this->h($note) . '</span>' : '') : ($status === 102 ? $t : '<span class="lvl note">' . $t . '</span>');
     }
 
     private function dt(int $ts): string

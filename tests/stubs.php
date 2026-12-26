@@ -56,6 +56,7 @@ function IPS_GetConfigurationForm(int $id): string
     }
     return $raw ?? json_encode((fx()['forms'][$id] ?? []) ?: ['elements' => []]);
 }
+function IPS_Translate(int $id, string $text): string { return fx()['translate'][$text] ?? $text; }
 function IPS_GetReferenceList(int $id): array { return fx()['refs'][$id] ?? []; }
 function IPS_GetVariable(int $id): array { return fx()['variables'][$id]; }
 function IPS_GetScript(int $id): array { return fx()['scripts'][$id]; }

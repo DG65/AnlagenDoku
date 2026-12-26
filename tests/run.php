@@ -261,6 +261,9 @@ $quiet = function (callable $call, bool $expect, string $message, string $what) 
 };
 $quiet(fn () => @$m->GenerateDiff(), false, 'Kein Übergabestand', 'GenerateDiff() ohne Übergabestand');
 $quiet(fn () => $m->Generate(), true, 'Doku erzeugt', 'Generate()');
+$busy = new ReflectionMethod('AnlagenDoku', 'busyHint');
+check($busy->invoke($m, ['instances' => [['configNote' => ''], ['configNote' => ADOK_Collector::NOTE_OWN]]]) === '' && strpos($m->GetLastMessage(), 'Unvollständig') === false, 'Generate(): vollständig ohne Hinweis');
+check(strpos($busy->invoke($m, ['instances' => [5 => ['configNote' => ADOK_Collector::NOTE_BLOCKED], 7 => ['configNote' => ''], 9 => ['configNote' => ADOK_Collector::NOTE_BLOCKED]]]), '⚠️ Unvollständig: Bei 2 Instanzen') === 1, 'Generate(): Hinweis bei ausgelastetem System');
 $quiet(fn () => $m->SaveBaseline(), true, 'Übergabestand vom', 'SaveBaseline()');
 
 $doc = function (string $ident): string {
@@ -429,6 +432,71 @@ foreach ($old['instances'] as &$oi) {
 unset($oi);
 check(ADOK_Parts::build($old)['vendors'] === [], 'Stückliste: Übergabestand älterer Fassung');
 check(strpos($technik, 'Stückliste nach Hersteller') !== false && strpos($technik, 'SN SH3-0815-4711') !== false && strpos($betreiber, 'SH3-0815') === false, 'Stückliste nur in der Technik-Doku');
+// Software ist kein Gerät, MQTT-Einträge gehören zu ihrem Thema
+$dev = fn (string $module, int $conn = 0, string $address = '', array $product = [], string $note = '') => ['moduleId' => '{' . $module . '}', 'moduleName' => $module, 'moduleType' => 3, 'status' => 102, 'connectionId' => $conn, 'address' => $address, 'configNote' => $note, 'product' => $product];
+$lib = fn (string $author, array $modules) => ['author' => $author, 'modules' => array_map(fn ($m) => ['id' => '{' . $m . '}'], $modules)];
+$sw = ['libraries' => [$lib('Autorin', ['Fahrtenbuch', 'Eigenbau', 'Anzeige']), $lib('Autorin', ['Box', 'BoxSprache', 'BoxGruppe', 'BoxAnzeige']), $lib('Autorin', ['Wolke'])], 'instances' => [
+    1 => $dev('Fahrtenbuch', 0, '', ['moduleVendor' => 'autorin']), 2 => $dev('Eigenbau', 0, 'Host: 192.0.2.1', ['moduleVendor' => 'Autorin']), 3 => $dev('Anzeige', 77, '', ['moduleVendor' => 'Autorin']),
+    4 => $dev('Box', 0, 'Host: 192.0.2.2', ['moduleVendor' => 'Klang']), 5 => $dev('BoxSprache', 0, '', ['moduleVendor' => 'Klang']), 6 => $dev('Box', 0, '', ['moduleVendor' => 'Klang']),
+    10 => $dev('BoxAnzeige', 0, 'DeviceID: 4', ['moduleVendor' => 'Klang']), 7 => $dev('BoxGruppe', 0, '', ['moduleVendor' => 'Klang'], 'x'), 8 => $dev('Wolke', 0, '', ['moduleVendor' => 'Wärme AG']), 9 => $dev('Fremd', 0, '', ['moduleVendor' => 'Ohne Bibliothek'])]];
+$objs = fn (array $s) => array_map(fn () => ['type' => 1, 'parent' => 0, 'name' => 'x'], $s['instances']);
+$sw['objects'] = $objs($sw);
+$sp = ADOK_Parts::build($sw);
+check(array_keys($sp['plain']) === ['Anzeige', 'BoxSprache', 'Fahrtenbuch'], 'Stückliste: Software ohne Gerät: ' . json_encode(array_keys($sp['plain'])));
+check(array_map(fn ($l) => array_sum(array_column($l, 'count')), $sp['vendors']) === ['Autorin' => 1, 'Klang' => 4, 'Ohne Bibliothek' => 1, 'Wärme AG' => 1], 'Stückliste: Gerät mit Adresse, gestörtes Gerät, Cloud-Gerät und unlesbare Konfiguration bleiben: ' . json_encode($sp['vendors'], JSON_UNESCAPED_UNICODE));
+check(ADOK_Parts::vendor($sw, 5) === '' && ADOK_Parts::known($sw) === [2, 4, 6, 10, 7, 8, 9], 'Stückliste: Hersteller einzeln wie in der Liste');
+check(array_keys(ADOK_Parts::build($sw, [['id' => 5, 'vendor' => 'Klang', 'model' => 'Mini', 'count' => 1]])['plain']) === ['Anzeige', 'Fahrtenbuch'], 'Stückliste: Eintrag von Hand macht Software zum Gerät');
+
+$mq = fn (string $topic, int $conn = 50) => $dev('MQTT Server Device', $conn, 'Topic: ' . $topic, ['moduleVendor' => 'MQTT']);
+$ms = ['instances' => [1 => $mq('WP/main/Temp'), 2 => $mq('WP/main/Druck'), 3 => $mq('WB1/eto'), 4 => $mq('WB1/ate'), 5 => $mq('tele/lampe/STATE'), 6 => $mq('cmnd/lampe/POWER'), 7 => $mq('/Gate/x'), 8 => $mq('+/alle'), 9 => $mq('WB1/eto', 51),
+    10 => $dev('Pumpe', 50, 'Host: x, MQTTTopic: WP', ['moduleVendor' => 'Wärme AG']), 11 => $dev('MQTT Server Device', 50, '', ['moduleVendor' => 'MQTT']), 12 => $dev('Sensor', 50, 'Topic: WB1/z', ['moduleVendor' => 'MQTT', 'model' => 'S1'])]];
+$ms['objects'] = $objs($ms);
+$mp = ADOK_Parts::build($ms);
+$rows = [];
+foreach ($mp['unknown'] as $r) {
+    $rows[] = $r['label'] . ':' . $r['count'] . ':' . $r['merged'];
+}
+sort($rows);
+check($rows === ['Gate:1:1', 'MQTT Server Device:2:0', 'S1:1:0', 'WB1:1:1', 'WB1:1:2', 'lampe:1:2'], 'MQTT: nach Thema und Verbindung zusammengefasst: ' . json_encode($rows));
+check($mp['vendors']['Wärme AG'][0]['devices'][0]['also'] === 2 && ADOK_Parts::missing($mp) === 7, 'MQTT: Werte gehören zum Gerät mit demselben Thema');
+$mm = ADOK_Parts::build($ms, [['id' => 3, 'vendor' => 'Lader GmbH', 'model' => 'W1', 'count' => 1], ['id' => 5, 'vendor' => '', 'model' => '', 'count' => 0]]);
+check($mm['vendors']['Lader GmbH'][0]['devices'][0]['also'] === 1 && !in_array('lampe', array_column($mm['unknown'], 'label'), true) && ADOK_Parts::missing($mm) === 5, 'MQTT: ein Eintrag von Hand genügt für das ganze Gerät, Anzahl 0 lässt es weg');
+$mr = json_decode($baseline, true);
+$mr['instances'][24101] = ['address' => 'Topic: WP/a', 'product' => ['moduleVendor' => 'MQTT']] + $mr['instances'][24101];
+$mr['instances'][24102] = ['address' => 'Topic: WP/b', 'product' => ['moduleVendor' => 'MQTT']] + $mr['instances'][24102];
+$mrh = (new ADOK_Renderer($mr))->renderTechnik();
+check(strpos($mrh, 'WP<br><span class="sub">Modul Beispiel Aktor, 2 Einträge</span>') !== false && strpos($mrh, '<td>Hersteller fehlt</td>') !== false, 'MQTT: Zeile nennt Thema und Einträge, Hersteller fehlt');
+
+// Der Filter lässt Themen aus Wörtern stehen
+$pf = new ADOK_SecretFilter();
+foreach (['WP/main/Z1_Heat_Curve_Outside_High_Temp', 'WP/main/Z2_Cool_Curve_Target_Low_Temp', 'haus/keller/heizung/vorlauf_temperatur_2'] as $topic) {
+    check($pf->filterText($topic) === $topic, 'Filter: Thema bleibt lesbar: ' . $topic);
+}
+foreach (['k3Jd82hsLQ90xmZp47TgBvC1nR6yWe5a8UiOoP2s', 'aGVs/bG8gd29ybGQ9PQa1/b2c3d4e5f6g7h8', 'Topic/9f8e7d6c5b4a39281706f5e4d3c2b1a0', 'main/Heat_Curve_k3Jd82hsLQ90xmZp47TgBvC1', 'wort-wort-wort-wort-wort-wort-wort-12'] as $secret) {
+    check($pf->filterText($secret) !== $secret, 'Filter: Zufälliges bleibt gesperrt: ' . $secret);
+}
+$t = microtime(true);
+$pf->filterText(str_repeat('abc/', 5000) . '#1');
+check(microtime(true) - $t < 1, 'Filter: langer Pfad bremst nicht');
+
+// Fehlerstatus im Klartext
+$keepFx = $GLOBALS['FX'];
+$GLOBALS['FX']['translate'] = ['Device <b> not reachable, password=CANARY-status' => 'Gerät <b> nicht erreichbar, password=CANARY-status'];
+$GLOBALS['FX']['forms'][20300] = ['elements' => [], 'status' => [['code' => 102, 'caption' => 'ok'], ['code' => 201, 'icon' => 'error', 'caption' => 'Device <b> not reachable, password=CANARY-status'], 'kaputt', ['code' => 202]]];
+$es = json_decode(json_encode((new ADOK_Collector(new ADOK_SecretFilter(false, ['fernwartung'])))->collect(0, '')), true);
+check(strpos($es['instances'][20300]['statusNote'], 'Gerät <b> nicht erreichbar') === 0 && $es['instances'][20200]['statusNote'] === '', 'Status: übersetzter Klartext nur bei Fehlern');
+$et = (new ADOK_Renderer($es))->renderTechnik();
+check(strpos($et, 'Instanz meldet einen Fehler: Gerät &lt;b&gt; nicht erreichbar') !== false && strpos($et, '(Status 201)') !== false, 'Status: Klartext in den Auffälligkeiten');
+noCanary($et, 'Technik-Doku mit Statustext');
+$GLOBALS['FX']['formRaw'][20300] = new Exception('kaputt');
+check((new ADOK_Collector(new ADOK_SecretFilter()))->collect(0, '')['instances'][20300]['statusNote'] === '', 'Status: Fehler im fremden Formular schadet nicht');
+unset($GLOBALS['FX']['formRaw'][20300]);
+$GLOBALS['FX']['instances'][21300]['InstanceStatus'] = 202;
+$GLOBALS['FORMS'] = [];
+(new ADOK_Collector(new ADOK_SecretFilter()))->collect(0, '');
+check(!isset($GLOBALS['FORMS'][21300]), 'Status: Konfigurator wird dafür nicht eigens gefragt');
+$GLOBALS['FX'] = $keepFx;
+
 $fx = &$GLOBALS['FX'];
 $keep = $fx;
 unset($fx['modules']['{11111111-2222-4333-8444-555555555502}']);

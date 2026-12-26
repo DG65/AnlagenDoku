@@ -92,7 +92,9 @@ class ADOK_Analyzer
         $exists = fn (int $id) => isset($s['objects'][$id]);
         foreach ($s['instances'] as $id => $i) {
             if ($i['status'] >= 200) {
-                $f[] = ['level' => 'Error', 'id' => $id, 'text' => ADOK_Text::t('Instance reports error status %d', $i['status'])];
+                $f[] = ['level' => 'Error', 'id' => $id, 'text' => ($i['statusNote'] ?? '') !== ''
+                    ? ADOK_Text::t('Instance reports an error: %s (status %d)', $i['statusNote'], $i['status'])
+                    : ADOK_Text::t('Instance reports error status %d', $i['status'])];
             } elseif ($i['status'] === 104) {
                 $f[] = ['level' => 'Note', 'id' => $id, 'text' => ADOK_Text::t('Instance is inactive')];
             }
