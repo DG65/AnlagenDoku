@@ -24,8 +24,8 @@ class AnlagenDoku extends IPSModule
 
     private const LIBRARY_GUID = '{0EDBCDCD-E192-4E33-A2C9-6E0DCD47FF1D}';
     private const REPO_URL = 'https://github.com/DG65/AnlagenDoku';
-    /** Leer, solange es keinen Forum-Thread gibt. Ist der Forum-Thread eingetragen, erscheint der Feedback-Hinweis im Formular. */
-    private const FORUM_URL = '';
+    /** Forum-Thread für den Feedback-Hinweis im Formular; leer = kein Hinweis */
+    private const FORUM_URL = 'https://community.symcon.de/t/beta-modul-dg65-toolkit-anlagendoku-uebergabedokumentation-auf-knopfdruck/145344';
     private const MEDIA_DOCUMENT = 5;
     private const MODULE_GUID = '{5BC93252-CA15-4BEA-B3C4-9490AF90BAB5}';
     private const STATE_OPTIONS = [

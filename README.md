@@ -1,7 +1,7 @@
 # DG65-Toolkit Anlagendoku
 
 [![Symcon](https://img.shields.io/badge/Symcon-PHPModul-blue.svg)](https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/)
-[![Modul Version](https://img.shields.io/badge/Modul%20Version-0.2.0-blue.svg)](https://github.com/DG65/AnlagenDoku)
+[![Modul Version](https://img.shields.io/badge/Modul%20Version-0.2.1-blue.svg)](https://github.com/DG65/AnlagenDoku)
 [![Symcon Version](https://img.shields.io/badge/Symcon%20Version-7.0%2B-blue.svg)](https://www.symcon.de/de/service/dokumentation/installation/)
 [![License](https://img.shields.io/badge/License-PolyForm%20Noncommercial%201.0.0-green.svg)](LICENSE)
 [![PayPal](https://img.shields.io/badge/PayPal-Spenden-00457C.svg)](https://paypal.me/DietmarGureth)
@@ -19,9 +19,9 @@ Erzeugt auf Knopfdruck eine Übergabedokumentation der Symcon-Installation:
 
 Die Dokumente sind eigenständige HTML-Dateien. Betreiber-Doku und Leistungsnachweis entstehen zusätzlich als PDF (abschaltbar), die übrigen lassen sich im Browser über „Drucken / als PDF speichern“ ausgeben. Formular und Dokumente erscheinen in der Sprache der Symcon-Konsole, Deutsch oder Englisch.
 
-Stand: v0.2.0, siehe [CHANGELOG.md](CHANGELOG.md). Hintergrund und offene Fragen: [KONZEPT.md](KONZEPT.md).
+Stand: v0.2.1, siehe [CHANGELOG.md](CHANGELOG.md). Hintergrund und offene Fragen: [KONZEPT.md](KONZEPT.md).
 
-**Beta:** Im Module Store nach dem genauen Namen „DG65-Toolkit Anlagendoku“ suchen, nur dann wird die Beta angezeigt. Erprobt ist das Modul bisher unter Symcon 10.0.
+**Beta:** Im Module Store nach dem genauen Namen „DG65-Toolkit Anlagendoku“ suchen, nur dann wird die Beta angezeigt. Erprobt ist das Modul bisher unter Symcon 10.0. Fragen und Rückmeldungen: [Thread im Symcon-Forum](https://community.symcon.de/t/beta-modul-dg65-toolkit-anlagendoku-uebergabedokumentation-auf-knopfdruck/145344).
 
 ## Erste Schritte
 

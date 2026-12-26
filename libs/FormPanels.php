@@ -9,7 +9,7 @@ declare(strict_types=1);
  * Feste Texte bleiben englisch, die Konsole übersetzt sie selbst über locale.json. Nur Texte mit eingesetzten Werten
  * und Listenzellen laufen durch ADOK_Text::t().
  *
- * „Feedback im Symcon-Forum“ ist fertig und erscheint, sobald FORUM_URL im Modul gesetzt ist: ohne Thread kein Hinweis.
+ * „Feedback im Symcon-Forum“ erscheint nur, wenn FORUM_URL im Modul gesetzt ist.
  */
 trait ADOK_FormPanels
 {

@@ -997,7 +997,7 @@ $walk = function (array $items) use (&$walk): array {
 };
 $subject = ['PanelCompany', 'PanelPlant', 'PanelOrder', 'PanelOperator', 'PanelTerms', 'PanelMaintenance', 'PanelParts', 'PanelScope', 'PanelSecrets', 'PanelOutput'];
 $f = $form();
-check($panels($f) === array_merge(['PurposeIntroPanel', 'NewsPanel', 'DocPanel'], $subject, ['LayoutPanel', '🧡  About this module']), 'Formular: Reihenfolge der Bereiche');
+check($panels($f) === array_merge(['PurposeIntroPanel', 'NewsPanel', 'DocPanel'], $subject, ['LayoutPanel', 'ForumHintPanel', '🧡  About this module']), 'Formular: Reihenfolge der Bereiche');
 $url = (new ReflectionClassConstant('AnlagenDoku', 'FORUM_URL'))->getValue();
 check(($panel($f, 'ForumHintPanel') !== []) === ($url !== ''), 'Formular: Feedback nur mit Forum-Thread');
 check(count($panel($f, 'LayoutPanel')['items'][2]['values']) === count($subject), 'Aufbau: alle Fachbereiche in der Liste');
@@ -1005,7 +1005,8 @@ check(count($panel($f, 'LayoutPanel')['items'][2]['values']) === count($subject)
 // Feedback-Bereich mit gesetztem Thread
 if (!class_exists('AnlagenDokuForum')) {
     $code = (string) file_get_contents(__DIR__ . '/../AnlagenDoku/module.php');
-    $code = str_replace(["FORUM_URL = ''", 'class AnlagenDoku ', '__DIR__'], ["FORUM_URL = 'https://community.symcon.de/t/1'", 'class AnlagenDokuForum ', var_export(realpath(__DIR__ . '/../AnlagenDoku'), true)], $code);
+    $code = (string) preg_replace("/FORUM_URL = '[^']*'/", "FORUM_URL = 'https://community.symcon.de/t/1'", $code);
+    $code = str_replace(['class AnlagenDoku ', '__DIR__'], ['class AnlagenDokuForum ', var_export(realpath(__DIR__ . '/../AnlagenDoku'), true)], $code);
     eval(substr($code, strpos($code, 'class AnlagenDokuForum ')));
 }
 $mf = new AnlagenDokuForum(23900);

@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.2.1 (26.12.2026)
+
+- Das Formular zeigt einen Hinweis auf den Forum-Thread für Rückmeldungen. Er lässt sich mit „Verstanden“ ausblenden.
+
 ## 0.2.0 (26.12.2026)
 
 Erste veröffentlichte Fassung (Beta).
