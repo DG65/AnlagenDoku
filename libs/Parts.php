@@ -20,13 +20,13 @@ class ADOK_Parts
     /**
      * @param array $manual von Hand: [['id' => Objekt oder 0, 'vendor', 'model', 'count'], …], count 0 = nicht aufführen
      * @return array{vendors: array<string, array>, unknown: array, plain: array<string,int>}
-     *         Zeile: ['label', 'module', 'count', 'merged' => zusammengefasste MQTT-Einträge, 'devices' => [['id', 'serial', 'firmware', 'entered' => Hersteller oder Modell von Hand, 'also' => weitere MQTT-Einträge desselben Geräts], …]]
+     *         Zeile: ['label', 'module', 'count' => Geräte, 'merged' => zusammengefasste MQTT-Einträge, 'devices' => [['id', 'serial', 'firmware', 'entered' => Hersteller oder Modell von Hand, 'also' => weitere MQTT-Einträge desselben Geräts], …]]
      */
     public static function build(array $s, array $manual = []): array
     {
         $entries = [];
         $done = [];
-        $left = []; // MQTT-Themen, die der Nutzer mit Anzahl 0 weglässt
+        $left = []; // MQTT-Themen und Z-Wave-Knoten, die der Nutzer mit Anzahl 0 weglässt
         $functions = self::functions($s);
         foreach ($manual as $m) {
             $dev = $m['id'] > 0 ? ADOK_Rooms::deviceOf($s, $m['id']) : 0;
@@ -41,7 +41,7 @@ class ADOK_Parts
             $auto['model'] = $m['model'] !== '' ? $m['model'] : $auto['model'];
             if ($m['count'] > 0 && $auto['vendor'] . $auto['model'] . $auto['module'] !== '') {
                 $entries[] = ['count' => $m['count'], 'manual' => true, 'entered' => $dev === 0 || $m['vendor'] . $m['model'] !== ''] + $auto;
-            } elseif ($m['count'] <= 0 && self::isMqtt($auto)) {
+            } elseif ($m['count'] <= 0 && (self::isMqtt($auto) || ($auto['node'] ?? '') !== '')) {
                 $left[] = $auto;
             }
         }
@@ -51,11 +51,33 @@ class ADOK_Parts
             }
         }
 
+        // Z-Wave: je Kanal eine Instanz, aber ein Gerät. Einträge von Hand stehen vorn und gelten für alle Kanäle.
+        $nodes = [];
+        $leftNodes = array_filter(array_column($left, 'node'), 'strlen');
+        foreach ($entries as $n => $e) {
+            $node = $e['node'] ?? '';
+            if ($node === '') {
+                continue;
+            }
+            if (in_array($node, $leftNodes, true)) {
+                unset($entries[$n]);
+            } elseif (isset($nodes[$node])) {
+                $first = &$entries[$nodes[$node]];
+                foreach (['vendor', 'model', 'serial', 'firmware'] as $k) {
+                    $first[$k] = $first[$k] !== '' ? $first[$k] : $e[$k];
+                }
+                $first['more'][] = $e['id'];
+                unset($first, $entries[$n]);
+            } else {
+                $nodes[$node] = $n;
+            }
+        }
+
         // Gleiche Seriennummer = dasselbe Gerät, nur über zwei Module eingebunden
         $serials = [];
         foreach ($entries as $n => $e) {
             $sn = mb_strtolower($e['serial']);
-            if (strlen($sn) < 5) {
+            if (strlen($sn) < 5 || ($e['node'] ?? '') !== '') {
                 continue;
             }
             if (isset($serials[$sn])) {
@@ -78,7 +100,7 @@ class ADOK_Parts
                 continue;
             }
             foreach ($left as $l) {
-                if ($same($e, $l)) {
+                if ($l['topic'] !== '' && $same($e, $l)) {
                     unset($entries[$n]);
                     continue 2;
                 }
@@ -121,6 +143,9 @@ class ADOK_Parts
             $list[$row] = $list[$row] ?? ['label' => $label, 'module' => $e['module'], 'via' => $e['via'], 'count' => 0, 'merged' => 0, 'devices' => []];
             $list[$row]['count'] += $e['count'];
             $list[$row]['devices'][] = ['id' => $e['id'], 'serial' => $e['serial'], 'firmware' => $e['firmware'], 'entered' => $e['entered'], 'also' => $e['also'] ?? 0];
+            foreach ($e['more'] ?? [] as $id) {
+                $list[$row]['devices'][] = ['id' => $id, 'serial' => '', 'firmware' => '', 'entered' => $e['entered'], 'also' => 0];
+            }
             unset($list);
         }
         $sort = function (array $rows): array {
@@ -138,17 +163,17 @@ class ADOK_Parts
         return array_sum(array_column($parts['unknown'], 'count'));
     }
 
-    /** Geräte mit bekanntem Hersteller. @return int[] */
+    /** Geräte, deren Modul oder Konfiguration den Hersteller nennt. Funkaktoren gehören nicht dazu, sie sind keine zentrale Technik. @return int[] */
     public static function known(array $s): array
     {
         $functions = self::functions($s);
-        return array_values(array_filter(array_keys($s['instances']), fn ($id) => $s['instances'][$id]['moduleType'] === 3 && self::entry($s, $id, $functions)['vendor'] !== ''));
+        return array_values(array_filter(array_keys($s['instances']), fn ($id) => $s['instances'][$id]['moduleType'] === 3 && empty($s['instances'][$id]['product']['radio']) && self::entry($s, $id, $functions)['vendor'] !== ''));
     }
 
-    /** Hersteller eines Geräts, '' = unbekannt. */
+    /** Hersteller eines Geräts wie in known(), '' = unbekannt. */
     public static function vendor(array $s, int $id): string
     {
-        return self::entry($s, $id, self::functions($s))['vendor'];
+        return empty($s['instances'][$id]['product']['radio']) ? self::entry($s, $id, self::functions($s))['vendor'] : '';
     }
 
     /**
@@ -230,6 +255,7 @@ class ADOK_Parts
             'firmware' => $p['firmware'],
             'topic'    => $isTile ? '' : self::topic($i['address'] ?? ''),
             'connection' => $i['connectionId'] ?? 0,
+            'node'     => $isTile ? '' : ($p['node'] ?? ''),
         ];
     }
 }

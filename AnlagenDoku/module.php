@@ -5,6 +5,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../libs/Text.php';
 require_once __DIR__ . '/../libs/FormPanels.php';
 require_once __DIR__ . '/../libs/SecretFilter.php';
+require_once __DIR__ . '/../libs/ZWave.php';
 require_once __DIR__ . '/../libs/Collector.php';
 require_once __DIR__ . '/../libs/Analyzer.php';
 require_once __DIR__ . '/../libs/Rooms.php';
@@ -53,8 +54,8 @@ class AnlagenDoku extends IPSModule
         $this->RegisterPropertyBoolean('IncludeVariables', true);
         $this->RegisterPropertyBoolean('IncludeConfig', true);
         $this->RegisterPropertyBoolean('ShowUsernames', false);
+        $this->RegisterPropertyBoolean('ShowPublicAddresses', false);
         $this->RegisterPropertyString('ExtraSecretKeywords', '');
-        $this->RegisterPropertyString('ExportDir', '');
         $this->RegisterPropertyBoolean('CreatePdf', true);
         $this->RegisterPropertyInteger('RoomsRootID', 1);
         $this->RegisterPropertyString('KeyDevices', '[]');
@@ -77,8 +78,7 @@ class AnlagenDoku extends IPSModule
     {
         parent::ApplyChanges();
 
-        $dir = trim((string) $this->ReadPropertyString('ExportDir'));
-        $this->SetStatus($dir !== '' && (!is_dir($dir) || !is_writable($dir)) ? 201 : 102);
+        $this->SetStatus(102);
     }
 
     public function GetConfigurationForm(): string
@@ -101,7 +101,6 @@ class AnlagenDoku extends IPSModule
             'PartsStatus'    => ['caption' => $this->partsStatus()],
             'Views'          => ['values' => $views, 'rowCount' => min(25, max(3, count($views)))],
             'SurveyStatus'   => ['caption' => $this->surveyStatus()],
-            'ExportDirHere'  => ['caption' => ADOK_Text::t('ℹ️ On this system (%s): %s', IPS_GetKernelPlatform(), IPS_GetKernelDir() . 'doku')],
         ];
         $fill = function (array &$items) use (&$fill, $set): void {
             foreach ($items as &$item) {
@@ -381,6 +380,10 @@ class AnlagenDoku extends IPSModule
         if (!is_array($old) || ($old['meta']['schema'] ?? 0) !== ADOK_Collector::SCHEMA) {
             return $this->report(false, ADOK_Text::t('The handover state is not readable or comes from another module version. Please save it again.'));
         }
+        // Der gespeicherte Stand kann öffentliche Adressen enthalten, die inzwischen ausgeblendet sein sollen
+        foreach (['objects', 'instances', 'events'] as $part) {
+            $old[$part] = $this->filter()->hideAddresses($old[$part] ?? []);
+        }
         // Aktuellen Stand wie den gespeicherten durch JSON schicken, damit Typen vergleichbar sind
         $new = json_decode($this->encode($this->collect()), true);
         $diff = ADOK_Differ::diff($old, $new);
@@ -482,11 +485,15 @@ class AnlagenDoku extends IPSModule
             : ADOK_Text::t('🔗 Rooms come automatically from Raumstruktur “%s” #%d.', IPS_GetName($id), $id), true);
     }
 
-    private function collect(): array
+    private function filter(): ADOK_SecretFilter
     {
         $keywords = array_filter(array_map('trim', explode(',', $this->ReadPropertyString('ExtraSecretKeywords'))));
-        $filter = new ADOK_SecretFilter($this->ReadPropertyBoolean('ShowUsernames'), $keywords);
-        $collector = new ADOK_Collector($filter, $this->ReadPropertyBoolean('IncludeConfig'), self::MODULE_GUID);
+        return new ADOK_SecretFilter($this->ReadPropertyBoolean('ShowUsernames'), $keywords, $this->ReadPropertyBoolean('ShowPublicAddresses'));
+    }
+
+    private function collect(): array
+    {
+        $collector = new ADOK_Collector($this->filter(), $this->ReadPropertyBoolean('IncludeConfig'), self::MODULE_GUID);
         return $collector->collect(self::objectId($this->ReadPropertyInteger('RootID')), (string) ($this->library()['Version'] ?? ''), [$this->InstanceID]);
     }
 
@@ -564,7 +571,7 @@ class AnlagenDoku extends IPSModule
         return (string) json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION | JSON_PARTIAL_OUTPUT_ON_ERROR);
     }
 
-    /** Legt den Inhalt als Medienobjekt unter der Instanz ab und optional im Exportverzeichnis. */
+    /** Legt den Inhalt als Medienobjekt unter der Instanz ab. */
     private function store(string $ident, string $name, string $ext, string $content): void
     {
         $mid = @IPS_GetObjectIDByIdent($ident, $this->InstanceID);
@@ -576,13 +583,5 @@ class AnlagenDoku extends IPSModule
             IPS_SetMediaFile($mid, 'media/' . $mid . '.' . $ext, false);
         }
         IPS_SetMediaContent($mid, base64_encode($content));
-
-        $dir = rtrim(trim($this->ReadPropertyString('ExportDir')), '/\\');
-        if ($dir !== '' && is_dir($dir) && is_writable($dir)) {
-            $file = $dir . DIRECTORY_SEPARATOR . date('Y-m-d_Hi') . '_' . $ident . '.' . $ext;
-            if (@file_put_contents($file, $content) === false) {
-                $this->LogMessage(ADOK_Text::t('Export to %s failed', $file), KL_WARNING);
-            }
-        }
     }
 }

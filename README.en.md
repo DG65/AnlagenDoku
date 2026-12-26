@@ -27,7 +27,7 @@ Status: v0.2.0, see [CHANGELOG.md](CHANGELOG.md) (German). Not published yet.
 2. Fill in letterhead and installation.
 3. Select the category with the rooms under “Operator manual”. This is not needed with the module Raumstruktur. The line below shows where the rooms come from.
 4. Click “Apply”, then “Create documentation”. A run takes from a few seconds to about two minutes, depending on the size and load of the system.
-5. The documents are stored as media objects below the instance and, if desired, also as files in a folder on the Symcon server. The form names the usual path for each operating system.
+5. The documents are stored as media objects below the instance. The module does not write files to any other folder of the Symcon server.
 
 For the change report, click “Save handover state” at handover and “Create change report” later.
 
@@ -56,6 +56,11 @@ The technical manual sorts the devices by manufacturer. If entries lack a manufa
 
 MQTT entries with the same topic (`Wallbox/power`, `Wallbox/state`) count as one device. If you enter the manufacturer for one of them, it applies to all. Additional functions without a device of their own are listed at the end under “Without manufacturer information”. They are recognized by the fact that the stated manufacturer is the author of the module, or that another module of the same library integrates the actual device. If this is wrong in a particular case, an entry by hand helps.
 
+For radio devices the manufacturer comes from the device itself:
+
+- **Z-Wave**: manufacturer, firmware and serial number from the details Symcon has stored for the device. Instead of the model, the identifier made of product type and product number is given, for example `0203:1000`. Several instances of the same device count once. If the module does not know the manufacturer, its number is part of the identifier.
+- **Matter**: manufacturer and model from the device list of the Matter Configurator. Without it these details are missing.
+
 ## Licenses and terms
 
 “Licenses and terms” lists what is limited in time: provider, licensee, expiry date, who renews and what is missing afterwards. The table appears in the operator manual and in the service record. Whatever ends within 90 days is highlighted there. Prices are not included.
@@ -70,7 +75,11 @@ A heat pump integrated via two modules of the same manufacturer (for example Hei
 
 ## Credentials
 
-Passwords, tokens, keys, hook addresses, radio codes, vehicle numbers, license plates and coordinates are removed while reading, and so are e-mail addresses and logins unless you choose to show them. A license plate is only recognized by the field name, not inside an object name. They are recognized by the field type in the form, the field name and the look of the value. A short secret in an inconspicuously named field can slip through: please look through the technical manual once before passing it on and enter missing field names under “Further filter words”.
+Passwords, tokens, keys, hook addresses, radio codes, vehicle numbers, license plates and coordinates are removed while reading, and so are e-mail addresses and logins unless you choose to show them. A license plate is only recognized by the field name, not inside an object name. They are recognized by the field type in the form, the field name and the look of the value. A short secret in an inconspicuously named field can slip through: please look through the technical manual once before passing it on and enter missing field names under “Further filter words”. Random strings are only recognized by their look from 32 characters on, shorter ones look like serial numbers.
+
+**Addresses:** IP addresses and host names in the home network are part of the technical manual, because whoever looks after the installation needs them. Public addresses, including those of DynDNS, remote access and cloud services, are replaced by “*** public address ***” unless “Show public addresses” is switched on. A host name is recognized in internet addresses (`https://…`), in fields such as “Host” and, for known DynDNS services, in free text as well. The sources of modules, such as GitHub and symcon.de, stay visible. A domain of your own in the middle of a text can remain. Conversely, a version number with four parts can look like an address and is then removed.
+
+**Forms of other modules:** Which fields contain a password is only stated in the configuration form of the respective module. That is why the module also reads these forms if necessary, and for error texts and the Matter device list as well. It does not press any buttons there and changes nothing. Building a form, however, runs code of the other module and can take time. After two answers of more than 15 seconds, no further instances are queried. If a form cannot be read, the configuration of that instance is left out instead of appearing unchecked.
 
 ## Limits
 

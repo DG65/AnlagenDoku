@@ -64,7 +64,7 @@ Einschränkung: Store-Suche in der Konsole selbst wurde nicht geprüft, nur die 
 3. Auffälligkeiten: Instanzen mit Status ≥ 200 samt Klartext aus dem Formular des Moduls (`IPS_Translate`), defekte Skripte, Links/Ereignisse ohne Ziel, inaktive Ereignisse.
 4. Schnittstellen und Gateways: I/O- und Splitter-Instanzen mit Adresse, Status, angeschlossenen Geräten.
 5. Geräte: Instanzen Typ „Gerät“ mit ID, Ort, Modul, Verbindungskette, Adresse, Status, gefilterter Konfiguration.
-   Danach die **Stückliste nach Hersteller**: Modell, Anzahl, Seriennummer, Firmware. Quelle sind Konfiguration, Variablen der Instanz und die Herstellerangabe des Moduls (`IPS_GetModule`, `Vendor`). Nennt das Modul nur einen Übertragungsweg (MQTT, Z-Wave …), steht das Gerät unter „Hersteller nicht auslesbar“. Ergänzungen von Hand gehen vor, die Spalte „Angaben“ trennt erkannt und eingetragen. Am Anfang steht die Zahl der Einträge ohne Hersteller. MQTT-Einträge werden nach Thema und Verbindung zusammengefasst, Zusatzfunktionen ohne eigenes Gerät ausgesondert.
+   Danach die **Stückliste nach Hersteller**: Modell, Anzahl, Seriennummer, Firmware. Quelle sind Konfiguration, Variablen der Instanz, bei Z-Wave `ZW_GetInformation` (gespeicherte Angaben, ohne Funkabfrage), bei Matter das Formular des Konfigurators und die Herstellerangabe des Moduls (`IPS_GetModule`, `Vendor`). Nennt das Modul nur einen Übertragungsweg (MQTT, Z-Wave …), steht das Gerät unter „Hersteller nicht auslesbar“. Ergänzungen von Hand gehen vor, die Spalte „Angaben“ trennt erkannt und eingetragen. Am Anfang steht die Zahl der Einträge ohne Hersteller. MQTT-Einträge werden nach Thema und Verbindung zusammengefasst, Zusatzfunktionen ohne eigenes Gerät ausgesondert.
 6. Weitere Instanzen: Konfiguratoren, Discovery, Kern, Visualisierung.
 7. Variablen: Typ, Profil, Aktion, Archiv, „verwendet von“.
 8. Ereignisse: Typ, Auslöser in Klartext, Ziel, aktiv, letzter/nächster Lauf.
@@ -147,7 +147,7 @@ Für Technik-Doku und Änderungsbericht gilt weiter **Variante A**. Eine eigenst
 ### Ablage
 
 - Medienobjekte (Typ Dokument) unter der Instanz: `Technik-Doku`, `Betreiber-Doku`, `Betreiber-Doku (PDF)`, `Änderungsbericht`, `Übergabestand` (JSON). Damit im Symcon-Backup enthalten und aus Konsole/Visualisierung ladbar.
-- Optional zusätzlich in ein Exportverzeichnis mit Datum im Dateinamen.
+- Keine Dateien außerhalb der Instanz: Der Store erlaubt Zugriff auf lokale Dateien nur mit Genehmigung.
 
 **Am echten System prüfen:** ob Medien vom Typ Dokument mit Endung `.html`/`.json` so angelegt werden können wie im Code (`IPS_CreateMedia(5)`, `IPS_SetMediaFile`, `IPS_SetMediaContent`).
 
@@ -187,8 +187,7 @@ Instanz „AnlagenDoku“ anlegen, im Formular:
 - **Firmenkopf**: Firma, Anschrift, Kontakt, Logo (PNG/JPEG/GIF, wird eingebettet).
 - **Anlage**: Bezeichnung, Standort, Betreiber, Hinweise für den Betreiber (Freitext).
 - **Umfang**: Startobjekt (0 = alles), Variablenliste ja/nein, Konfiguration ja/nein.
-- **Filter**: Benutzernamen anzeigen, eigene Muster.
-- **Ausgabe**: Exportverzeichnis (optional).
+- **Filter**: Benutzernamen anzeigen, öffentliche Adressen anzeigen, eigene Muster.
 - Schaltflächen: „Doku erzeugen“, „Übergabestand festschreiben“, „Änderungsbericht erzeugen“.
 
 PHP: `ADOK_Generate($id)`, `ADOK_SaveBaseline($id)`, `ADOK_GenerateDiff($id)`.
@@ -198,7 +197,7 @@ PHP: `ADOK_Generate($id)`, `ADOK_SaveBaseline($id)`, `ADOK_GenerateDiff($id)`.
 ```
 library.json
 AnlagenDoku/        module.json, module.php, form.json
-libs/               SecretFilter.php  Collector.php  Analyzer.php  Renderer.php  Pdf.php  Differ.php
+libs/               SecretFilter.php  Collector.php  ZWave.php  Analyzer.php  Renderer.php  Pdf.php  Differ.php
 tests/              IPS-Stubs, synthetische Anlage, Testlauf
 tools/              build_sample.php (erzeugt docs/beispiel/*.html)
 ```
@@ -210,7 +209,7 @@ Nur `Collector.php` und `module.php` rufen Symcon-Funktionen auf. Filter, Auswer
 1. **Symcon-Version**: Mindestversion? Angenommen ist 7.0. Ab 8.x gibt es Variablen-Darstellungen statt Profile, die sind noch nicht ausgewertet.
 2. **Bibliothek**: eigenes Repo (jetzt so) oder als Modul in eine bestehende DG65-Toolkit-Bibliothek? GUIDs und Präfix `ADOK` sind vorläufig.
 3. **Benutzernamen**: Standard „maskiert“ richtig, oder sollen sie in der Technik-Doku sichtbar sein?
-4. **IP-Adressen in der Technik-Doku**: jetzt sichtbar (Adresse war gefordert). In der Betreiber-Doku nicht.
+4. **IP-Adressen in der Technik-Doku**: entschieden. Adressen im Heimnetz sichtbar, öffentliche nur mit „Öffentliche Adressen anzeigen“. In der Betreiber-Doku keine.
 5. **Skriptinhalt**: ganz weglassen (jetzt so) oder optional mit Zeilenmaskierung?
 6. **Tags wie bei SymDoc** (`#Wohnzimmer` in der Objekt-Info) für die Gruppierung in der Betreiber-Doku – gewünscht? Jetzt wird nach Räumen gruppiert (siehe Abschnitt Betreiber-Doku).
 7. **Automatisches PDF**: für die Betreiber-Doku umgesetzt, für die Technik-Doku nicht vorgesehen.
@@ -218,7 +217,7 @@ Nur `Collector.php` und `module.php` rufen Symcon-Funktionen auf. Filter, Auswer
 9. **Lizenz**: entschieden, PolyForm Noncommercial 1.0.0 wie alle DG65-Module.
 10. **Änderungen an Geheimnissen** sind im Vergleich nicht sichtbar, weil sie nicht gespeichert werden. Ein Hash wäre bei kurzen Passwörtern erratbar – deshalb bewusst weggelassen. So lassen?
 11. **Blockierte Instanzen**: Instanzen von AnlagenDoku werden nie abgefragt (auch keine zweite, die gerade selbst sammelt). Nach zwei Abfragen mit mindestens 15 s Wartezeit werden keine weiteren Konfigurationen gelesen, der Rest der Doku entsteht trotzdem. Konfiguratoren und Discovery kommen zuletzt, weil ihre Formulare normal bis etwa 5 s brauchen (gemessen am 24.12.2026 an 639 Instanzen: alle Formulare zusammen rund 30 s). Eine einzelne belegte Instanz kann den Lauf weiterhin verzögern. Am echten System prüfen.
-12. **Laufzeit**: Bei großen Anlagen kann der Lauf das Skript-Zeitlimit reißen. Noch nicht an einer großen Installation gemessen.
+12. **Laufzeit**: Gemessen an 7.704 Objekten: 7 s bei ruhigem System, 107 bis 121 s unter Last (26.12.2026). Eine Zeitgrenze für den ganzen Lauf gibt es nicht.
 
 ## 10. Aufwand
 

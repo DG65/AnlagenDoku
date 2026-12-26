@@ -26,6 +26,9 @@ class ADOK_Collector
     /** So viele blockierte Abfragen, dann werden keine weiteren Instanzen mehr befragt */
     private const MAX_BLOCKED = 2;
 
+    private const MATTER_DEVICE = '{72390BA3-67DD-40E1-B907-ECC7889DB620}';
+    private const MATTER_CONFIGURATOR = '{6740C65A-8DBA-E62B-25CE-52C855225B70}';
+
     public const NOTE_OWN = 'own instance, not queried';
     public const NOTE_FORM = 'form not readable, password fields not recognizable';
     public const NOTE_CONFIG = 'configuration not readable';
@@ -175,6 +178,8 @@ class ADOK_Collector
         $this->fillConfigs($snap['instances']);
         $this->fillStatus($snap['instances']);
         $this->fillProducts($snap);
+        $this->fillZWave($snap['instances']);
+        $this->fillMatter($snap['instances']);
         $this->fillBatteries($snap);
         $this->fillStorages($snap);
         $snap['meta']['formQueries'] = $this->formQueries;
@@ -324,6 +329,66 @@ class ADOK_Collector
             $value = $this->filter->filterLabeled($o['name'], (string) @GetValue($vid));
             if ($this->isProductText($value)) {
                 $snap['instances'][$o['parent']]['product'][$field] = trim($value);
+            }
+        }
+    }
+
+    /** Z-Wave: Symcon hat die Angaben des Geräts gespeichert, das Gerät selbst wird nicht angefunkt. */
+    private function fillZWave(array &$instances): void
+    {
+        if (!function_exists('ZW_GetInformation')) {
+            return;
+        }
+        foreach ($instances as $id => $i) {
+            if ($i['moduleId'] !== ADOK_ZWave::MODULE_GUID || $this->blocked >= self::MAX_BLOCKED) {
+                continue;
+            }
+            $info = $this->query(fn () => ZW_GetInformation($id));
+            $this->addProduct($instances[$id], $info ? ADOK_ZWave::product($info) : []);
+            // Je Kanal eine Instanz, aber ein Gerät: Gateway und Knotennummer gehören zusammen.
+            // 233 bis 255 vergibt Z-Wave nicht an Geräte, dort sind oft ausgebaute Geräte geparkt.
+            if (preg_match('/(?:^|, )NodeID: ([1-9]\d*)/', $i['address'], $m) && ((int) $m[1] <= 232 || (int) $m[1] > 255)) {
+                $instances[$id]['product']['node'] = $i['connectionId'] . '/' . $m[1];
+            }
+        }
+    }
+
+    /** Matter: Hersteller und Modell stehen nur in der Geräteliste des Konfigurators. */
+    private function fillMatter(array &$instances): void
+    {
+        if (!in_array(self::MATTER_DEVICE, array_column($instances, 'moduleId'), true) || !IPS_ModuleExists(self::MATTER_CONFIGURATOR)) {
+            return;
+        }
+        $walk = function (array $node) use (&$walk, &$instances): void {
+            $id = $node['instanceID'] ?? 0;
+            if (is_int($id) && ($instances[$id]['moduleId'] ?? '') === self::MATTER_DEVICE) {
+                $this->addProduct($instances[$id], ['vendor' => $node['VendorName'] ?? '', 'model' => $node['ProductName'] ?? '']);
+            }
+            foreach ($node as $child) {
+                if (is_array($child)) {
+                    $walk($child);
+                }
+            }
+        };
+        foreach (IPS_GetInstanceListByModuleID(self::MATTER_CONFIGURATOR) as $cid) {
+            if ($this->blocked >= self::MAX_BLOCKED) {
+                return;
+            }
+            $this->formQueries++;
+            $walk($this->query(fn () => IPS_GetConfigurationForm($cid)) ?? []);
+        }
+    }
+
+    /** Vom Funksystem gemeldete Angaben ergänzen. „radio“ merkt, dass der Hersteller nicht vom Modul selbst kommt. */
+    private function addProduct(array &$instance, array $found): void
+    {
+        foreach ($found as $field => $value) {
+            $value = is_string($value) ? trim($this->filter->filterText($value)) : '';
+            if (($instance['product'][$field] ?? '') === '' && $this->isProductText($value)) {
+                $instance['product'][$field] = $value;
+                if ($field === 'vendor') {
+                    $instance['product']['radio'] = true;
+                }
             }
         }
     }

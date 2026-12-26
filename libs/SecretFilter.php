@@ -10,6 +10,8 @@ class ADOK_SecretFilter
 {
     public const MASK = '*** filtered ***';
     public const EMPTY = '(empty)';
+    /** Eigener Text, damit der Leser den Schalter dazu findet */
+    public const ADDRESS_MASK = '*** public address ***';
 
     private const SECRET_KEY = '/pass|pwd|kennwort|secret|token|credential|auth|bearer|cookie|session|psk|private|cert|signature|salt|hash|(api|access|shared|license|lizenz|app|client)[_\-]?key|key$|(installer|service|access|zugangs|unlock|security|sicherheits|grid[_\-]?guard)[_\-]?code|(^|[_\-])pin($|[_\-])|pin(code)?$|schl(ü|Ü|ue)ssel|(alarm|t(ü|ue)r|door|key)[_\-]?code|^codes?$|^(lizenz|licen[sc]e)$|hook[_\-]?(name|url|path|pfad|adresse)?$|(^|[_\-])(ir|rf|funk|raw)[_\-]?(code|data)s?$|(^|[_\-])pw($|[_\-])|pw$/i';
     private const IDENTITY_KEY = '/user|login|benutzer|account|e?mail|client[_\-]?id/i';
@@ -32,7 +34,19 @@ class ADOK_SecretFilter
     private const TEXT_OPTION = '/(?<!\S)(--?[\w\-]*(?:passwor[dt]|passwd|pass|pwd|pw|secret|token|key|pin)\s+)("[^"]*"|\'[^\']*\'|[^\s\-]\S*)/i';
     private const SECRET_QUERY = '/^(pass(word)?|pwd|token|access_token|key|apikey|api_key|secret|auth|sig|signature|session|sid)$/i';
 
+    /** Felder, deren Wert als Ganzes ein Rechnername sein kann */
+    private const HOST_KEY = '/(^|[_\-])(?i:host(name)?|server|domain|broker|gateway|endpoint|ip|(ip)?address|adresse|url|uri)$|[a-z\d](Host(name)?|Server|Domain|Broker|Gateway|Endpoint|Address|Adresse|URL|Url|URI|Uri|IP|Ip)$/';
+    /** Adressen dieser Dienste zeigen auf einen privaten Anschluss, deshalb auch in freiem Text */
+    private const DYNDNS = '/(?<![\w.\-])(?:[a-z0-9_\-]+\.)+(?:myfritz\.net|dyndns\.\w+|dynv6\.net|dynu\.\w+|ddns\.net|ddnss\.\w+|duckdns\.org|no-ip\.\w+|hopto\.org|zapto\.org|selfhost\.\w+|spdns\.\w+|goip\.de|feste-ip\.net|ipmagic\.de|synology\.me|myds\.me|quickconnect\.to|ts\.net)(?![\w\-]|\.\w)/i';
+    /** Endungen, die nur im Heimnetz gelten */
+    private const LOCAL_TLD = ['local', 'lan', 'home', 'internal', 'intern', 'intranet', 'localdomain', 'localhost', 'arpa', 'box', 'corp', 'private', 'test', 'invalid'];
+    /** Quellen von Modulen, für jeden gleich: Sie verraten nichts über die Anlage */
+    private const SOURCE_HOST = '/(^|\.)(github\.com|githubusercontent\.com|gitlab\.com|bitbucket\.org|codeberg\.org|symcon\.de)$/';
+    /** Nach diesen Wörtern ist „1.2.3.4“ eine Versionsnummer */
+    private const VERSION_WORD = '/(version|firmware|software|release|build|\bfw|\brev|\bv)/i';
+
     private bool $showUsernames;
+    private bool $showPublicAddresses;
     /** @var string[] */
     private array $extra = [];
     /** @var array<string,int> */
@@ -41,9 +55,11 @@ class ADOK_SecretFilter
     /**
      * @param bool     $showUsernames Benutzernamen/Logins nicht maskieren
      * @param string[] $extraKeywords zusätzliche Schlüsselwörter (Teilstring, ohne Groß/Klein)
+     * @param bool     $showPublicAddresses öffentliche IP-Adressen und Rechnernamen im Internet nicht maskieren
      */
-    public function __construct(bool $showUsernames = false, array $extraKeywords = [])
+    public function __construct(bool $showUsernames = false, array $extraKeywords = [], bool $showPublicAddresses = false)
     {
+        $this->showPublicAddresses = $showPublicAddresses;
         $this->showUsernames = $showUsernames;
         foreach ($extraKeywords as $k) {
             $k = strtolower(trim((string) $k));
@@ -51,6 +67,12 @@ class ADOK_SecretFilter
                 $this->extra[] = $k;
             }
         }
+    }
+
+    /** Ersatztexte in die Sprache des Dokuments bringen. */
+    public static function translateMasks(string $text): string
+    {
+        return strtr($text, [self::MASK => ADOK_Text::t(self::MASK), self::ADDRESS_MASK => ADOK_Text::t(self::ADDRESS_MASK)]);
     }
 
     /** Namen aller PasswordTextBox-Felder eines Konfigurationsformulars (rekursiv, inkl. Listenspalten). */
@@ -173,7 +195,23 @@ class ADOK_SecretFilter
     /** Objektnamen und Pfade: nur, was am Wert selbst sicher erkennbar ist. „Schlüssel: Haustür“ bleibt ein Name. */
     public function filterName(string $name): string
     {
-        return $this->filterPrivate($name);
+        return $this->filterAddresses($this->filterPrivate($name));
+    }
+
+    /**
+     * Öffentliche Adressen in einem gespeicherten Stand entfernen. Er kann aus einer Zeit stammen, in der sie sichtbar waren,
+     * und würde sie sonst im Änderungsbericht zeigen.
+     */
+    public function hideAddresses(array $data): array
+    {
+        foreach ($data as $k => $v) {
+            if (is_array($v)) {
+                $data[$k] = $this->hideAddresses($v);
+            } elseif (is_string($v)) {
+                $data[$k] = $this->filterAddresses($v, (string) $k);
+            }
+        }
+        return $data;
     }
 
     /** Wertregeln auf freien Text (Objekt-Info, Aktionsparameter). JSON wird wie eine Konfiguration behandelt. */
@@ -207,6 +245,8 @@ class ADOK_SecretFilter
     {
         $out = [];
         $pair = $this->secretPair($arr, $pw);
+        // In {"Name":"Host","Value":"…"} steht der Feldname im Wert daneben
+        $hostPair = array_filter($arr, fn ($v, $k) => is_string($v) && is_string($k) && preg_match(self::PAIR_NAME, $k) && preg_match(self::HOST_KEY, $v), ARRAY_FILTER_USE_BOTH);
         foreach ($arr as $key => $value) {
             $k = (string) $key;
             $p = $path === '' ? $k : $path . '.' . $k;
@@ -255,7 +295,7 @@ class ADOK_SecretFilter
                         continue;
                     }
                 }
-                $filtered = $this->filterValue($value);
+                $filtered = $this->filterValue($value, $hostPair && preg_match(self::PAIR_VALUE, $k) ? 'Host' : $k);
                 if ($filtered !== $value) {
                     $masked[] = $p;
                 }
@@ -349,7 +389,71 @@ class ADOK_SecretFilter
         return $text;
     }
 
-    private function filterValue(string $value): string
+    /**
+     * Öffentliche IP-Adressen und Rechnernamen im Internet. Adressen im Heimnetz bleiben, die braucht der Installateur.
+     * Ein Rechnername zählt in Adressen (https://…), in Feldern wie „Host“ und bei DynDNS-Diensten auch in freiem Text.
+     */
+    private function filterAddresses(string $text, string $key = ''): string
+    {
+        if ($this->showPublicAddresses || strpbrk($text, '.:') === false) {
+            return $text;
+        }
+        $hits = 0;
+        $mask = function () use (&$hits): string {
+            $hits++;
+            return self::ADDRESS_MASK;
+        };
+        $steps = [
+            fn ($t) => preg_replace_callback('~([a-z][a-z0-9+.\-]*://(?:\*\*\*@)?)(\[[0-9a-f:.]+\]|[^\s/:?#"\'<>\\\\,;)\]*]+)~i', fn ($m) => $m[1] . (self::isPublicHost($m[2]) ? $mask() : $m[2]), $t),
+            fn ($t) => preg_replace_callback(self::DYNDNS, $mask, $t),
+        ];
+        if (preg_match(self::HOST_KEY, $key)) {
+            $steps[] = fn ($t) => preg_replace_callback('~^(\s*)((?:[\w\-]+\.)+[a-z][a-z0-9\-]+)(?=\.?(?::\d+)?(?:/|\s*$))~i', fn ($m) => $m[1] . (self::isPublicHost($m[2]) ? $mask() : $m[2]), $t);
+        }
+        if (!preg_match(self::VERSION_WORD, $key)) {
+            $steps[] = fn ($t) => preg_replace_callback('/(version|firmware|software|release|build|\bfw|\brev|\bv)?([\s:=.]{0,3})(?<![\w.])(\d{1,3}(?:\.\d{1,3}){3})(?!\.?\d|[a-z_])/i', fn ($m) => $m[1] === '' && self::isPublicIp($m[3]) ? $m[2] . $mask() : $m[0], $t);
+        }
+        $steps[] = fn ($t) => preg_replace_callback('/(?<![\w:.])[23][0-9a-f]{3}(?::[0-9a-f]{0,4}){2,7}(?![\w:])/i', fn ($m) => filter_var($m[0], FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false ? $mask() : $m[0], $t);
+        foreach ($steps as $step) {
+            $out = $step($text);
+            if ($out === null) {
+                $this->hit('Value (cannot be checked)');
+                return self::MASK;
+            }
+            $text = $out;
+        }
+        if ($hits > 0) {
+            $this->hit('Value (public address)');
+        }
+        return $text;
+    }
+
+    private static function isPublicHost(string $host): bool
+    {
+        $host = rtrim(trim($host, '[]'), '.');
+        if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
+            return self::isPublicIp($host);
+        }
+        $labels = explode('.', strtolower($host));
+        if (preg_match(self::SOURCE_HOST, strtolower($host))) {
+            return false;
+        }
+        $tld = end($labels);
+        return count($labels) > 1 && preg_match('/^([a-z]{2,}|xn--[a-z0-9\-]+)$/', $tld) === 1 && !in_array($tld, self::LOCAL_TLD, true);
+    }
+
+    private static function isPublicIp(string $ip): bool
+    {
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false) {
+            return preg_match('/^[23][0-9a-f]{3}:/i', $ip) === 1;
+        }
+        $n = filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false ? array_map('intval', explode('.', $ip)) : null;
+        // Heimnetz, eigener Rechner, Provider-NAT und VPN (100.64/10), Multicast (KNX) und Netzmasken sind nicht öffentlich
+        return $n !== null && !(in_array($n[0], [0, 10, 127], true) || $n[0] >= 224 || ($n[0] === 172 && $n[1] >= 16 && $n[1] <= 31)
+            || ($n[0] === 192 && $n[1] === 168) || ($n[0] === 169 && $n[1] === 254) || ($n[0] === 100 && $n[1] >= 64 && $n[1] <= 127));
+    }
+
+    private function filterValue(string $value, string $key = ''): string
     {
         if ($value === '') {
             return $value;
@@ -391,7 +495,7 @@ class ADOK_SecretFilter
             }
             return $m[0];
         }, $out);
-        $out = $this->filterPrivate($out);
+        $out = $this->filterAddresses($this->filterPrivate($out), $key);
         // „X-API-Key: abc“, „password=abc“, „--password abc“ in freiem Text
         $out = $this->filterAssignments($out);
         // Lange Zufallszeichenketten

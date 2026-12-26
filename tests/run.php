@@ -79,7 +79,7 @@ foreach ($leaks as $what => $in) {
 }
 $harmless = [
     'Params' => [['Name' => 'Host', 'Value' => '10.0.0.1']], 'URL' => 'http://10.0.0.1:8080/api?station=4711', 'Text' => 'Zähler im Keller: links',
-    'Extra' => 'UseAuthentication: true', 'Medium' => 'https://example.org/@name/x', 'CountryCode' => 'DE', 'Topic' => 'shelly/wp/power',
+    'Extra' => 'UseAuthentication: true', 'Medium' => 'https://nas.local/@name/x', 'CountryCode' => 'DE', 'Topic' => 'shelly/wp/power',
 ];
 check((new ADOK_SecretFilter())->filterConfig($harmless)[0] === $harmless, 'harmlose Werte bleiben unverändert');
 $t = (new ADOK_SecretFilter())->filterConfig($leaks['Befehlszeile'])[0]['Cmd'];
@@ -113,13 +113,40 @@ $shown = (new ADOK_SecretFilter(true))->filterConfig(['Konto' => 'max@example.or
 check($shown['Konto'] === 'max@example.org' && $shown['User'] === 'max' && $shown['VIN'] === ADOK_SecretFilter::MASK && $shown['Notiz'] === ADOK_SecretFilter::MASK, 'Schalter zeigt nur Logins und E-Mail-Adressen');
 $harmless = [
     'Seriennummer' => '9010KETU227W0123X', 'Standort' => 'Keller', 'Salon' => 'links', 'Plan' => 'A', 'Flat' => 'EG', 'MAC' => '26:00:58:00:12:34', 'Offset' => '48.5, 11.2', 'Port' => 26005,
-    'Shop' => 'https://example.org/s?k=lampe+e27', 'Repo' => 'git@example.org:a/b.git', 'Template' => 'x', 'DeviceID' => '260058001234', 'Weblink' => 'https://example.org/webhooks/info', 'Lizenzstatus' => 'gültig', 'ZipCode' => '12345',
+    'Shop' => 'http://shop.fritz.box/s?k=lampe+e27', 'Repo' => 'git@example.org:a/b.git', 'Template' => 'x', 'DeviceID' => '260058001234', 'Weblink' => 'http://nas.local/webhooks/info', 'Lizenzstatus' => 'gültig', 'ZipCode' => '12345',
 ];
 $res = (new ADOK_SecretFilter())->filterConfig($harmless)[0];
 check($res === $harmless, 'harmlose Werte bleiben unverändert: ' . json_encode(array_diff_assoc($res, $harmless), JSON_UNESCAPED_UNICODE));
 $f = new ADOK_SecretFilter();
 check($f->filterLabeled('Latitude', 48.13743) === ADOK_SecretFilter::MASK && $f->filterLabeled('Temperatur', 21.5) === 21.5, 'Auslösewert: Koordinate entfernt, Messwert bleibt');
 check($f->filterName('Schlüssel: Haustür') === 'Schlüssel: Haustür' && $f->filterName('Tesla ' . $vin) === 'Tesla ' . ADOK_SecretFilter::MASK, 'Objektname: Fahrgestellnummer entfernt, normaler Name bleibt');
+
+// ---- Öffentliche Adressen
+$publicValues = [
+    'Host' => ['203.0.113.7', 'haus.example.org', 'haus.example.org:8883', '2001:db8::17', 'anlage.example.org/'], 'URL' => ['https://haus.example.org:3777/console/', 'http://203.0.113.7/x', 'https://[2001:db8::1]:82/', 'mqtts://***@broker.example.org'],
+    'BrokerAddress' => ['broker.example.org'], 'Notiz' => ['Fernzugriff meinhaus.myfritz.net, Port 82', 'WAN 203.0.113.7 (fest)', 'siehe https://portal.example.org/wp', 'IP=203.0.113.7', 'v6 2001:db8:0:1::5.', 'ABC123.ipmagic.de'],
+    'Falle' => ['https://github.com.example.org/x', 'https://notgithub.com/2001'],
+    'Kopfzeilen' => ['[{"Name":"Host","Value":"haus.example.org"}]'],
+    'Liste' => ['[{"Name":"Außenstelle","Host":"haus.example.org"}]'],
+];
+foreach ($publicValues as $k => $values) {
+    foreach ($values as $v) {
+        $f = new ADOK_SecretFilter();
+        $res = json_encode($f->filterConfig([$k => $v])[0], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        check(strpos($res, ADOK_SecretFilter::ADDRESS_MASK) !== false && !preg_match('/example|203\.|2001:|myfritz|ABC123|notgithub/', $res) && $f->getLog() === ['Value (public address)' => 1], "Öffentliche Adresse {$k}={$v} → {$res}");
+        check((new ADOK_SecretFilter(false, [], true))->filterConfig([$k => $v])[0] === (is_array(json_decode($v, true)) ? [$k => json_decode($v, true)] : [$k => $v]), "Öffentliche Adresse sichtbar, wenn eingeschaltet: {$v}");
+    }
+}
+$keepAddr = ['Host' => '192.168.10.20', 'IP' => '10.0.0.1', 'Server' => '172.16.4.2', 'Broker' => 'mqtt.fritz.box', 'HostName' => 'nas', 'Gateway' => '100.64.1.2', 'Multicast' => '224.0.23.12', 'Maske' => '255.255.255.0', 'Lokal' => '127.0.0.1',
+    'URL' => 'http://192.168.10.20:8123/api', 'Kamera' => 'rtsp://cam.local/1', 'Firmware' => '3.10.4.1', 'Info' => 'Version 8.1.2.3 vom 26.12.2026', 'Text' => 'v1.2.3.4', 'MAC' => 'A4:CF:12:00:11:22', 'Zeit' => '12:30:45', 'IPv6' => 'fd00::12', 'LL' => 'fe80::1',
+    'Quelle' => 'https://github.com/beispiel/modul', 'Hilfe' => 'https://www.symcon.de/de/', 'Model' => 'dreame.vacuum.r9547a', 'Datei' => 'config.json', 'OID' => '1.3.6.1.4.1.2021', 'GA' => '1/2/3', 'Topic' => 'haus/wp.main/x', 'Betrag' => '1.234.567'];
+$res = (new ADOK_SecretFilter())->filterConfig($keepAddr)[0];
+check($res === $keepAddr, 'Adressen im Heimnetz und Versionsnummern bleiben: ' . json_encode(array_diff_assoc($res, $keepAddr), JSON_UNESCAPED_SLASHES));
+check((new ADOK_SecretFilter())->filterName('Router 203.0.113.7') === 'Router ' . ADOK_SecretFilter::ADDRESS_MASK, 'Öffentliche Adresse im Objektnamen');
+$t = microtime(true);
+(new ADOK_SecretFilter())->filterText(str_repeat('a.b-c.', 20000) . '#');
+(new ADOK_SecretFilter())->filterText(str_repeat('1.2.3.', 20000) . str_repeat('2abc:', 5000));
+check(microtime(true) - $t < 2, 'Adressfilter: lange Texte bremsen nicht: ' . round(microtime(true) - $t, 2) . ' s');
 
 // ---- Auslösewert, unlesbare Formulare, Blockaden
 $own = '{5BC93252-CA15-4BEA-B3C4-9490AF90BAB5}';
@@ -461,6 +488,50 @@ check($rows === ['Gate:1:1', 'MQTT Server Device:2:0', 'S1:1:0', 'WB1:1:1', 'WB1
 check($mp['vendors']['Wärme AG'][0]['devices'][0]['also'] === 2 && ADOK_Parts::missing($mp) === 7, 'MQTT: Werte gehören zum Gerät mit demselben Thema');
 $mm = ADOK_Parts::build($ms, [['id' => 3, 'vendor' => 'Lader GmbH', 'model' => 'W1', 'count' => 1], ['id' => 5, 'vendor' => '', 'model' => '', 'count' => 0]]);
 check($mm['vendors']['Lader GmbH'][0]['devices'][0]['also'] === 1 && !in_array('lampe', array_column($mm['unknown'], 'label'), true) && ADOK_Parts::missing($mm) === 5, 'MQTT: ein Eintrag von Hand genügt für das ganze Gerät, Anzahl 0 lässt es weg');
+
+// Z-Wave: Angaben des Geräts, je Kanal eine Instanz
+$zi = fn (string $id, array $more = []) => $more + array_combine(['ManufacturerID', 'ProductType', 'ProductID'], explode(':', $id)) + ['VersionApplication' => '3.2', 'SerialNumber' => '00000000001A2B3C'];
+check(ADOK_ZWave::product($zi('010f:0203:1000')) === ['vendor' => 'Fibaro', 'model' => '0203:1000', 'firmware' => '3.2', 'serial' => '00000000001A2B3C'], 'Z-Wave: Hersteller und Kennung');
+check(ADOK_ZWave::product($zi('0ABC:0001:0002', ['VersionApplication' => [], 'SerialNumber' => '0000000000000000'])) === ['model' => '0ABC:0001:0002'], 'Z-Wave: unbekannter Hersteller mit Nummer, leere Angaben fehlen');
+check(ADOK_ZWave::product($zi('0000:0000:0000')) === [] && ADOK_ZWave::product([]) === [] && ADOK_ZWave::product(['ManufacturerID' => ['x']]) === [], 'Z-Wave: noch nicht abgefragt oder unlesbar');
+(function () use ($zi) {
+    $keepFx = $GLOBALS['FX'];
+    $fx = &$GLOBALS['FX'];
+    $zwGuid = ADOK_ZWave::MODULE_GUID;
+    $matter = '{72390BA3-67DD-40E1-B907-ECC7889DB620}';
+    $mconf = '{6740C65A-8DBA-E62B-25CE-52C855225B70}';
+    $mod = fn (string $name, int $type, string $vendor) => ['ModuleName' => $name, 'ModuleType' => $type, 'Vendor' => $vendor, 'LibraryID' => '{LIB-CORE}'] + reset($fx['modules']);
+    $fx['modules'] += [$zwGuid => $mod('Z-Wave Module', 3, 'Z-Wave'), $matter => $mod('Matter Composite Device', 3, 'CSA'), $mconf => $mod('Matter Configurator', 4, '')];
+    foreach ([61 => [$zwGuid, 7], 62 => [$zwGuid, 7], 63 => [$zwGuid, 8], 64 => [$zwGuid, 9], 65 => [$zwGuid, 10], 66 => [$zwGuid, 250], 67 => [$zwGuid, 250], 71 => [$matter, 1], 72 => [$matter, 2], 73 => [$mconf, 0]] as $id => [$guid, $node]) {
+        $fx['objects'][$id] = ['ObjectID' => $id, 'ObjectType' => 1, 'ObjectName' => 'Funk ' . $id, 'ParentID' => 10100, 'ObjectInfo' => '', 'ObjectIdent' => '', 'ObjectPosition' => 0, 'ObjectIsHidden' => false, 'ObjectIsDisabled' => false];
+        $fx['instances'][$id] = ['InstanceID' => $id, 'ConnectionID' => 0, 'InstanceStatus' => 102, 'InstanceChanged' => 0, 'ModuleInfo' => ['ModuleID' => $guid]];
+        $fx['config'][$id] = $guid === $zwGuid ? ['NodeID' => $node, 'MultiInstanceID' => $id === 62 ? 2 : 0] : ($guid === $matter ? ['NodeId' => $node] : []);
+    }
+    $fx['zwave'] = [61 => json_encode($zi('010F:0203:1000')), 62 => json_encode($zi('010F:0203:1000')), 63 => json_encode($zi('010F:0203:1000')), 64 => json_encode($zi('0ABC:0001:0002')), 65 => 'kaputt', 66 => json_encode($zi('0002:0005:0004')), 67 => json_encode($zi('0002:0005:0004', ['SerialNumber' => '']))];
+    $fx['forms'][73] = ['elements' => [], 'actions' => [['type' => 'Configurator', 'values' => [
+        ['id' => 1, 'VendorName' => 'IKEA of Sweden', 'ProductName' => 'MYGGBETT <b>', 'instanceID' => 71], ['id' => 2, 'VendorName' => 'Fremd', 'ProductName' => 'X', 'instanceID' => 20200], ['VendorName' => ['x'], 'instanceID' => 72], 'kaputt']]]];
+    $zs = json_decode(json_encode((new ADOK_Collector(new ADOK_SecretFilter()))->collect(0, '')), true);
+    $zp = ADOK_Parts::build($zs);
+    $fib = $zp['vendors']['Fibaro'][0];
+    check($fib['label'] === '0203:1000' && $fib['count'] === 2 && array_column($fib['devices'], 'id') === [61, 62, 63], 'Z-Wave: zwei Kanäle zählen einmal, gleiche Seriennummer an zwei Knoten nicht: ' . json_encode($fib));
+    check($zp['vendors']['Danfoss'][0]['count'] === 2 && array_column($zp['vendors']['Danfoss'][0]['devices'], 'id') === [66, 67], 'Z-Wave: ungültiger Knoten fasst nicht zusammen');
+    check($zp['vendors']['IKEA of Sweden'][0]['label'] === 'MYGGBETT <b>' && !isset($zp['vendors']['Fremd']), 'Matter: Hersteller und Modell aus dem Konfigurator, fremde Zeilen zählen nicht');
+    $un = array_column($zp['unknown'], 'count', 'label');
+    check($un['0ABC:0001:0002'] === 1 && $un['Z-Wave Module'] === 1 && $un['Matter Composite Device'] === 1, 'Funk: ohne Angaben bleibt der Hersteller offen: ' . json_encode($un));
+    $zm = ADOK_Parts::build($zs, [['id' => 62, 'vendor' => 'Eigener', 'model' => '', 'count' => 1], ['id' => 64, 'vendor' => '', 'model' => '', 'count' => 0]]);
+    check(array_column($zm['vendors']['Eigener'][0]['devices'], 'id') === [62, 61] && $zm['vendors']['Fibaro'][0]['count'] === 1 && !in_array('0ABC:0001:0002', array_column($zm['unknown'], 'label'), true), 'Z-Wave: Eintrag von Hand gilt für das ganze Gerät, Anzahl 0 lässt es weg');
+    check(!array_intersect([61, 71], ADOK_Parts::known($zs)) && ADOK_Parts::vendor($zs, 61) === '', 'Funk: Aktoren werden nicht zur zentralen Technik');
+    $zt = (new ADOK_Renderer($zs))->renderTechnik();
+    check(strpos($zt, 'Fibaro (2)') !== false && strpos($zt, 'MYGGBETT &lt;b&gt;') !== false && strpos($zt, 'MYGGBETT <b>') === false, 'Funk: Ausgabe in der Technik-Doku');
+    $fx['formRaw'][73] = new Exception('kaputt');
+    check(!isset((new ADOK_Collector(new ADOK_SecretFilter()))->collect(0, '')['instances'][71]['product']['vendor']), 'Matter: Fehler im Konfigurator schadet nicht');
+    unset($fx['instances'][71], $fx['instances'][72], $fx['objects'][71], $fx['objects'][72]);
+    $GLOBALS['FORMS'] = [];
+    (new ADOK_Collector(new ADOK_SecretFilter()))->collect(0, '');
+    check(!isset($GLOBALS['FORMS'][73]), 'Matter: ohne Geräte wird der Konfigurator nicht gefragt');
+    unset($fx);
+    $GLOBALS['FX'] = $keepFx;
+})();
 $mr = json_decode($baseline, true);
 $mr['instances'][24101] = ['address' => 'Topic: WP/a', 'product' => ['moduleVendor' => 'MQTT']] + $mr['instances'][24101];
 $mr['instances'][24102] = ['address' => 'Topic: WP/b', 'product' => ['moduleVendor' => 'MQTT']] + $mr['instances'][24102];
@@ -791,6 +862,20 @@ check(strpos($t2, 'CANARY-mqtt-user') !== false, 'Benutzername sichtbar, wenn ei
 noCanary($t2, 'Technik-Doku mit Benutzernamen', ['CANARY-mqtt-user']);
 check(strpos($t2, 'Passw0rt') === false, 'Passwort bleibt gefiltert');
 
+// ---- Öffentliche Adressen anzeigen, danach wieder ausblenden: Der Änderungsbericht zeigt sie nicht mehr
+$m->setProps(['ShowUsernames' => false, 'ShowPublicAddresses' => true]);
+ob_start();
+$m->Generate();
+$m->SaveBaseline();
+$t4 = $doc('TechnikDoku');
+$m->setProps(['ShowPublicAddresses' => false]);
+$m->Generate();
+$m->GenerateDiff();
+ob_end_clean();
+check(strpos($t4, 'api.example.org') !== false && strpos($doc('TechnikDoku'), 'api.example.org') === false && strpos($doc('TechnikDoku'), '*** öffentliche Adresse ***') !== false && strpos($doc('TechnikDoku'), '192.168.10.20') !== false, 'Schalter: öffentliche Adressen');
+check(strpos($doc('Aenderungsbericht'), 'example.org') === false && strpos($m->GetLastMessage(), '0 geändert') !== false, 'Änderungsbericht: alte öffentliche Adressen bleiben verborgen: ' . $m->GetLastMessage());
+noCanary($t4, 'Technik-Doku mit öffentlichen Adressen');
+
 // ---- Teilbaum
 $m->setProps(['ShowUsernames' => false, 'RootID' => 10200]);
 ob_start();
@@ -916,7 +1001,10 @@ foreach ($locale as $en => $de) {
 }
 
 $captions = array_column($panel($form('de'), 'PanelOutput')['items'], 'caption');
-check(in_array('Windows: C:\\ProgramData\\Symcon\\doku', $captions, true) && end($captions) === 'ℹ️ Auf diesem System (Ubuntu (Beispiel)): /var/lib/symcon/doku', 'Ausgabe: Pfad je Betriebssystem und für dieses System');
+check(!preg_match('/Ordner|Pfad/', implode(' ', $captions)), 'Ausgabe: kein Ordner für Kopien');
+foreach (array_merge(glob(__DIR__ . '/../libs/*.php'), [__DIR__ . '/../AnlagenDoku/module.php']) as $file) {
+    check(!preg_match('/\b(file_put_contents|fopen|fwrite|unlink|mkdir|rename|copy|tempnam|scandir|glob|readfile)\s*\(/', (string) file_get_contents($file)), basename($file) . ' greift auf keine lokalen Dateien zu');
+}
 
 // Statuszeilen
 $m->language = 'de';

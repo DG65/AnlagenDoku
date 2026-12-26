@@ -194,7 +194,7 @@ class ADOK_Renderer
             }
             return $out;
         };
-        $h = '<p class="hint">' . ADOK_Text::t('Instances are counted. A device with several instances appears more than once if no serial number is known. Manufacturer, model and quantity can be corrected in the instance under “Parts list”.') . '</p>';
+        $h = '<p class="hint">' . ADOK_Text::t('Instances are counted. A device with several instances appears more than once if no serial number is known. Z-Wave devices count once, their identifier (product type and product number) is given instead of the model. Manufacturer, model and quantity can be corrected in the instance under “Parts list”.') . '</p>';
         $missing = ADOK_Parts::missing($p);
         if ($missing > 0) {
             $most = $p['unknown'];
@@ -258,7 +258,10 @@ class ADOK_Renderer
             return '<span class="mask">' . $this->h($v) . '</span>';
         }
         $h = $this->h($v);
-        return str_replace($this->h(ADOK_SecretFilter::MASK), '<span class="mask">' . $this->h(ADOK_SecretFilter::MASK) . '</span>', $h);
+        foreach ([ADOK_SecretFilter::MASK, ADOK_SecretFilter::ADDRESS_MASK] as $mask) {
+            $h = str_replace($this->h($mask), '<span class="mask">' . $this->h($mask) . '</span>', $h);
+        }
+        return $h;
     }
 
     private function tVariables(): string
@@ -1211,7 +1214,7 @@ CSS;
 
     private function h(string $s): string
     {
-        return htmlspecialchars(str_replace(ADOK_SecretFilter::MASK, ADOK_Text::t(ADOK_SecretFilter::MASK), $s), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        return htmlspecialchars(ADOK_SecretFilter::translateMasks($s), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     }
 
     private function name(int $id): string

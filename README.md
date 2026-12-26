@@ -27,7 +27,7 @@ Stand: v0.2.0, siehe [CHANGELOG.md](CHANGELOG.md). Noch nicht veröffentlicht. H
 2. Firmenkopf und Anlage ausfüllen.
 3. Unter „Betreiber-Doku“ die Kategorie mit den Räumen wählen. Mit dem Modul Raumstruktur entfällt das. Die Zeile darunter zeigt, woher die Räume kommen.
 4. „Übernehmen“, danach „Doku erzeugen“ klicken. Ein Lauf dauert je nach Größe und Auslastung der Anlage wenige Sekunden bis etwa zwei Minuten.
-5. Die Dokumente liegen als Medienobjekte unter der Instanz, auf Wunsch zusätzlich als Dateien in einem Ordner auf dem Symcon-Server. Das Formular nennt den üblichen Pfad je Betriebssystem.
+5. Die Dokumente liegen als Medienobjekte unter der Instanz. Das Modul schreibt keine Dateien in andere Ordner des Symcon-Servers.
 
 Für den Änderungsbericht bei der Übergabe „Übergabestand festschreiben“ klicken, später „Änderungsbericht erzeugen“.
 
@@ -56,6 +56,11 @@ Die Technik-Doku ordnet die Geräte nach Hersteller. Fehlt bei Einträgen der He
 
 MQTT-Einträge mit demselben Thema (`Wallbox/strom`, `Wallbox/status`) zählen als ein Gerät. Trägst du bei einem davon den Hersteller ein, gilt er für alle. Zusatzfunktionen ohne eigenes Gerät stehen am Ende unter „Ohne Herstellerangabe“. Erkannt werden sie daran, dass der angegebene Hersteller der Autor des Moduls ist, oder dass ein anderes Modul derselben Bibliothek das eigentliche Gerät einbindet. Stimmt das im Einzelfall nicht, hilft ein Eintrag von Hand.
 
+Bei Funkgeräten kommt der Hersteller vom Gerät selbst:
+
+- **Z-Wave**: Hersteller, Firmware und Seriennummer aus den Angaben, die Symcon zum Gerät gespeichert hat. Statt des Modells steht die Kennung aus Produkttyp und Produktnummer, etwa `0203:1000`. Mehrere Instanzen desselben Geräts zählen einmal. Ist der Hersteller dem Modul nicht bekannt, steht seine Nummer mit in der Kennung.
+- **Matter**: Hersteller und Modell aus der Geräteliste des Matter-Konfigurators. Ohne ihn fehlen die Angaben.
+
 ## Lizenzen und Laufzeiten
 
 Unter „Lizenzen und Laufzeiten“ steht, was befristet ist: Anbieter, Lizenznehmer, Ablaufdatum, wer verlängert und was danach fehlt. Die Tabelle erscheint in der Betreiber-Doku und im Leistungsnachweis. Was in den nächsten 90 Tagen endet, ist dort hervorgehoben. Preise kommen nicht vor.
@@ -70,7 +75,11 @@ Eine Wärmepumpe, die über zwei Module desselben Herstellers eingebunden ist (z
 
 ## Zugangsdaten
 
-Passwörter, Tokens, Schlüssel, Hook-Adressen, Funkcodes, Fahrgestellnummern, Kennzeichen und Koordinaten werden beim Auslesen entfernt, E-Mail-Adressen und Logins ebenfalls, solange du sie nicht ausdrücklich anzeigen lässt. Ein Kennzeichen erkennt das Modul nur am Feldnamen, nicht in einem Objektnamen. Erkannt werden sie am Feldtyp im Formular, am Feldnamen und am Aussehen des Wertes. Ein kurzes Geheimnis in einem unauffällig benannten Feld kann durchrutschen: Die Technik-Doku vor der Weitergabe bitte einmal durchsehen und fehlende Feldnamen unter „Weitere Filterwörter“ eintragen.
+Passwörter, Tokens, Schlüssel, Hook-Adressen, Funkcodes, Fahrgestellnummern, Kennzeichen und Koordinaten werden beim Auslesen entfernt, E-Mail-Adressen und Logins ebenfalls, solange du sie nicht ausdrücklich anzeigen lässt. Ein Kennzeichen erkennt das Modul nur am Feldnamen, nicht in einem Objektnamen. Erkannt werden sie am Feldtyp im Formular, am Feldnamen und am Aussehen des Wertes. Ein kurzes Geheimnis in einem unauffällig benannten Feld kann durchrutschen: Die Technik-Doku vor der Weitergabe bitte einmal durchsehen und fehlende Feldnamen unter „Weitere Filterwörter“ eintragen. Zufällige Zeichenketten erkennt das Modul am Aussehen erst ab 32 Zeichen, kürzere sehen aus wie Seriennummern.
+
+**Adressen:** IP-Adressen und Rechnernamen im Heimnetz stehen in der Technik-Doku, denn wer die Anlage betreut, braucht sie. Öffentliche Adressen, auch die von DynDNS, Fernzugriff und Cloud-Diensten, ersetzt das Modul durch „*** öffentliche Adresse ***“, solange „Öffentliche Adressen anzeigen“ aus ist. Einen Rechnernamen erkennt es in Internetadressen (`https://…`), in Feldern wie „Host“ und bei bekannten DynDNS-Diensten auch in freiem Text. Die Quellen von Modulen, etwa GitHub und symcon.de, bleiben sichtbar. Eine eigene Domain mitten in einem Text kann stehen bleiben. Eine vierteilige Versionsnummer kann umgekehrt wie eine Adresse aussehen und wird dann entfernt.
+
+**Formulare fremder Module:** Welche Felder ein Passwort enthalten, steht nur im Konfigurationsformular des jeweiligen Moduls. Deshalb liest das Modul bei Bedarf auch diese Formulare, dazu für Fehlertexte und die Matter-Geräteliste. Es drückt dort keine Schaltflächen und ändert nichts. Der Aufbau eines Formulars führt aber Code des fremden Moduls aus und kann dauern. Nach zwei Antworten über 15 Sekunden fragt das Modul keine weiteren Instanzen mehr. Lässt sich ein Formular nicht lesen, fehlt die Konfiguration dieser Instanz, statt ungeprüft zu erscheinen.
 
 ## Grenzen
 

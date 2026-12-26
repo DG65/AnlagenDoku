@@ -9,6 +9,7 @@ require __DIR__ . '/../tests/stubs.php';
 require __DIR__ . '/../tests/fixture.php';
 require __DIR__ . '/../libs/Text.php';
 require __DIR__ . '/../libs/SecretFilter.php';
+require __DIR__ . '/../libs/ZWave.php';
 require __DIR__ . '/../libs/Collector.php';
 require __DIR__ . '/../libs/Analyzer.php';
 require __DIR__ . '/../libs/Rooms.php';

@@ -148,6 +148,8 @@
             "items": [
                 { "type": "Label", "caption": "Passwords, tokens, keys, hook addresses, radio codes, vehicle numbers, license plates and coordinates are always removed. This cannot be switched off." },
                 { "type": "CheckBox", "name": "ShowUsernames", "caption": "Show logins and e-mail addresses" },
+                { "type": "CheckBox", "name": "ShowPublicAddresses", "caption": "Show public addresses" },
+                { "type": "Label", "name": "ShowPublicAddressesHint", "caption": "IP addresses and host names on the internet, for example DynDNS or remote access. If switched off, they are removed. Addresses in the home network are always shown." },
                 { "type": "ValidationTextBox", "name": "ExtraSecretKeywords", "caption": "Further filter words", "width": "600px" },
                 { "type": "Label", "name": "ExtraSecretKeywordsHint", "caption": "Separated by commas. All fields whose name contains one of these words are removed as well." }
             ]
@@ -157,13 +159,7 @@
             "items": [
                 { "type": "Label", "caption": "The documents are stored as media objects below this instance." },
                 { "type": "CheckBox", "name": "CreatePdf", "caption": "Also create PDF files" },
-                { "type": "Label", "name": "CreatePdfHint", "caption": "Applies to the operator manual and the service record. If switched off, existing PDF files keep their old content." },
-                { "type": "ValidationTextBox", "name": "ExportDir", "caption": "Folder for copies (full path)", "width": "600px" },
-                { "type": "Label", "name": "ExportDirHint", "caption": "Optional. The documents are additionally written to this folder on the Symcon server. It must already exist. Enter the full path, for example:" },
-                { "type": "Label", "caption": "Windows: C:\\ProgramData\\Symcon\\doku" },
-                { "type": "Label", "caption": "Linux, Raspberry Pi and Docker (inside the container): /var/lib/symcon/doku" },
-                { "type": "Label", "caption": "macOS: /Library/Application Support/Symcon/doku" },
-                { "type": "Label", "name": "ExportDirHere", "caption": "" }
+                { "type": "Label", "name": "CreatePdfHint", "caption": "Applies to the operator manual and the service record. If switched off, existing PDF files keep their old content." }
             ]
         }
     ],
@@ -183,7 +179,6 @@
         { "type": "Label", "caption": "Technical manual and change report as PDF: open them in the browser and use “Print / save as PDF”." }
     ],
     "status": [
-        { "code": 102, "icon": "active", "caption": "Ready" },
-        { "code": 201, "icon": "error", "caption": "Folder for copies missing or not writable" }
+        { "code": 102, "icon": "active", "caption": "Ready" }
     ]
 }

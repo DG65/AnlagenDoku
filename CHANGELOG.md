@@ -8,6 +8,7 @@
 - Wartungsplan in der Betreiber-Doku: Schwache Batterien, stumme Geräte und endende Lizenzen kommen automatisch hinein. Datensicherung, Updates und Firmware sind vorgegeben, eigene Arbeiten kommen im Formular dazu. Der nächste Termin ergibt sich aus „Zuletzt erledigt“ und dem Abstand, Fälliges ist hervorgehoben.
 - Stückliste: Am Anfang steht, wie viele Einträge keinen auslesbaren Hersteller haben. Die Spalte „Angaben“ zeigt, was erkannt und was von Hand eingetragen ist. Das Formular nennt die Zahl des letzten Laufs.
 - Stückliste: MQTT-Einträge mit demselben Thema zählen als ein Gerät. Nutzt ein bekanntes Gerät das Thema, gehören sie zu ihm. Zusatzfunktionen wie Raumgruppen, Sprachausgabe oder Abrechnungen stehen nicht mehr als Gerät eines Herstellers in der Liste.
+- Stückliste: Hersteller bei Z-Wave (mit Kennung, Firmware und Seriennummer) und Matter (mit Modell). Mehrere Z-Wave-Instanzen desselben Geräts zählen einmal.
 - Technik-Doku: Bei Instanzen mit Fehler steht der Klartext des Moduls neben der Statusnummer.
 - War das System während eines Laufs ausgelastet und fehlen deshalb Konfigurationen, sagt das die Abschlussmeldung.
 - Der Schutzfilter hält lange MQTT-Themen aus lesbaren Wörtern nicht mehr für einen Schlüssel.
@@ -21,7 +22,8 @@
 - Name „DG65-Toolkit Anlagendoku“, Lizenz PolyForm Noncommercial 1.0.0.
 - Formular nach der gemeinsamen Regel der DG65-Module: Wozu, Dokumentation & Hilfe, wählbarer Aufbau, Über dieses Modul. Kurze Beschriftungen, die Erklärung steht darunter.
 - Statuszeilen zeigen, woher die Räume kommen, wann zuletzt eine Doku erzeugt wurde und ob ein Übergabestand gespeichert ist. Während eines Laufs erscheint eine Fortschrittsanzeige.
-- Beim Ordner für Kopien steht der übliche Pfad je Betriebssystem und der für dieses System.
+- Der Ordner für Kopien ist entfallen. Die Dokumente liegen als Medienobjekte unter der Instanz, das Modul schreibt keine anderen Dateien.
+- Neuer Schalter „Öffentliche Adressen anzeigen“, ab Werk aus: IP-Adressen und Rechnernamen im Internet erscheinen nur auf Wunsch, Adressen im Heimnetz immer. Der Änderungsbericht richtet sich auch bei einem älteren Übergabestand danach.
 - Formular, Meldungen und Dokumente auf Deutsch und Englisch.
 - Steckdosen heißen in der Betreiber-Doku „Steckdose“, denn geschaltet wird nur der Strom, nicht das Gerät.
 - Der Schutzfilter entfernt zusätzlich Hook-Adressen, Schlüssel in Adressen mit `?k=`, Funkcodes, NRG-Stack-Lizenzschlüssel, Fahrgestellnummern, Kennzeichen und Koordinaten. E-Mail-Adressen fallen in jedem Feld weg, solange „Logins und E-Mail-Adressen anzeigen“ aus ist. Auch Objektnamen werden geprüft.
