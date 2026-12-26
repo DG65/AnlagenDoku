@@ -54,7 +54,7 @@ A heat pump integrated via two modules of the same manufacturer (for example Hei
 
 ## Credentials
 
-Passwords, tokens and keys are removed while reading. They are recognized by the field type in the form, the field name and the look of the value. A short secret in an inconspicuously named field can slip through: please look through the technical manual once before passing it on and enter missing field names under “Further filter words”.
+Passwords, tokens, keys, hook addresses, radio codes, vehicle numbers, license plates and coordinates are removed while reading, and so are e-mail addresses and logins unless you choose to show them. A license plate is only recognized by the field name, not inside an object name. They are recognized by the field type in the form, the field name and the look of the value. A short secret in an inconspicuously named field can slip through: please look through the technical manual once before passing it on and enter missing field names under “Further filter words”.
 
 ## Limits
 

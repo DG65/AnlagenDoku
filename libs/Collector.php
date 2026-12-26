@@ -9,7 +9,7 @@ declare(strict_types=1);
  */
 class ADOK_Collector
 {
-    public const SCHEMA = 2;
+    public const SCHEMA = 3;
     public const ARCHIVE_GUID = '{43192F0B-135B-4CE7-A0A7-1475603F3060}';
     public const IPSVIEW_GUID = '{62BF2392-753F-444F-B4B4-C6F657A22CD4}'; // IPSViewDesigner
 
@@ -91,7 +91,7 @@ class ADOK_Collector
                 'created'   => time(),
                 'generator' => $generatorVersion,
                 'root'      => $rootId,
-                'rootName'  => $rootId > 0 ? IPS_GetName($rootId) : '',
+                'rootName'  => $rootId > 0 ? $this->filter->filterName(IPS_GetName($rootId)) : '',
             ],
             'system'    => $this->system(),
             'libraries' => [],
@@ -115,14 +115,14 @@ class ADOK_Collector
             $snap['objects'][$id] = [
                 'id'       => $id,
                 'type'     => (int) $o['ObjectType'],
-                'name'     => (string) $o['ObjectName'],
+                'name'     => $this->filter->filterName((string) $o['ObjectName']),
                 'parent'   => (int) $o['ParentID'],
-                'ident'    => (string) ($o['ObjectIdent'] ?? ''),
+                'ident'    => $this->filter->filterName((string) ($o['ObjectIdent'] ?? '')),
                 'info'     => $this->filter->filterText((string) ($o['ObjectInfo'] ?? '')),
                 'position' => (int) ($o['ObjectPosition'] ?? 0),
                 'hidden'   => (bool) ($o['ObjectIsHidden'] ?? false),
                 'disabled' => (bool) ($o['ObjectIsDisabled'] ?? false),
-                'location' => $id === 0 ? '' : (string) IPS_GetLocation($id),
+                'location' => $id === 0 ? '' : $this->filter->filterName((string) IPS_GetLocation($id)),
             ];
             switch ((int) $o['ObjectType']) {
                 case 1:
@@ -162,9 +162,9 @@ class ADOK_Collector
                 }
                 $o = IPS_GetObject($cid);
                 $snap['objects'][$cid] = [
-                    'id' => $cid, 'type' => 1, 'name' => (string) $o['ObjectName'], 'parent' => (int) $o['ParentID'],
+                    'id' => $cid, 'type' => 1, 'name' => $this->filter->filterName((string) $o['ObjectName']), 'parent' => (int) $o['ParentID'],
                     'ident' => '', 'info' => '', 'position' => 0, 'hidden' => false, 'disabled' => false,
-                    'location' => (string) IPS_GetLocation($cid), 'outOfScope' => true,
+                    'location' => $this->filter->filterName((string) IPS_GetLocation($cid)), 'outOfScope' => true,
                 ];
                 $snap['instances'][$cid] = $this->instance($cid);
                 $todo[] = $snap['instances'][$cid]['connectionId'];

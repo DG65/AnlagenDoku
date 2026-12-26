@@ -157,8 +157,9 @@ Regeln, in dieser Reihenfolge:
 
 1. **Formularregel**: Feld ist im Konfigurationsformular der Instanz ein `PasswordTextBox` (auch in Panels, Zeilen und als Listenspalte) → immer maskiert. Ist das Formular nicht lesbar, wird die ganze Konfiguration der Instanz weggelassen und das unter „Auffälligkeiten“ gemeldet. Instanzen ohne Einstellungen (z. B. Dummy-Module) werden nicht gemeldet.
 2. **Namensregel**: Schlüssel enthält `pass`, `pwd`, `kennwort`, `secret`, `token`, `apikey`/`…key`, `credential`, `auth`, `bearer`, `cookie`, `session`, `pin`, `psk`, `private`, `cert`, `signature`, `salt`, `hash`, `schlüssel`/`schluessel`, `pw`, `code` (allein) oder `alarmcode`, `türcode` u. ä. → maskiert.
-3. **Identitätsregel**: Schlüssel enthält `user`, `login`, `benutzer`, `account`, `mail`, `clientid` → maskiert, außer „Benutzernamen anzeigen“ ist eingeschaltet (Standard: aus).
-4. **Wertregeln**, unabhängig vom Namen: Zugangsdaten in URLs (`//user:pass@`), geheime Query-Parameter, JWT, PEM-Blöcke, `Bearer …`/`Basic …`, lange Zufallszeichenketten (≥ 32 Zeichen, Buchstaben und Ziffern gemischt, keine GUID), Zuweisungen im Text (`X-API-Key: …`, `password=…`, `--token …`).
+3. **Identitätsregel**: Schlüssel enthält `user`, `login`, `benutzer`, `account`, `mail`, `clientid` → maskiert, außer „Logins und E-Mail-Adressen anzeigen“ ist eingeschaltet (Standard: aus). Gilt auch für E-Mail-Adressen in anders benannten Feldern.
+   **Private Angaben**: Fahrgestellnummer, Kennzeichen, Koordinaten, Geofences → immer maskiert, ohne Schalter.
+4. **Wertregeln**, unabhängig vom Namen: Zugangsdaten in URLs (`//user:pass@`), geheime Query-Parameter, JWT, PEM-Blöcke, `Bearer …`/`Basic …`, lange Zufallszeichenketten (≥ 32 Zeichen, Buchstaben und Ziffern gemischt, keine GUID), Hook-Adressen (`/hook/…` samt Parametern), NRG-Stack-Lizenzschlüssel, Funkcodes, Fahrgestellnummern bekannter Hersteller, Koordinatenpaare, Zuweisungen im Text (`X-API-Key: …`, `password=…`, `--token …`).
 5. **Verschachtelung**: JSON in Eigenschaftswerten (Listen) wird rekursiv mit denselben Regeln gefiltert.
 6. **Name/Wert-Paare**: In Einträgen wie `{"Name":"Password","Value":"…"}` entscheidet der Name über den Wert.
 7. **Ereigniswerte**: Auslösewert und geschalteter Wert werden nach dem Namen der betroffenen Variable und nach den Wertregeln gefiltert.
@@ -171,6 +172,7 @@ Weitere Festlegungen:
 - Leere geheime Felder erscheinen als „(leer)“. Das zeigt, dass kein Passwort gesetzt ist – für die Technik-Doku gewollt.
 - Betreiber-Doku enthält gar keine Konfiguration.
 - Lizenznehmer-Adresse wird nicht ausgelesen. Die IPSView-Lizenz (`IVD_GetLicense`) enthält Name und E-Mail; der Collector löst nur das Ablaufdatum heraus und behält nichts anderes. Ob Standard oder Professional, ist dort nicht eindeutig erkennbar und wird von Hand eingetragen.
+- Objektnamen, Idents und Pfade: nur Lizenzschlüssel, Fahrgestellnummern, Koordinaten, Funkcodes und E-Mail-Adressen. Kennzeichen sind im freien Text nicht sicher erkennbar.
 - Objekt-Info (Beschreibungsfeld) und Aktionsparameter von Ereignissen laufen durch die Wertregeln.
 - Test: Die Beispieldaten enthalten markierte Geheimnisse („Canary“). Der Testlauf schlägt fehl, wenn eines davon in irgendeiner Ausgabe oder im Übergabestand auftaucht.
 

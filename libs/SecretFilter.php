@@ -11,8 +11,18 @@ class ADOK_SecretFilter
     public const MASK = '*** filtered ***';
     public const EMPTY = '(empty)';
 
-    private const SECRET_KEY = '/pass|pwd|kennwort|secret|token|credential|auth|bearer|cookie|session|psk|private|cert|signature|salt|hash|(api|access|shared|license|lizenz|app|client)[_\-]?key|key$|(installer|service|access|zugangs|unlock|security|sicherheits|grid[_\-]?guard)[_\-]?code|(^|[_\-])pin($|[_\-])|pin(code)?$|schl(ü|Ü|ue)ssel|(alarm|t(ü|ue)r|door|key)[_\-]?code|^code$|(^|[_\-])pw($|[_\-])|pw$/i';
+    private const SECRET_KEY = '/pass|pwd|kennwort|secret|token|credential|auth|bearer|cookie|session|psk|private|cert|signature|salt|hash|(api|access|shared|license|lizenz|app|client)[_\-]?key|key$|(installer|service|access|zugangs|unlock|security|sicherheits|grid[_\-]?guard)[_\-]?code|(^|[_\-])pin($|[_\-])|pin(code)?$|schl(ü|Ü|ue)ssel|(alarm|t(ü|ue)r|door|key)[_\-]?code|^codes?$|^(lizenz|licen[sc]e)$|hook[_\-]?(name|url|path|pfad|adresse)?$|(^|[_\-])(ir|rf|funk|raw)[_\-]?(code|data)s?$|(^|[_\-])pw($|[_\-])|pw$/i';
     private const IDENTITY_KEY = '/user|login|benutzer|account|e?mail|client[_\-]?id/i';
+    /** Fahrgestellnummer, Kennzeichen, Standort: für eine Anlagendoku nie nötig, deshalb ohne Schalter */
+    private const PRIVATE_KEY = '/(^|[_\-])(vin|fin)($|[_\-\d])|vin$|fahrgestell|kennzeichen|(^|licen[sc]e|number)[_\-]?plate$|latitude|longitude|breitengrad|l(ä|Ä|ae)ngengrad|coord|koordinat|geofence|(^|[_\-])(lat|lng|lon|long)($|[_\-])/iu';
+    /** Zusammengesetzt wie „HomeLat“; Groß/Klein zählt, sonst träfe es auch „Salon“ */
+    private const PRIVATE_KEY_CASE = '/[a-z\d](Vin|VIN|Lat|Lng|Lon|Long)$/';
+    private const EMAIL = '/(?<![\w.%+\-])(?!git@)[A-Z0-9._%+\-]+@[A-Z0-9\-]+(?:\.[A-Z0-9\-]+)*\.[A-Z]{2,}(?![\w\-])/i';
+    /** Fahrgestellnummern bekannter Hersteller. Der Herstellercode grenzt sie von 17-stelligen Seriennummern ab. */
+    private const VIN = '/(?<![A-Z0-9])(?:5YJ|7SA|LRW|XP7|SFZ|WV[WG12]|WA[U1]|TRU|TMB|VSS|WB[ASYX0-9]|WM[WZEX]|4US|5UX|W1[KNV]|WD[BCDF]|WP[01]|W0[LV]|VXK|WF0|VF[0-9R]|VR[137]|ZF[AF]|ZAR|YV1|LYV|LPS|YSM|KM[H8]|TMA|KN[ABDE]|U5Y|NLH|JT[A-Z0-9]|SB1|NMT|VNK|JN[A-Z0-9]|SJN|JM[A-Z0-9]|JH[A-Z0-9]|LSJ|LGX|LC0|L6T|HES|UU1|SA[JL]|JF[A-Z0-9]|JS[A-Z0-9]|TSM)[A-HJ-NPR-Z0-9]{10}\d{4}(?![A-Z0-9])/';
+    /** Koordinatenpaar mit mindestens drei Nachkommastellen (etwa 100 m genau) */
+    private const COORDINATES = '/(?<![\d.])-?\d{1,2}\.\d{3,}\s*[,;\/ ]\s*-?\d{1,3}\.\d{3,}(?![\d.])/';
+
     /** Schlüssel, unter denen in Name/Wert-Paaren der Name steht, z. B. {"Name":"Password","Value":"..."} */
     private const PAIR_NAME = '/^(name|key|header|field|feld|parameter|param|ident|variable|property|caption|label|bezeichnung|schl(ü|ue)ssel)$/i';
     /** ... und der zugehörige Wert */
@@ -152,12 +162,18 @@ class ADOK_SecretFilter
      */
     public function filterLabeled(string $label, $value)
     {
-        if (is_float($value)) {
+        if (is_float($value) && !$this->isPrivateKey($label)) {
             return $value; // Messwert, kein Geheimnis
         }
         [$out] = $this->filterConfig([$label === '' ? 'Wert' : $label => $value]);
         $out = reset($out);
         return is_array($out) ? json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : $out;
+    }
+
+    /** Objektnamen und Pfade: nur, was am Wert selbst sicher erkennbar ist. „Schlüssel: Haustür“ bleibt ein Name. */
+    public function filterName(string $name): string
+    {
+        return $this->filterPrivate($name);
     }
 
     /** Wertregeln auf freien Text (Objekt-Info, Aktionsparameter). JSON wird wie eine Konfiguration behandelt. */
@@ -287,6 +303,9 @@ class ADOK_SecretFilter
         if (preg_match(self::SECRET_KEY, $key)) {
             return 'Field name (secret)';
         }
+        if ($this->isPrivateKey($key)) {
+            return 'Field name (location/vehicle)';
+        }
         if (!$this->showUsernames && preg_match(self::IDENTITY_KEY, $key)) {
             return 'Field name (user/login)';
         }
@@ -297,6 +316,37 @@ class ADOK_SecretFilter
             }
         }
         return null;
+    }
+
+    private function isPrivateKey(string $key): bool
+    {
+        return preg_match(self::PRIVATE_KEY, $key) || preg_match(self::PRIVATE_KEY_CASE, $key);
+    }
+
+    /** Lizenzschlüssel, Fahrgestellnummern, Koordinaten, Funkcodes und E-Mail-Adressen, unabhängig vom Feldnamen. */
+    private function filterPrivate(string $text): string
+    {
+        $rules = [
+            'Value (license key)'    => '/\bNRG1\.[\w.\-]+/',
+            'Value (vehicle number)' => self::VIN,
+            'Value (coordinates)'    => self::COORDINATES,
+            'Value (radio code)'     => '/(?<![0-9a-f])(?:26|b2|d7)00[0-9a-f]{20,}(?![0-9a-f])/i', // Broadlink: Infrarot, 433 und 315 MHz
+        ];
+        if (!$this->showUsernames) {
+            $rules['Value (e-mail)'] = self::EMAIL;
+        }
+        foreach ($rules as $rule => $re) {
+            $out = preg_replace($re, self::MASK, $text, -1, $n);
+            if ($out === null) {
+                $this->hit('Value (cannot be checked)');
+                return self::MASK;
+            }
+            if ($n > 0) {
+                $this->hit($rule);
+            }
+            $text = $out;
+        }
+        return $text;
     }
 
     private function filterValue(string $value): string
@@ -326,14 +376,22 @@ class ADOK_SecretFilter
         if ($n > 0) {
             $this->hit('Value (credentials in URL)');
         }
+        // Hook-Adressen sind oft ohne Anmeldung erreichbar: Name und Parameter entfernen
+        $out = preg_replace('~(/hook/)(?!\*\*\*)[^\s"\'<>]+~i', '$1***', $out, -1, $n);
+        if ($n > 0) {
+            $this->hit('Value (hook address)');
+        }
         // Geheime Query-Parameter
         $out = preg_replace_callback('/([?&])([^=&\s#]+)=([^&\s#]*)/', function ($m) {
-            if ($m[3] !== '' && (preg_match(self::SECRET_QUERY, $m[2]) || preg_match(self::SECRET_KEY, $m[2]))) {
+            // „k“ ist mal ein Schlüssel, mal ein Suchwort: nur Zufälliges aus Buchstaben und Ziffern entfernen
+            $short = strtolower($m[2]) === 'k' && preg_match('/^(?=.*\d)(?=.*[a-z])[\w\-]{8,}$/i', $m[3]);
+            if ($m[3] !== '' && ($short || preg_match(self::SECRET_QUERY, $m[2]) || preg_match(self::SECRET_KEY, $m[2]))) {
                 $this->hit('Value (URL parameter)');
                 return $m[1] . $m[2] . '=***';
             }
             return $m[0];
         }, $out);
+        $out = $this->filterPrivate($out);
         // „X-API-Key: abc“, „password=abc“, „--password abc“ in freiem Text
         $out = $this->filterAssignments($out);
         // Lange Zufallszeichenketten

@@ -54,7 +54,7 @@ Eine Wärmepumpe, die über zwei Module desselben Herstellers eingebunden ist (z
 
 ## Zugangsdaten
 
-Passwörter, Tokens und Schlüssel werden beim Auslesen entfernt. Erkannt werden sie am Feldtyp im Formular, am Feldnamen und am Aussehen des Wertes. Ein kurzes Geheimnis in einem unauffällig benannten Feld kann durchrutschen: Die Technik-Doku vor der Weitergabe bitte einmal durchsehen und fehlende Feldnamen unter „Weitere Filterwörter“ eintragen.
+Passwörter, Tokens, Schlüssel, Hook-Adressen, Funkcodes, Fahrgestellnummern, Kennzeichen und Koordinaten werden beim Auslesen entfernt, E-Mail-Adressen und Logins ebenfalls, solange du sie nicht ausdrücklich anzeigen lässt. Ein Kennzeichen erkennt das Modul nur am Feldnamen, nicht in einem Objektnamen. Erkannt werden sie am Feldtyp im Formular, am Feldnamen und am Aussehen des Wertes. Ein kurzes Geheimnis in einem unauffällig benannten Feld kann durchrutschen: Die Technik-Doku vor der Weitergabe bitte einmal durchsehen und fehlende Feldnamen unter „Weitere Filterwörter“ eintragen.
 
 ## Grenzen
 

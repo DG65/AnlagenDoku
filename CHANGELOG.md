@@ -18,7 +18,8 @@
 - Beim Ordner für Kopien steht der übliche Pfad je Betriebssystem und der für dieses System.
 - Formular, Meldungen und Dokumente auf Deutsch und Englisch.
 - Steckdosen heißen in der Betreiber-Doku „Steckdose“, denn geschaltet wird nur der Strom, nicht das Gerät.
-- Ein mit 0.1 gespeicherter Übergabestand ist nicht mehr lesbar und muss neu festgeschrieben werden.
+- Der Schutzfilter entfernt zusätzlich Hook-Adressen, Schlüssel in Adressen mit `?k=`, Funkcodes, NRG-Stack-Lizenzschlüssel, Fahrgestellnummern, Kennzeichen und Koordinaten. E-Mail-Adressen fallen in jedem Feld weg, solange „Logins und E-Mail-Adressen anzeigen“ aus ist. Auch Objektnamen werden geprüft.
+- Ein vor dieser Fassung gespeicherter Übergabestand ist nicht mehr lesbar und muss neu festgeschrieben werden.
 
 ## 0.1 (24.12.2026)
 

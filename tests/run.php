@@ -87,6 +87,40 @@ check(strpos($t, '--host 10.0.0.1') !== false, 'Rest der Befehlszeile bleibt les
 check(strpos((new ADOK_SecretFilter())->filterText('{"Password":"GEHEIM1"}'), 'GEHEIM') === false, 'JSON in freiem Text');
 check(strpos((new ADOK_SecretFilter())->filterText("pass\xE4 password=GEHEIM1"), 'GEHEIM') === false, 'ungültiges UTF-8 fällt nicht durch');
 
+// Hook-Adressen, Funkcodes, Fahrzeug- und Standortdaten, E-Mail-Adressen (alles erfunden)
+$vin = '5YJ3E1EA7KF000001';
+$private = [
+    'Schlüssel k in Adresse'  => ['IPSViewURL' => 'http://10.0.0.1:8971/view?k=GEHEIM1x9'],
+    'Hook-Adresse'            => ['Link' => 'http://10.0.0.1:3777/hook/GEHEIM1/a?b=GEHEIM2'],
+    'Hook-Name'               => ['HookName' => 'GEHEIM1'],
+    'Hook in JSON'            => ['Hooks' => '[{"Hook":"/hook/GEHEIM1","TargetID":12345}]'],
+    'Lizenzschlüssel'         => ['Lizenz' => 'GEHEIM1', 'Notiz' => 'frei NRG1.GEHEIM2.GEHEIM3-x'],
+    'Funkcodes'               => ['Codes' => '[{"Name":"An","Data":"GEHEIM1"}]', 'IRCode' => 'GEHEIM2'],
+    'Fahrgestellnummer'       => ['VIN' => 'GEHEIM1', 'Vin' => 'GEHEIM2', 'CarVin' => 'GEHEIM3'],
+    'Kennzeichen'             => ['Kennzeichen' => 'GEHEIM1', 'Plate' => 'GEHEIM2', 'license_plate' => 'GEHEIM3'],
+    'Koordinaten'             => ['PVF_Latitude' => 47110815.5, 'Coords' => 'GEHEIM1', 'HomeLat' => 'GEHEIM2', 'Location' => '{"latitude":47110815.1,"longitude":47110815.2}'],
+    'Geofences'               => ['GeofenceList' => '[{"Name":"GEHEIM1","Radius":100}]'],
+];
+foreach ($private as $what => $in) {
+    $res = json_encode((new ADOK_SecretFilter())->filterConfig($in)[0], JSON_UNESCAPED_UNICODE);
+    check(strpos($res, 'GEHEIM') === false && strpos($res, '47110815') === false, "Lücke geschlossen: $what → $res");
+}
+foreach (['Konto' => 'max.muster@example.org', 'Empfänger' => 'an Max <max@mail.example.co.uk>, bitte', 'Notiz' => 'Auto ' . $vin . ' Garage', 'Ort' => '48.13743, 11.57549', 'Fernbedienung' => '26005800' . str_repeat('0', 20)] as $k => $v) {
+    $res = (new ADOK_SecretFilter())->filterConfig([$k => $v])[0][$k];
+    check(strpos($res, ADOK_SecretFilter::MASK) !== false && !preg_match('/example|' . $vin . '|48\.1|58000/', $res), "Wert unter unauffälligem Namen „{$k}“ → $res");
+}
+$shown = (new ADOK_SecretFilter(true))->filterConfig(['Konto' => 'max@example.org', 'User' => 'max', 'VIN' => $vin, 'Notiz' => $vin])[0];
+check($shown['Konto'] === 'max@example.org' && $shown['User'] === 'max' && $shown['VIN'] === ADOK_SecretFilter::MASK && $shown['Notiz'] === ADOK_SecretFilter::MASK, 'Schalter zeigt nur Logins und E-Mail-Adressen');
+$harmless = [
+    'Seriennummer' => '9010KETU227W0123X', 'Standort' => 'Keller', 'Salon' => 'links', 'Plan' => 'A', 'Flat' => 'EG', 'MAC' => '26:00:58:00:12:34', 'Offset' => '48.5, 11.2', 'Port' => 26005,
+    'Shop' => 'https://example.org/s?k=lampe+e27', 'Repo' => 'git@example.org:a/b.git', 'Template' => 'x', 'DeviceID' => '260058001234', 'Weblink' => 'https://example.org/webhooks/info', 'Lizenzstatus' => 'gültig', 'ZipCode' => '12345',
+];
+$res = (new ADOK_SecretFilter())->filterConfig($harmless)[0];
+check($res === $harmless, 'harmlose Werte bleiben unverändert: ' . json_encode(array_diff_assoc($res, $harmless), JSON_UNESCAPED_UNICODE));
+$f = new ADOK_SecretFilter();
+check($f->filterLabeled('Latitude', 48.13743) === ADOK_SecretFilter::MASK && $f->filterLabeled('Temperatur', 21.5) === 21.5, 'Auslösewert: Koordinate entfernt, Messwert bleibt');
+check($f->filterName('Schlüssel: Haustür') === 'Schlüssel: Haustür' && $f->filterName('Tesla ' . $vin) === 'Tesla ' . ADOK_SecretFilter::MASK, 'Objektname: Fahrgestellnummer entfernt, normaler Name bleibt');
+
 // ---- Auslösewert, unlesbare Formulare, Blockaden
 $own = '{5BC93252-CA15-4BEA-B3C4-9490AF90BAB5}';
 $GLOBALS['FX'] = adok_fixture();
@@ -515,6 +549,12 @@ $ra['objects'][51301]['name'] = 'Rauchalarm';
 $ra['objects'][31101]['name'] = 'Daten (Boolean)';
 $ri = array_values(array_filter(ADOK_Rooms::equip($ra, $rooms)['rooms'][0]['items'], fn ($x) => $x['label'] === 'Rauchalarm'));
 check($ri && !$ri[0]['control'] && ADOK_Guide::meaning($ra, $ri[0]) === 'meldet Rauch', 'Bedeutung: Rauchmelder wird abgelesen, nicht bedient');
+$before = $GLOBALS['FX']['objects'];
+$GLOBALS['FX']['objects'][20200]['ObjectName'] = 'WR ' . $vin . ' max@example.org';
+$GLOBALS['FX']['objects'][20200]['ObjectIdent'] = 'V_' . $vin;
+$all = json_encode((new ADOK_Collector(new ADOK_SecretFilter()))->collect());
+$GLOBALS['FX']['objects'] = $before;
+check(strpos($all, $vin) === false && strpos($all, 'max@example.org') === false, 'Erfassung: Objektname und Pfad ohne Fahrgestellnummer und E-Mail-Adresse');
 $GLOBALS['FX']['vanished'] = [59999];
 $van = (new ADOK_Collector(new ADOK_SecretFilter()))->collect();
 unset($GLOBALS['FX']['vanished']);

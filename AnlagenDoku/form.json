@@ -127,8 +127,8 @@
         {
             "type": "ExpansionPanel", "name": "PanelSecrets", "caption": "Protection of credentials",
             "items": [
-                { "type": "Label", "caption": "Passwords, tokens and keys are always removed. This cannot be switched off." },
-                { "type": "CheckBox", "name": "ShowUsernames", "caption": "Show user names and logins" },
+                { "type": "Label", "caption": "Passwords, tokens, keys, hook addresses, radio codes, vehicle numbers, license plates and coordinates are always removed. This cannot be switched off." },
+                { "type": "CheckBox", "name": "ShowUsernames", "caption": "Show logins and e-mail addresses" },
                 { "type": "ValidationTextBox", "name": "ExtraSecretKeywords", "caption": "Further filter words", "width": "600px" },
                 { "type": "Label", "name": "ExtraSecretKeywordsHint", "caption": "Separated by commas. All fields whose name contains one of these words are removed as well." }
             ]
