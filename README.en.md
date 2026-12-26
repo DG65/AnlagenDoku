@@ -38,7 +38,7 @@ For the change report, click “Save handover state” at handover and “Create
 3. Check the state. “Automatic” proposes it from the quantity. Services marked “by hand”, such as scenes or voice control, are not recognized, so choose their state yourself.
 4. Create the record again and have it signed at handover.
 
-Counted are functions, not cables, installation or working time. Each device counts once, in the first room that contains it and with its main function: a motion detector that also measures the brightness is a motion detector. For the infrastructure, the record lists operating system, Symcon version, license scope and each gateway with its number of devices. Who supplied computer and licenses is set by hand. Devices without a room are missing, except for the central equipment. The record does not replace a survey under construction contract law.
+Counted are functions, not cables, installation or working time. Each device counts once, in the first room that contains it and with its main function: a motion detector that also measures the brightness is a motion detector. For the infrastructure, the record lists operating system, Symcon version, license scope and each gateway with its number of devices. Who supplied computer and licenses is set by hand. Devices without a room are missing, except for the central equipment and thermostats whose name contains the room (“Thermostat bathroom”). The record does not replace a survey under construction contract law.
 
 ## Maintenance plan
 

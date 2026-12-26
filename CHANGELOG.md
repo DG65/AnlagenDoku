@@ -18,6 +18,9 @@
 - Betreiber-Doku: Die zentrale Technik nennt eine Wärmepumpe über zwei Module einmal und den Speicher am Wechselrichter, wie im Leistungsnachweis.
 - Betreiber-Doku: Einzeln stehen nur noch Geräte mit schwacher Batterie und solche, die lange nichts gemeldet haben. Die übrigen fasst ein Satz zusammen. Alte Einbindungen, deren gleichnamiges Gerät über ein anderes Modul noch meldet, und stumme Demo-Geräte entfallen.
 - Betreiber-Doku: Automatiken ohne Namen heißen nach dem, was sie schalten, zum Beispiel „Kaffeemaschine, Wochenplan“.
+- Betreiber-Doku: Türschlösser heißen „auf- und zuschließen“, Markisen „aus- und einfahren“, Jalousien „öffnen und schließen“, auch wenn im Raum nur der einzelne Wert verknüpft ist. Fachbegriffe wie „Master Volume“ oder „Sensor Multilevel“ stehen im Klartext. Heißt ein Gerät nur wie der Raum, kommt der Hersteller dazu.
+- Betreiber-Doku und Leistungsnachweis: Thermostate, die in keinem Raum liegen, kommen nach ihrem Namen in den passenden Raum („TRV Kinderzimmer 2“ zu „Kind II“). Sind im selben Raum Thermostate mehrerer Module angelegt, zählen die, die funktionieren und zuletzt gemeldet haben. Die Batterieliste nennt den Raum ebenso.
+- Betreiber-Doku: Übrig gebliebene Wochenpläne, die neben dem vom Modul verwalteten Plan noch aktiv sind, stehen nicht mehr doppelt in der Tabelle. Die Technik-Doku nennt sie unter den Auffälligkeiten.
 - PDF: Kurze Tabellen bleiben mit ihrer Überschrift auf einer Seite, die letzte Zeile einer langen Tabelle steht nicht mehr allein.
 - Name „DG65-Toolkit Anlagendoku“, Lizenz PolyForm Noncommercial 1.0.0.
 - Formular nach der gemeinsamen Regel der DG65-Module: Wozu, Dokumentation & Hilfe, wählbarer Aufbau, Über dieses Modul. Kurze Beschriftungen, die Erklärung steht darunter.

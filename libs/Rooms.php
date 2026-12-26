@@ -15,8 +15,21 @@ class ADOK_Rooms
     private const COMMON_MIN = 3;
 
     /** Einstellungen, die ein Gerät mitbringt, die im Alltag aber niemand bedient */
-    private const TECHNICAL = '/^(daten \\(|sicherung \\(|schalte alle|kindersicherung|anzeigemodus|countdown|zustand nach|gui |input source|surround|data \\(|child lock|display mode|power-on)/iu';
-    private const SWITCH_NAME = '/^(status|schaltvariable|power|betrieb|ein\/aus|schalter|state|on\/off|switch)$/iu';
+    private const TECHNICAL = '/^(daten \\(|sicherung \\(|schalte alle|kindersicherung|anzeigemodus|countdown|zustand nach|gui |input source|surround|data \\(|child lock|display mode|power-on|tastensperre|key lock|anzeige um|automatische sommer|temperatur-offset|temperature offset)/iu';
+    private const SWITCH_NAME = '/^(status|schaltvariable|power|betrieb|ein\/aus|schalter|state|on\/off|switch|main ?zone power)$/iu';
+
+    /** Raumthermostate und Heizkörperregler */
+    private const THERMOSTAT = '/thermostat|\btrvs?\b|heizk(ö|oe)rper|radiator/iu';
+    /** So viel später muss ein anderes Modul gemeldet haben, damit das ältere Thermostat im selben Raum als abgelöst gilt */
+    private const REPLACED_AFTER = 2 * 86400;
+
+    /** Raumnamen, die dasselbe meinen, nach Abtrennen von „zimmer“ und „raum“ */
+    private const SAME_ROOM = ['wohnen' => 'wohn', 'living' => 'wohn', 'essen' => 'ess', 'dining' => 'ess', 'schlafen' => 'schlaf', 'bed' => 'schlaf', 'kinder' => 'kind', 'kids' => 'kind', 'child' => 'kind',
+        'hwr' => 'hauswirtschaft', 'hauswirtschafts' => 'hauswirtschaft', 'utility' => 'hauswirtschaft', 'toilette' => 'wc', 'toilet' => 'wc', 'bath' => 'bad', 'bade' => 'bad', 'kitchen' => 'küche', 'arbeiten' => 'arbeits', 'office' => 'büro',
+        'heizen' => 'heiz', 'heizungs' => 'heiz', 'i' => '1', 'ii' => '2', 'iii' => '3', 'iv' => '4'];
+
+    /** Nur der Übertragungsweg, sagt nichts über das Gerät */
+    private const GENERIC_MODULE = '/z-?wave|zigbee|mqtt|modbus|knx|homematic|\bmodule?\b|\bdevice\b|\bger(ä|ae)t\b/iu';
 
     /** Eine Steckdose mit Messung liefert Leistung und Energie. Lampen mit Messung sind keine Steckdosen. */
     private const POWER = '/^(wirk)?leistung|^(active )?power$/iu';
@@ -115,6 +128,12 @@ class ADOK_Rooms
                 }
             }
             $rooms[$n]['items'] = array_values($items);
+        }
+        foreach (self::thermostats($s, $kids, $rooms) as $n => $items) {
+            $rooms[$n]['items'] = array_merge($rooms[$n]['items'], $items);
+        }
+        foreach ($rooms as $room) {
+            $items = $room['items'];
             foreach (array_unique(array_column($items, 'target')) as $t) {
                 $seenIn[$t] = ($seenIn[$t] ?? 0) + 1;
             }
@@ -135,10 +154,121 @@ class ADOK_Rooms
         return ['rooms' => $out, 'common' => array_values($common)];
     }
 
-    /** Name ohne Platzhalter: Symcon meldet unbenannte Objekte als „Unnamed Object (ID: 12345)“. */
+    /**
+     * Raum, den ein Gerätename nennt: „TRV Kinderzimmer 2“ gehört zu „Kind II“. Der genaueste Treffer gilt.
+     * Nennt der Name mehrere Räume oder gibt es den Raum zweimal, bleibt es offen.
+     *
+     * @return int|null Schlüssel in $rooms
+     */
+    public static function byName(array $rooms, string $name): ?int
+    {
+        $words = self::words($name);
+        $best = 0;
+        $hits = [];
+        foreach ($rooms as $n => $room) {
+            $need = empty($room['flat']) ? self::words($room['name']) : [];
+            $size = preg_grep('/\D/', $need) ? count($need) : 0; // eine Zahl allein ist kein Raum
+            for ($at = 0; $size > 0 && $size >= $best && $at + $size <= count($words); $at++) {
+                if (array_slice($words, $at, $size) === $need) {
+                    $hits = $size > $best ? [$n] : array_merge($hits, [$n]);
+                    $best = $size;
+                    break;
+                }
+            }
+        }
+        return count($hits) === 1 ? $hits[0] : null;
+    }
+
+    /** Wörter eines Namens in einheitlicher Form, ohne „Zimmer“ und „Raum“. @return string[] */
+    private static function words(string $name): array
+    {
+        preg_match_all('/\p{L}+|\d+/u', mb_strtolower(self::clean($name)), $m);
+        $out = [];
+        foreach ($m[0] as $w) {
+            $w = (string) preg_replace('/(zimmer|raum|räume|rooms?)$/u', '', $w);
+            if ($w !== '') {
+                $out[] = (string) (self::SAME_ROOM[$w] ?? $w);
+            } elseif (!in_array(end($out), self::SAME_ROOM, true)) {
+                $out[] = 'raum'; // „Zimmer 1“ ist mehr als „1“, aus „Living room“ wird nur „wohn“
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Thermostate, die in keinem Raum liegen oder verknüpft sind, nach ihrem Namen.
+     * Hat ein Raum schon eines, gilt die Auswahl dort. Hängen im selben Raum Geräte mehrerer Module, zählen nur die,
+     * die funktionieren und zuletzt gemeldet haben: Die übrigen sind abgelöst.
+     *
+     * @return array<int, array> je Schlüssel in $rooms die zusätzlichen Einträge
+     */
+    private static function thermostats(array $s, array $kids, array $rooms): array
+    {
+        $is = fn (int $id) => $id > 0 && preg_match(self::THERMOSTAT, $s['objects'][$id]['name'] . ' ' . $s['instances'][$id]['moduleName']);
+        $placed = [];
+        $has = [];
+        foreach ($rooms as $n => $room) {
+            foreach ($room['items'] as $i) {
+                $placed[$i['device']] = true;
+                $has[$n] = !empty($has[$n]) || $is($i['device']);
+            }
+        }
+        $found = [];
+        foreach ($s['instances'] as $id => $i) {
+            if ($i['moduleType'] !== 3 || isset($placed[$id]) || !empty($s['objects'][$id]['outOfScope']) || $s['objects'][$id]['hidden'] || !$is($id)) {
+                continue;
+            }
+            $n = self::byName($rooms, $s['objects'][$id]['name']);
+            $item = $n === null || !empty($has[$n]) ? null : self::item($s, $kids, $id);
+            if ($item !== null && $item['control']) {
+                $time = max(array_merge([0], array_map(fn ($c) => (int) ($s['variables'][$c]['updated'] ?? 0), $kids[$id] ?? [])));
+                $found[$n][] = ['item' => $item, 'module' => $i['moduleName'], 'time' => $time, 'works' => $i['status'] === 102];
+            }
+        }
+        $out = [];
+        foreach ($found as $n => $list) {
+            $list = array_filter($list, fn ($t) => $t['works']) ?: $list;
+            $last = [];
+            foreach ($list as $t) {
+                $last[$t['module']] = max($last[$t['module']] ?? 0, $t['time']);
+            }
+            $list = array_filter($list, fn ($t) => $last[$t['module']] >= max($last) - self::REPLACED_AFTER);
+            $out[$n] = array_column($list, 'item');
+            usort($out[$n], fn ($a, $b) => mb_strtolower($a['label']) <=> mb_strtolower($b['label']));
+        }
+        return $out;
+    }
+
+    /** Heißt ein Eintrag nur wie ein Raum, kommt Hersteller oder Modul dazu: „Wohnzimmer – Denon“. */
+    public static function describe(array $s, array $i, string $room): string
+    {
+        $label = $i['label'];
+        $isRoom = mb_strtolower($label) === mb_strtolower($room) || preg_match('/^\S*(zimmer|raum|room)( ?\d+)?$/iu', $label);
+        return $isRoom ? self::withDevice($s, $i) : $label;
+    }
+
+    /** Bezeichnung mit Hersteller, sonst Modul, sonst Gerätename, wenn sie das nicht schon nennt. */
+    public static function withDevice(array $s, array $i): string
+    {
+        $label = $i['label'];
+        if ($i['device'] === 0 || strpos($label, '(') !== false) {
+            return $label;
+        }
+        $module = $s['instances'][$i['device']]['moduleName'];
+        // „DenonAVRTelnet“ → „Denon AVR Telnet“, „MieleAtHomeDevice“ → „Miele At Home“
+        $module = preg_match(self::GENERIC_MODULE, $module) ? '' : trim((string) preg_replace(['/(Device|Ger(ae|ä)t)$/u', '/(?<=[a-zäöü])(?=[A-ZÄÖÜ])|(?<=[A-Z])(?=[A-Z][a-z])/u'], ['', ' '], $module));
+        foreach ([ADOK_Parts::vendor($s, $i['device']), $module, self::clean($s['objects'][$i['device']]['name'])] as $more) {
+            if ($more !== '' && mb_stripos($label, $more) === false && mb_stripos($more, $label) === false) {
+                return $label . ' – ' . $more;
+            }
+        }
+        return $label;
+    }
+
+    /** Name ohne Platzhalter: Symcon meldet unbenannte Objekte als „Unnamed Object (ID: 12345)“, Z-Wave nennt Messwerte „Sensor Multilevel (Lufttemperatur)“. */
     public static function clean(string $name): string
     {
-        return trim((string) preg_replace('/^(Unnamed Object|Unbenanntes Objekt) \(ID: ?\d+\)$/u', '', trim($name)));
+        return trim((string) preg_replace(['/^(Unnamed Object|Unbenanntes Objekt) \(ID: ?\d+\)$/u', '/\bSensor (?:Multilevel|Bin(?:är|ary)) \(([^()]+)\)/iu'], ['', '$1'], trim($name)));
     }
 
     /** Instanz, zu der ein Objekt gehört, sonst 0. */

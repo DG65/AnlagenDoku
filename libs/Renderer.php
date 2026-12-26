@@ -509,7 +509,15 @@ class ADOK_Renderer
     {
         $s = $this->s;
         $derived = $this->layout['rooms'] === null;
-        $plan = ADOK_Rooms::equip($s, $this->layout['rooms'] ?? ADOK_Rooms::fromCategory($s, (int) $s['meta']['root']));
+        $rooms = $this->layout['rooms'] ?? ADOK_Rooms::fromCategory($s, (int) $s['meta']['root']);
+        $plan = ADOK_Rooms::equip($s, $rooms);
+        foreach ($plan['rooms'] as &$r) {
+            foreach ($r['items'] as &$i) {
+                $i['label'] = $i['socket'] ? $i['label'] : ADOK_Rooms::describe($s, $i, $r['name']);
+            }
+            unset($i);
+        }
+        unset($r);
         $devices = array_filter($s['instances'], fn ($i, $id) => $i['moduleType'] === 3 && empty($s['objects'][$id]['outOfScope']), ARRAY_FILTER_USE_BOTH);
         $key = array_values(array_filter($this->layout['key'], fn ($k) => isset($s['objects'][$k['id']])));
         $found = !$key;
@@ -556,7 +564,7 @@ class ADOK_Renderer
 
         $sec[] = [$derived ? ADOK_Text::t('Areas') : ADOK_Text::t('Rooms'), $this->roomBlocks($plan, $derived)];
         $sec[] = [ADOK_Text::t('Automations'), $this->automationBlocks($plan)];
-        $batteries = $this->batteryBlocks($plan);
+        $batteries = $this->batteryBlocks($plan, $rooms);
         if ($batteries) {
             $sec[] = [ADOK_Text::t('Devices with a battery'), $batteries];
         }
@@ -822,7 +830,7 @@ class ADOK_Renderer
     }
 
     /** Schwache und lange stumme Geräte einzeln, alle übrigen in einem Satz. */
-    private function batteryBlocks(array $plan): array
+    private function batteryBlocks(array $plan, array $rooms): array
     {
         $all = ADOK_Guide::batteries($this->s, $replaced);
         $list = array_values(array_filter($all, fn ($b) => $b['low'] || $b['silent']));
@@ -838,10 +846,11 @@ class ADOK_Renderer
         }
         $rows = [];
         foreach (array_slice($list, 0, self::MAX_BATTERIES) as $b) {
+            $named = isset($where[$b['id']]) ? null : ADOK_Rooms::byName($rooms, $this->name($b['id']));
             $state = $b['level'] !== null ? $b['level'] . ' %' : '';
             $rows[] = [
                 ADOK_Rooms::clean($this->name($b['id'])) ?: ADOK_Text::t('without name'),
-                implode(', ', $where[$b['id']] ?? []) ?: '–',
+                implode(', ', $where[$b['id']] ?? []) ?: ($named !== null ? $rooms[$named]['name'] : '–'),
                 $b['silent'] ? ADOK_Text::t('no message since %s', $this->d($b['silent'])) : ['text' => $state !== '' ? ADOK_Text::t('low (%s)', $state) : ADOK_Text::t('low'), 'err' => true],
             ];
         }
@@ -978,11 +987,15 @@ class ADOK_Renderer
         $room = [];
         $shown = 0;
         $active = 0;
+        $superseded = ADOK_Analyzer::supersededPlans($this->s);
         foreach ($this->s['events'] as $id => $e) {
             if (!$e['active']) {
                 continue;
             }
             $active++;
+            if (isset($superseded[$id])) {
+                continue; // steht in den Auffälligkeiten der Technik-Doku
+            }
             $target = ADOK_Analyzer::eventTarget($this->s, $id);
             // Objekt-IDs im Namen, z. B. „bei Änderung Markise (46492)“, sagen dem Betreiber nichts
             $name = trim((string) preg_replace_callback('/\s*[(#]?\b(\d{5})\b\)?/', fn ($m) => isset($this->s['objects'][(int) $m[1]]) ? '' : $m[0], ADOK_Rooms::clean($this->name($id))));

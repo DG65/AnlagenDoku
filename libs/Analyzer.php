@@ -108,6 +108,9 @@ class ADOK_Analyzer
                 $f[] = ['level' => 'Error', 'id' => $id, 'text' => ADOK_Text::t('Script is marked as broken')];
             }
         }
+        foreach (self::supersededPlans($s) as $id => $by) {
+            $f[] = ['level' => 'Note', 'id' => $id, 'text' => ADOK_Text::t('Active weekly schedule with the same name on the same object as #%d, probably a leftover', $by)];
+        }
         $fullScope = (int) ($s['meta']['root'] ?? 0) === 0;
         foreach ($s['links'] as $id => $l) {
             if ($fullScope && !$exists((int) $l['target'])) {
@@ -124,6 +127,30 @@ class ADOK_Analyzer
         }
         usort($f, fn ($a, $b) => [$a['level'], $a['id']] <=> [$b['level'], $b['id']]);
         return $f;
+    }
+
+    /**
+     * Übrig gebliebene Wochenpläne: aktiv, gleicher Name und gleiches Objekt wie der Plan, den das Modul selbst verwaltet
+     * (nur der hat einen Ident). Ohne solchen Plan kann beides gewollt sein, dann bleibt alles stehen.
+     *
+     * @return array<int, int> Ereignis => Plan, der gilt
+     */
+    public static function supersededPlans(array $s): array
+    {
+        $groups = [];
+        foreach ($s['events'] as $id => $e) {
+            $o = $s['objects'][$id];
+            if ($e['active'] && $e['type'] === 2 && ADOK_Rooms::clean($o['name']) !== '' && isset($s['instances'][$o['parent']])) {
+                $groups[$o['parent'] . '|' . mb_strtolower($o['name'])][($o['ident'] ?? '') !== '' ? 'own' : 'other'][] = $id;
+            }
+        }
+        $out = [];
+        foreach ($groups as $g) {
+            if (count($g['own'] ?? []) === 1) {
+                $out += array_fill_keys($g['other'] ?? [], $g['own'][0]);
+            }
+        }
+        return $out;
     }
 
     /** Verbindungskette einer Instanz nach oben (ohne die Instanz selbst). @return int[] */

@@ -640,6 +640,10 @@ $demo['objects'][24112]['name'] = 'Bad (Demo)';
 check(array_column(ADOK_Guide::batteries($demo), 'id') === [24113, 24111], 'Batterien: stummes Demo-Gerät entfällt');
 $demo['instances'][24112]['battery']['time'] = $rs['meta']['created'];
 check(count(ADOK_Guide::batteries($demo)) === 3, 'Batterien: Demo-Gerät, das meldet, bleibt');
+$bedeutungVon = function (array $s, string $label) use ($rooms) {
+    $i = array_values(array_filter(ADOK_Rooms::equip($s, $rooms)['rooms'][0]['items'], fn ($x) => $x['label'] === $label));
+    return $i ? ADOK_Guide::meaning($s, $i[0]) : null;
+};
 $sw = $rs;
 $sw['links'][51301]['target'] = 24101;
 $bedeutung = function (array $s) use ($rooms) {
@@ -700,6 +704,83 @@ $ra['objects'][51301]['name'] = 'Rauchalarm';
 $ra['objects'][31101]['name'] = 'Daten (Boolean)';
 $ri = array_values(array_filter(ADOK_Rooms::equip($ra, $rooms)['rooms'][0]['items'], fn ($x) => $x['label'] === 'Rauchalarm'));
 check($ri && !$ri[0]['control'] && ADOK_Guide::meaning($ra, $ri[0]) === 'meldet Rauch', 'Bedeutung: Rauchmelder wird abgelesen, nicht bedient');
+
+// Türschloss, Markise, Jalousie als Verknüpfung auf den Wert, Klartext für Fachbegriffe
+$wert = function (string $label, string $device, string $name, int $type, string $profile = '', string $custom = '') use ($rs, $bedeutungVon) {
+    $s = $rs;
+    $s['objects'][51301]['name'] = $label;
+    $s['objects'][24101]['name'] = $device;
+    $s['objects'][31101]['name'] = $name;
+    $s['variables'][31101] = ['type' => $type, 'profile' => $profile, 'customProfile' => $custom] + $s['variables'][31101];
+    return $bedeutungVon($s, $label);
+};
+check($wert('Haustür', 'Haustüre', 'Modus', 1, '~DoorLockMode.ZWave') === 'auf- und zuschließen', 'Bedeutung: Türschloss am Profil');
+check($wert('Haustür', 'Türschloss', 'Zustand', 0) === 'auf- und zuschließen', 'Bedeutung: Türschloss am Namen');
+check($wert('Haustür', 'Eingang', 'Zustand', 1) === 'Wert oder Stufe einstellen', 'Bedeutung: Haustür allein ist kein Schloss');
+check($wert('Markise', 'Aktor', 'Position', 1, '~Intensity.100', '~Shutter') === 'aus- und einfahren', 'Bedeutung: Markise');
+check($wert('Fenster links', 'Aktor', 'Position', 1, '', '~Shutter') === 'öffnen und schließen', 'Bedeutung: Behang am Profil');
+check($wert('Jalousie', 'Aktor', 'Drehwinkel', 1) === 'Wert oder Stufe einstellen', 'Bedeutung: Lamellenwinkel ist kein Öffnen');
+$av = $rs;
+$av['links'][51301]['target'] = 24101;
+$av['objects'][51301]['name'] = 'Wohnzimmer';
+$av['instances'][24101]['moduleName'] = 'DenonAVRTelnet';
+foreach ([31906 => ['MainZone Power', 0], 31907 => ['Main Mute', 0], 31908 => ['Master Volume', 2]] as $vid => [$name, $type]) {
+    $av['objects'][$vid] = ['name' => $name] + $rs['objects'][31101];
+    $av['variables'][$vid] = ['type' => $type] + $rs['variables'][31101];
+}
+check($bedeutungVon($av, 'Wohnzimmer') === 'AV-Receiver: ein- und ausschalten, einstellbar: Stummschaltung, Lautstärke', 'Bedeutung: Verstärker im Klartext');
+check(strpos($plain($av), 'Wohnzimmer – Denon AVR Telnet') !== false, 'Räume: Gerät, das nur wie der Raum heißt, bekommt eine Bezeichnung');
+$mu = $rs;
+$mu['objects'][51301]['name'] = '';
+$mu['objects'][31101]['name'] = 'Sensor Multilevel (Lufttemperatur)';
+check(strpos(json_encode(ADOK_Rooms::equip($mu, $rooms), JSON_UNESCAPED_UNICODE), ' – Lufttemperatur"') !== false && strpos($plain($mu), 'Multilevel') === false, 'Räume: Z-Wave-Messwert ohne technische Hülle');
+
+// Raum aus dem Gerätenamen
+$names = [['name' => 'Kind I'], ['name' => 'Kind II'], ['name' => 'Essen'], ['name' => 'Schlafen'], ['name' => 'HWR'], ['name' => 'WC'], ['name' => 'Gäste-WC'], ['name' => 'Flur'], ['name' => 'Flur'], ['name' => 'Küche'], ['name' => 'Zimmer 1'], ['name' => '7'], ['name' => 'Bad', 'flat' => true], ['name' => 'Wohnzimmer']];
+foreach (['TRV Kinderzimmer 2' => 1, 'Thermostat Kind 1' => 0, 'Thermostat Kind' => null, 'Thermostat Esszimmer' => 2, 'Thermostat Schlafzimmer Links' => 3, 'TRV Hauswirtschaft' => 4, 'Sensor Hauswirtschaftsraum' => 4,
+    'TRV WC' => 5, 'TRV Gäste WC' => 6, 'Thermostat Flur' => null, 'Licht Küche/Esszimmer' => null, 'TRV 1' => null, 'TRV Zimmer 1' => 10, 'Sensor 7' => null, 'Sensor Bad' => null, 'Living room TRV' => 13, 'Room_Thermostat_Temp' => null, '' => null] as $name => $want) {
+    check(ADOK_Rooms::byName($names, (string) $name) === $want, "Raum aus dem Namen: „{$name}“");
+}
+$th = $rs;
+$trv = function (int $id, string $name, string $module, int $status, int $daysAgo) use (&$th, $rs) {
+    $th['objects'][$id] = ['name' => $name] + $rs['objects'][24101];
+    $th['instances'][$id] = ['moduleName' => $module, 'status' => $status] + $rs['instances'][24101];
+    $th['objects'][$id + 1] = ['name' => 'Heizungs-Sollwert', 'parent' => $id] + $rs['objects'][31101];
+    $th['variables'][$id + 1] = ['type' => 2, 'updated' => $rs['meta']['created'] - $daysAgo * 86400] + $rs['variables'][31101];
+};
+$trv(25001, 'TRV Küche Links', 'Matter', 102, 0);
+$trv(25003, 'TRV Küche Rechts', 'Matter', 102, 1);
+$trv(25005, 'Thermostat Küche', 'Z-Wave', 102, 18);
+$trv(25007, 'Thermostat Küche', 'WLAN', 206, 0);
+$trv(25009, 'Thermostat Bad', 'WLAN', 206, 40);
+$inRoom = fn (array $s, string $room) => array_values(array_filter(array_merge(...array_map(fn ($r) => $r['name'] === $room ? array_column($r['items'], 'label') : [], ADOK_Rooms::equip($s, $rooms)['rooms'])), fn ($l) => (bool) preg_match('/TRV|Thermostat/', $l)));
+check($inRoom($th, 'Küche') === ['TRV Küche Links', 'TRV Küche Rechts'], 'Thermostate: im Raum ihres Namens, abgelöste entfallen');
+check($inRoom($th, 'Bad') === ['Thermostat Bad'] && (bool) preg_match('/Derzeit gestört.*Thermostat Bad.*Wenn etwas nicht/s', $plain($th)), 'Thermostate: das einzige bleibt auch gestört stehen');
+check(strpos($plain($th), 'einstellbar: Solltemperatur') !== false, 'Thermostate: Bedeutung im Klartext');
+$cnt = fn (array $s) => ADOK_Survey::measure($s, $rooms)['counts']['heating'];
+check($cnt($th) === $cnt($rs) + 3, 'Thermostate: zählen im Aufmaß, abgelöste nicht');
+$th['objects'][51330]['name'] = 'Heizung';
+$th['links'][51330]['target'] = 25003;
+$th['objects'][51330]['parent'] = 10712;
+check($inRoom($th, 'Küche') === [], 'Thermostate: eigene Auswahl im Raum geht vor');
+$bw = $rs;
+$bw['objects'][24112]['name'] = 'Kontakt Küche';
+$bw['objects'][24112]['parent'] = 0;
+check((bool) preg_match('~Kontakt Küche</td>\s*<td>Küche</td>~u', (new ADOK_Renderer($bw, [], ['rooms' => $rooms]))->renderBetreiber()), 'Batterien: Raum aus dem Gerätenamen');
+
+// Übrig gebliebene Wochenpläne eines Moduls
+$lo = $rs;
+foreach ([50611 => ['', '14:00'], 50612 => ['PlanEvent', '15:00'], 50613 => ['', '16:00']] as $eid => [$ident, $at]) {
+    $lo['objects'][$eid] = ['name' => 'Tagesplan', 'ident' => $ident, 'parent' => 24101] + $rs['objects'][50400];
+    $lo['events'][$eid] = ['active' => true, 'schedule' => [['days' => 127, 'points' => [[$at, 'Ein']]]]] + $rs['events'][50400];
+}
+check(ADOK_Analyzer::supersededPlans($lo) === [50611 => 50612, 50613 => 50612], 'Wochenplan: Überbleibsel erkannt');
+$lt = $plain($lo);
+check(strpos($lt, '15:00 Ein') !== false && strpos($lt, '14:00 Ein') === false && strpos($lt, '16:00 Ein') === false, 'Wochenplan: nur der verwaltete steht in der Betreiber-Doku');
+check(strpos((new ADOK_Renderer($lo))->renderTechnik(), 'demselben Namen am selben Objekt wie #50612') !== false, 'Wochenplan: Hinweis in der Technik-Doku');
+$lo['objects'][50612]['ident'] = '';
+check(ADOK_Analyzer::supersededPlans($lo) === [] && substr_count($plain($lo), 'Tagesplan') === 3, 'Wochenplan: eigene gleichnamige Pläne bleiben alle stehen');
+
 $before = $GLOBALS['FX']['objects'];
 $GLOBALS['FX']['objects'][20200]['ObjectName'] = 'WR ' . $vin . ' max@example.org';
 $GLOBALS['FX']['objects'][20200]['ObjectIdent'] = 'V_' . $vin;

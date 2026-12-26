@@ -36,6 +36,22 @@ class ADOK_Guide
         '/verbrauch|energie|zähler|consumption|energy|\bmeter\b/iu' => 'shows the consumption',
     ];
 
+    private const LOCK = '/türschlo(ß|ss)|\bschlo(ß|ss)\b|smart ?lock|door ?lock/iu';
+    private const LOCK_PROFILE = '/^~?(door)?lock\b|doorlock/iu';
+    private const AWNING = '/markise|awning/iu';
+    private const BLIND = '/jalousie|rollladen|rolladen|rollo|raffstore|\bblinds?\b|shutter/iu';
+    private const BLIND_PROFILE = '/^~?(shutter|blind)/iu';
+    /** Drehen der Lamellen ist kein Auf und Zu */
+    private const SLAT = '/winkel|lamelle|angle|\bslats?\b|\btilt/iu';
+    private const AV_RECEIVER = '/\bavr|avr\b|av-?receiver|denon|marantz|onkyo/iu';
+
+    /** Fachbegriffe an bedienbaren Werten im Klartext */
+    private const TERMS = [
+        '/^(main )?mute$/iu'                                                  => 'mute',
+        '/^((main|master) )?volume$/iu'                                       => 'volume',
+        '/^(heizungs-?|heiz-?)?sollwert( \(heizen\))?$|^soll-?temperatur$|^(heating )?setpoint( \(heating\))?$|occupied ?heating ?setpoint/iu' => 'target temperature',
+    ];
+
     /** Zentrale Technik nach Namen von Modul und Instanz, der erste Treffer gilt */
     private const CENTRAL = [
         ['/messung|zähler|smartmeter|3em|\bmeter\b/iu', 'Meter', 'measures electricity or energy'],
@@ -66,9 +82,12 @@ class ADOK_Guide
             return ADOK_Text::t('shows the camera image');
         }
         if ($type === 1) {
-            $names = array_values(array_unique(array_filter($item['controls'] ?? [])));
+            $names = array_values(array_unique(array_map([self::class, 'term'], array_filter($item['controls'] ?? []))));
             $switch = !empty($item['switch']);
-            $verb = preg_match('/jalousie|rollladen|rollo|markise|raffstore|\bblinds?\b|shutter|awning/iu', $item['label']) ? ADOK_Text::t('open and close') : ADOK_Text::t('switch on and off');
+            $verb = ADOK_Text::t(self::verb($s, $item) ?: 'switch on and off');
+            if (preg_match(self::AV_RECEIVER, $s['instances'][$id]['moduleName']) && ($switch || $names)) {
+                $verb = ADOK_Text::t('AV receiver: %s', $verb);
+            }
             if ($switch && !$names) {
                 return $verb;
             }
@@ -81,9 +100,42 @@ class ADOK_Guide
         }
         $var = $s['variables'][$id]['type'] ?? 0;
         if ($item['control']) {
+            $verb = self::verb($s, $item);
+            if ($verb !== '') {
+                return ADOK_Text::t($verb);
+            }
             return $var === 0 ? ADOK_Text::t('switch on and off') : ($var === 3 ? ADOK_Text::t('change text or selection') : ADOK_Text::t('set value or level'));
         }
         return self::byName($item['label']) ?: ($var === 0 ? ADOK_Text::t('shows a state') : ($var === 3 ? ADOK_Text::t('shows a text') : ADOK_Text::t('shows a value')));
+    }
+
+    /** Türschloss, Markise und Jalousie werden nicht „geschaltet“ oder „eingestellt“. '' = nichts davon. */
+    private static function verb(array $s, array $item): string
+    {
+        $o = $s['objects'][$item['target']];
+        $names = $item['label'] . ' ' . $o['name'] . ' ' . ($item['device'] > 0 ? $s['objects'][$item['device']]['name'] : '');
+        $v = $s['variables'][$item['target']] ?? null;
+        $profile = $v === null ? '' : ($v['customProfile'] ?: $v['profile']);
+        if ($v !== null && ($v['type'] === 3 || preg_match(self::SLAT, $item['label'] . ' ' . $o['name']))) {
+            return '';
+        }
+        if (preg_match(self::LOCK_PROFILE, $profile) || preg_match(self::LOCK, $names)) {
+            return 'lock and unlock';
+        }
+        if (preg_match(self::AWNING, $names)) {
+            return 'extend and retract';
+        }
+        return preg_match(self::BLIND, $names) || preg_match(self::BLIND_PROFILE, $profile) ? 'open and close' : '';
+    }
+
+    private static function term(string $name): string
+    {
+        foreach (self::TERMS as $re => $text) {
+            if (preg_match($re, $name)) {
+                return ADOK_Text::t($text);
+            }
+        }
+        return $name;
     }
 
     private static function byName(string $label): string

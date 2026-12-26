@@ -88,9 +88,6 @@ class ADOK_Survey
     /** Aufgehobene Zwischenstände einer IPSView-Ansicht sind keine Leistung */
     private const VIEW_COPY = '/sicherung|\bbackup|\bkopie\b|\bcopy\b/iu';
 
-    /** Nur der Übertragungsweg, sagt nichts über das Gerät */
-    private const GENERIC_MODULE = '/z-?wave|zigbee|mqtt|modbus|knx|homematic|\bmodule?\b|\bdevice\b|\bger(ä|ae)t\b/iu';
-
     /** Vom Nutzer wählbarer Stand, '' = automatisch */
     public const STATES = ['', 'done', 'partly', 'open', 'dropped', 'existing'];
 
@@ -430,19 +427,7 @@ class ADOK_Survey
     /** Bezeichnung zum Nachprüfen. Nennt der Name nur einen Raum oder ist die Art unbekannt, kommt dazu, was für ein Gerät es ist. */
     private static function label(array $s, array $i, string $kind, string $room): string
     {
-        $label = $i['label'];
-        if ($i['device'] === 0 || strpos($label, '(') !== false || ($kind !== 'other' && mb_strtolower($label) !== mb_strtolower($room) && !preg_match('/^\S*(zimmer|raum|room)( ?\d+)?$/iu', $label))) {
-            return $label;
-        }
-        $module = $s['instances'][$i['device']]['moduleName'];
-        // „DenonAVRTelnet“ → „Denon AVR Telnet“, „MieleAtHomeDevice“ → „Miele At Home“
-        $module = preg_match(self::GENERIC_MODULE, $module) ? '' : trim((string) preg_replace(['/(Device|Ger(ae|ä)t)$/u', '/(?<=[a-zäöü])(?=[A-ZÄÖÜ])|(?<=[A-Z])(?=[A-Z][a-z])/u'], ['', ' '], $module));
-        foreach ([ADOK_Parts::vendor($s, $i['device']), $module, ADOK_Rooms::clean($s['objects'][$i['device']]['name'])] as $more) {
-            if ($more !== '' && mb_stripos($label, $more) === false && mb_stripos($more, $label) === false) {
-                return $label . ' – ' . $more;
-            }
-        }
-        return $label;
+        return $kind === 'other' ? ADOK_Rooms::withDevice($s, $i) : ADOK_Rooms::describe($s, $i, $room);
     }
 
     /** Woran ein Stück erkannt wird: am Gerät, bei Aktoren mit mehreren Kanälen am einzelnen Kanal. */
