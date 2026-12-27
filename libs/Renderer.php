@@ -24,13 +24,13 @@ class ADOK_Renderer
     /**
      * @param array $snapshot Snapshot aus ADOK_Collector
      * @param array $branding company, address, contact, logo (data-URI), plant, location, operator, notes
-     * @param array $layout   rooms (aus ADOK_Rooms, null = aus dem Objektbaum ableiten), key ([['id' => Objekt, 'text' => Beschreibung], …]), parts (von Hand, siehe ADOK_Parts), terms (aus ADOK_Terms::rows()), care (aus ADOK_Maintenance::rows())
+     * @param array $layout   rooms (aus ADOK_Rooms, null = aus dem Objektbaum ableiten), key ([['id' => Objekt, 'text' => Beschreibung], …]), parts (von Hand, siehe ADOK_Parts), terms (aus ADOK_Terms::rows()), care (aus ADOK_Maintenance::rows()), costs (aus ADOK_Licenses::read())
      */
     public function __construct(array $snapshot, array $branding = [], array $layout = [])
     {
         $this->s = $snapshot;
         $this->b = $branding + ['company' => '', 'address' => '', 'contact' => '', 'logo' => '', 'plant' => '', 'location' => '', 'operator' => '', 'notes' => ''];
-        $this->layout = $layout + ['rooms' => null, 'key' => [], 'parts' => [], 'terms' => [], 'care' => []];
+        $this->layout = $layout + ['rooms' => null, 'key' => [], 'parts' => [], 'terms' => [], 'care' => [], 'costs' => []];
         $this->usedBy = ADOK_Analyzer::usedBy($snapshot);
     }
 
@@ -69,6 +69,7 @@ class ADOK_Renderer
         $sec[] = [ADOK_Text::t('Dependencies'), $this->tDependencies()];
         $sec[] = [ADOK_Text::t('Archive'), $this->tArchive()];
         $sec[] = [ADOK_Text::t('Installed modules'), $this->tLibraries()];
+        $sec[] = [ADOK_Text::t('Licenses and costs of the modules'), $this->tLicenses()];
         $sec[] = [ADOK_Text::t('Object tree'), $this->tTree()];
         $sec[] = [ADOK_Text::t('Filter log'), $this->tFilterLog()];
         return $this->page(ADOK_Text::t('Technical system documentation'), ADOK_Text::t('Technical manual'), $sec, ADOK_Text::t('Confidential – for installers and qualified personnel'));
@@ -377,6 +378,36 @@ class ADOK_Renderer
             ];
         }
         return $rows ? $this->table([ADOK_Text::t('Library'), ADOK_Text::t('Author'), ADOK_Text::t('Version'), ADOK_Text::t('Date'), ADOK_Text::t('URL'), ADOK_Text::t('Modules')], $rows) : '<p>' . ADOK_Text::t('No libraries determined.') . '</p>';
+    }
+
+    private function tLicenses(): string
+    {
+        $list = ADOK_Licenses::rows($this->s['libraries'], $this->layout['costs']);
+        if (!$list) {
+            return '<p>' . ADOK_Text::t('No libraries determined.') . '</p>';
+        }
+        $use = fn (string $u) => $this->h(ADOK_Text::t(ADOK_Licenses::USES[$u]));
+        $rows = [];
+        foreach ($list as $r) {
+            $price = $this->h($r['price']);
+            if ($price === '' && $r['listPrice'] !== '') {
+                $price = $this->h($r['listPrice']) . '<br><span class="sub">' . ADOK_Text::t('list price') . '</span>';
+            }
+            $rows[] = [
+                '<b>' . $this->h($r['name']) . '</b> <span class="sub">' . $this->h($r['version']) . '</span>',
+                $this->h($r['author']) . ($r['mail'] !== '' ? '<br><span class="sub">' . $this->h($r['mail']) . '</span>' : ''),
+                $this->h($r['license'] ?: '–'),
+                $use($r['private']),
+                $use($r['use']),
+                $price . ($r['note'] !== '' ? ($price !== '' ? '<br>' : '') . '<span class="sub">' . $this->h($r['note']) . '</span>' : ''),
+            ];
+        }
+        $n = array_count_values(array_column($list, 'use'));
+        $date = date(ADOK_Text::t('Y-m-d'), (int) strtotime(ADOK_LicenseCatalog::DATE));
+        return '<p>' . ADOK_Text::t('Commercial use: %d free of charge, %d only with the consent of the author, %d subject to a charge, %d without a known license.',
+            ($n['core'] ?? 0) + ($n['free'] ?? 0) + ($n['terms'] ?? 0), $n['ask'] ?? 0, $n['paid'] ?? 0, ($n['none'] ?? 0) + ($n[''] ?? 0)) . '</p>'
+            . $this->table([ADOK_Text::t('Library'), ADOK_Text::t('Manufacturer'), ADOK_Text::t('License'), ADOK_Text::t('Private use'), ADOK_Text::t('Commercial use'), ADOK_Text::t('Price')], $rows)
+            . '<p class="sub">' . ADOK_Text::t('Licenses and list prices as of %s, read from the information of the authors and without guarantee. The license text of the author applies. “Not specified” does not mean free: please ask the author before commercial use. “Unknown” means that the module is not in the list supplied with this documentation. An empty price field is still open.', $date) . '</p>';
     }
 
     private function tTree(): string

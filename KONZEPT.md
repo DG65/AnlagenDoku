@@ -72,8 +72,9 @@ Einschränkung: Store-Suche in der Konsole selbst wurde nicht geprüft, nur die 
 10. Abhängigkeiten: je Objekt „wird verwendet von“ mit Art der Verwendung.
 11. Archiv: geloggte Variablen mit Aggregationstyp, Zeitraum, Datensätzen.
 12. Installierte Module: Bibliotheken mit Autor, Version, Build, Datum, URL, enthaltenen Modulen und Instanzzahl.
-13. Objektbaum.
-14. Filterprotokoll: Anzahl gefilterter Felder je Regel (ohne Werte).
+13. Lizenzen und Kosten der Module (`ADOK_Licenses`): Lizenz, Nutzung und Kontakt aus dem mitgelieferten Katalog (`ADOK_LicenseCatalog`, Zuordnung über Bibliotheks-GUID, sonst Repo), Preis und Bemerkung aus dem Formular. Preise nur hier, nie in Betreiber-Doku oder Leistungsnachweis.
+14. Objektbaum.
+15. Filterprotokoll: Anzahl gefilterter Felder je Regel (ohne Werte).
 
 ### Betreiber-Doku
 

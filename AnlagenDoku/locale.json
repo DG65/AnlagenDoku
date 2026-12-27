@@ -694,7 +694,29 @@
             "Visualizations and views": "Visualisierungen und Ansichten",
             "ID": "ID",
             "Count": "Zählen",
-            "Only ticked ones count in the service record. Untick drafts and tests. Views with “Sicherung”, “Backup”, “Kopie” or “Copy” in their name are left out from the start.": "Im Leistungsnachweis zählt nur, was angekreuzt ist. Entwürfe und Tests bitte abwählen. Ansichten mit „Sicherung“, „Backup“, „Kopie“ oder „Copy“ im Namen sind von vornherein ausgenommen."
+            "Only ticked ones count in the service record. Untick drafts and tests. Views with “Sicherung”, “Backup”, “Kopie” or “Copy” in their name are left out from the start.": "Im Leistungsnachweis zählt nur, was angekreuzt ist. Entwürfe und Tests bitte abwählen. Ansichten mit „Sicherung“, „Backup“, „Kopie“ oder „Copy“ im Namen sind von vornherein ausgenommen.",
+            "included in Symcon": "in Symcon enthalten",
+            "free of charge": "kostenfrei",
+            "free of charge, the module itself must not be sold": "kostenfrei, das Modul selbst darf nicht verkauft werden",
+            "only with the consent of the author": "nur mit Zustimmung des Autors",
+            "subject to a charge": "kostenpflichtig",
+            "not specified": "nicht angegeben",
+            "unknown": "unbekannt",
+            "Note in the documentation": "Hinweis in der Dokumentation",
+            "Purchased license": "Kauflizenz",
+            "IPSView Standard €79.90, Professional €119.90": "IPSView Standard 79,90 €, Professional 119,90 €",
+            "IPSView Professional €119.90": "IPSView Professional 119,90 €",
+            "Light €199, Standard €299, Pro €379": "Light 199 €, Standard 299 €, Pro 379 €",
+            "Licenses and costs of the modules": "Lizenzen und Kosten der Module",
+            "list price": "Listenpreis",
+            "License": "Lizenz",
+            "Private use": "Private Nutzung",
+            "Commercial use": "Gewerbliche Nutzung",
+            "Price": "Preis",
+            "Commercial use: %d free of charge, %d only with the consent of the author, %d subject to a charge, %d without a known license.": "Gewerbliche Nutzung: %d kostenfrei, %d nur mit Zustimmung des Autors, %d kostenpflichtig, %d ohne bekannte Lizenz.",
+            "Licenses and list prices as of %s, read from the information of the authors and without guarantee. The license text of the author applies. “Not specified” does not mean free: please ask the author before commercial use. “Unknown” means that the module is not in the list supplied with this documentation. An empty price field is still open.": "Lizenzen und Listenpreise mit Stand %s, aus den Angaben der Autoren gelesen und ohne Gewähr. Es gilt der Lizenztext des Autors. „Nicht angegeben“ heißt nicht kostenfrei: Bitte vor gewerblicher Nutzung beim Autor nachfragen. „Unbekannt“ heißt, dass das Modul in der mitgelieferten Liste fehlt. Ein leeres Preisfeld ist noch offen.",
+            "Appears in the technical manual. Please enter the price the author has quoted, for example “€49 per installation”. Empty fields stay visible as open.": "Erscheint in der Technik-Doku. Bitte den Preis eintragen, den der Autor genannt hat, zum Beispiel „49 € je Anlage“. Leere Felder bleiben dort als offen sichtbar.",
+            "License and use come from a list supplied with the module. For known purchased licenses the list price appears in the document as long as no own price is entered.": "Lizenz und Nutzung stammen aus einer mitgelieferten Liste. Bei bekannten Kauflizenzen steht im Dokument der Listenpreis, solange kein eigener Preis eingetragen ist."
         }
     }
 }

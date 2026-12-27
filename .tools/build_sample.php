@@ -17,6 +17,8 @@ require __DIR__ . '/../libs/Parts.php';
 require __DIR__ . '/../libs/Guide.php';
 require __DIR__ . '/../libs/Survey.php';
 require __DIR__ . '/../libs/Terms.php';
+require __DIR__ . '/../libs/LicenseCatalog.php';
+require __DIR__ . '/../libs/Licenses.php';
 require __DIR__ . '/../libs/Maintenance.php';
 require __DIR__ . '/../libs/Pdf.php';
 require __DIR__ . '/../libs/Renderer.php';
@@ -44,7 +46,8 @@ $care = ADOK_Maintenance::rows(ADOK_Maintenance::read((string) json_encode([
     ['Key' => 'backup', 'Interval' => 6, 'Last' => ADOK_Terms::date(mktime(0, 0, 0, 10, 15, 2026)), 'Who' => 'installer'], ['Key' => 'update', 'Interval' => 12, 'Last' => ADOK_Terms::date(mktime(0, 0, 0, 10, 15, 2026)), 'Who' => 'installer'],
     ['Name' => 'Luftfilter der Wärmepumpe reinigen', 'Interval' => 3, 'Last' => ADOK_Terms::date(mktime(0, 0, 0, 8, 20, 2026)), 'Who' => 'operator'],
 ])));
-$layout = ['care' => $care, 'terms' => $terms, 'rooms' => ADOK_Rooms::fromCategory($old, 10700), 'key' => [
+$costs = [['id' => '{LIB-EMS}', 'price' => '49 € je Anlage', 'note' => 'Angebot vom 02.12.2026']];
+$layout = ['costs' => $costs, 'care' => $care, 'terms' => $terms, 'rooms' => ADOK_Rooms::fromCategory($old, 10700), 'key' => [
     ['id' => 20200, 'text' => 'Wandelt den Solarstrom für das Haus um'],
     ['id' => 20300, 'text' => 'Speichert überschüssigen Solarstrom für den Abend'],
     ['id' => 21200, 'text' => 'Misst den Stromverbrauch der Wärmepumpe'],

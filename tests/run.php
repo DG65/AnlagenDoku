@@ -995,7 +995,7 @@ $walk = function (array $items) use (&$walk): array {
     }
     return $all;
 };
-$subject = ['PanelCompany', 'PanelPlant', 'PanelOrder', 'PanelOperator', 'PanelTerms', 'PanelMaintenance', 'PanelParts', 'PanelScope', 'PanelSecrets', 'PanelOutput'];
+$subject = ['PanelCompany', 'PanelPlant', 'PanelOrder', 'PanelOperator', 'PanelTerms', 'PanelMaintenance', 'PanelParts', 'PanelModules', 'PanelScope', 'PanelSecrets', 'PanelOutput'];
 $f = $form();
 check($panels($f) === array_merge(['PurposeIntroPanel', 'NewsPanel', 'DocPanel'], $subject, ['LayoutPanel', 'ForumHintPanel', '🧡  About this module']), 'Formular: Reihenfolge der Bereiche');
 $url = (new ReflectionClassConstant('AnlagenDoku', 'FORUM_URL'))->getValue();
@@ -1320,6 +1320,49 @@ $GLOBALS['FX']['instances'][23900] = ['InstanceID' => 23900, 'ConnectionID' => 0
 $m = new AnlagenDoku(23900);
 $m->Create();
 $m->language = 'de';
+// Lizenzen und Kosten der installierten Module
+$lib = fn (string $id, string $url = '', string $author = 'X') => ['id' => $id, 'name' => 'Bib <i>', 'author' => $author, 'version' => '1.0', 'build' => 1, 'date' => 0, 'url' => $url, 'modules' => []];
+$one = fn (array $l, array $saved = []) => ADOK_Licenses::rows([$l], $saved)[0];
+$nrg = '{90286A25-';
+$ems = current(array_filter(array_keys(ADOK_LicenseCatalog::LIBRARIES), fn ($k) => strpos($k, $nrg) === 0));
+$row = $one($lib(strtolower((string) $ems)));
+check($row['use'] === 'ask' && $row['private'] === 'free' && $row['license'] === 'PolyForm Noncommercial 1.0.0' && $row['mail'] === 'dietmar@gureth.eu', 'Lizenzen: Zuordnung über die Kennung, Schreibweise egal');
+check($one($lib('{X}', 'https://github.com/dg65/NRGEMS.git'))['use'] === 'ask' && $one($lib('{X}', 'https://github.com/DG65/NRGEMS/tree/beta'))['use'] === 'ask', 'Lizenzen: Zuordnung über das Repo');
+check($one($lib('{X}', 'https://github.com/DG65/NRGEMSX'))['use'] === '' && $one($lib('{X}', 'https://github.com/DG65'))['use'] === '' && $one($lib('{X}'))['mail'] === '', 'Lizenzen: Unbekanntes bleibt unbekannt');
+check($one($lib('{0945206A-47AA-4FDD-9093-99051E410E82}'))['use'] === 'core', 'Lizenzen: Kern gehört zu Symcon');
+$view = '{7F3CC70B-6215-48A8-B870-16683B98AA0B}';
+check($one($lib($view))['use'] === 'paid' && $one($lib($view))['private'] === 'paid' && strpos($one($lib($view))['listPrice'], '79,90 €') !== false, 'Lizenzen: IPSView kostenpflichtig mit Listenpreis');
+$bad = array_filter(ADOK_LicenseCatalog::LIBRARIES, fn ($l, $k) => !preg_match('/^\{[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}\}$/', $k) || count($l) !== 4 || $l[2] === '' || !isset(ADOK_Licenses::USES[$l[2]]) || ($l[3] !== '' && !filter_var($l[3], FILTER_VALIDATE_EMAIL)), ARRAY_FILTER_USE_BOTH);
+check(count(ADOK_LicenseCatalog::LIBRARIES) > 500 && !$bad, 'Lizenzkatalog: Aufbau ' . implode(', ', array_keys($bad)));
+foreach (ADOK_Licenses::USES as $text) {
+    check(isset($locale[$text]), 'Lizenzen: Übersetzung für ' . $text);
+}
+$saved = ADOK_Licenses::read(json_encode([['Key' => strtolower($view), 'Price' => ' 100 € <b> ', 'Note' => 'bestellt'], ['Key' => '', 'Price' => '5'], 'kaputt', ['Key' => ['x']]]));
+check(count($saved) === 1 && $saved[0]['price'] === '100 € <b>' && ADOK_Licenses::read('kaputt') === [], 'Lizenzen: Formularzeilen lesen');
+$ls = json_decode(json_encode((new ADOK_Collector(new ADOK_SecretFilter()))->collect(0, '')), true);
+$ls['libraries'] = [$view => $lib($view, '', 'Andreas Brauneis'), $ems => $lib((string) $ems), '{X}' => $lib('{X}')];
+$chapter = function (array $costs) use ($ls): string {
+    $h = (new ADOK_Renderer($ls, [], ['costs' => $costs]))->renderTechnik();
+    $from = strpos($h, '<p>Gewerbliche Nutzung: ');
+    return $from === false ? '' : substr($h, $from, strpos($h, '</section>', $from) - $from);
+};
+$h = $chapter([]);
+check(strpos($h, '0 kostenfrei, 1 nur mit Zustimmung des Autors, 1 kostenpflichtig, 1 ohne bekannte Lizenz') !== false && strpos($h, 'info@brownson.at') !== false && strpos($h, 'Listenpreis</span>') !== false && strpos($h, '<td></td></tr>') !== false, 'Lizenztabelle: Summen, E-Mail, Listenpreis, leeres Preisfeld');
+check(strpos($h, 'Bib &lt;i&gt;') !== false && strpos($h, '27.12.2026') !== false, 'Lizenztabelle: maskiert, mit Stand');
+$h = $chapter($saved);
+check(strpos($h, '100 € &lt;b&gt;<br><span class="sub">bestellt') !== false && strpos($h, 'Listenpreis</span>') === false, 'Lizenztabelle: eigener Preis geht vor');
+$costs = $panel($form('de'), 'PanelModules')['items'][0];
+check(count($costs['values']) === count($GLOBALS['FX']['libraries']) && $costs['values'][0]['Price'] === '' && array_column($costs['values'], 'Use', 'Key')['{LIB-EMS}'] === 'unbekannt' && array_column($costs['values'], 'Use', 'Key')['{LIB-CORE}'] === 'nicht angegeben', 'Formular: installierte Module');
+$m->setProps(['RoomsRootID' => 10700, 'ModuleCosts' => json_encode([['Key' => '{LIB-EMS}', 'Price' => '4711 €', 'Note' => 'Angebot']])]);
+$costs = array_column($panel($form('de'), 'PanelModules')['items'][0]['values'], null, 'Key');
+check($costs['{LIB-EMS}']['Price'] === '4711 €' && $costs['{LIB-EMS}']['Note'] === 'Angebot', 'Formular: Preis bleibt erhalten');
+$quiet(fn () => $m->Generate(), true, 'Doku erzeugt', 'Generate() mit Modulpreisen');
+$quiet(fn () => $m->GenerateServiceRecord(), true, 'Leistungsnachweis', 'GenerateServiceRecord() mit Modulpreisen');
+check(strpos($doc('TechnikDoku'), '4711 €') !== false && strpos($doc('BetreiberDoku') . $doc('Leistungsnachweis'), '4711') === false, 'Modulpreise nur in der Technik-Doku');
+$m = new AnlagenDoku(23900);
+$m->Create();
+$m->language = 'de';
+
 $list = fn () => $panel($form('de'), 'PanelTerms')['items'][0];
 check(array_column($list()['values'], 'Key') === ['symcon', 'ipsview'] && $list()['values'][0]['Expires'] === '{"year":2029,"month":12,"day":8}' && $list()['values'][1]['Expires'] === '{"year":0,"month":0,"day":0}', 'Formular: erkannte Laufzeiten, IPSView erst nach einem Lauf');
 $m->setProps(['RoomsRootID' => 10700, 'ExtraSecretKeywords' => 'fernwartung', 'Terms' => json_encode([['Key' => 'ipsview', 'Edition' => 'Standard <b>', 'Holder' => 'operator', 'Renewal' => 'installer'], ['Name' => 'Alarm-SIM', 'Provider' => 'Mobilfunk', 'Expires' => '{"year":2020,"month":1,"day":2}', 'Renewal' => 'auto']])]);

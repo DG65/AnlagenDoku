@@ -12,7 +12,7 @@ Part of the **DG65-Toolkit** — tools unrelated to energy, for any Symcon insta
 
 Creates handover documentation of the Symcon installation at the push of a button:
 
-- **Technical manual**: complete, with object IDs, connection chains, filtered configuration, parts list by manufacturer, dependencies, archive and module versions. For installers and professionals.
+- **Technical manual**: complete, with object IDs, connection chains, filtered configuration, parts list by manufacturer, dependencies, archive, module versions, and licenses and costs of the modules. For installers and professionals.
 - **Operator manual**: easy to understand, sorted by rooms, with explanations, switching times, low batteries and help in case of faults. Without IDs and configuration, to be handed to the residents.
 - **Service record**: compares the ordered scope with what is found in the system, with a survey per room and a page for the signatures. Without prices.
 - **Change report**: compares the saved handover state with the current state.
@@ -62,6 +62,12 @@ For radio devices the manufacturer comes from the device itself:
 
 - **Z-Wave**: manufacturer, firmware and serial number from the details Symcon has stored for the device. Instead of the model, the identifier made of product type and product number is given, for example `0203:1000`. Several instances of the same device count once. If the module does not know the manufacturer, its number is part of the identifier.
 - **Matter**: manufacturer and model from the device list of the Matter Configurator. Without it these details are missing.
+
+## Licenses and costs of the modules
+
+The technical manual lists all installed modules with manufacturer, e-mail address, license, private and commercial use and price. Before commercial use you can see which authors you need to ask. Enter the price you were quoted in the form under “Licenses and costs of the modules”. Without an entry the field stays empty; for known purchased licenses it shows the list price. The operator manual and the service record do not contain this table.
+
+License, use and e-mail address come from a list supplied with the module; its date is shown below the table. It was read from the public information of the authors and comes without guarantee, the license text of the author applies. “Not specified” does not mean free.
 
 ## Licenses and terms
 

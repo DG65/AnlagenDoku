@@ -12,7 +12,7 @@ Teil des **DG65-Toolkit** — Werkzeuge ohne Energiebezug, für jede Symcon-Inst
 
 Erzeugt auf Knopfdruck eine Übergabedokumentation der Symcon-Installation:
 
-- **Technik-Doku**: vollständig, mit Objekt-IDs, Verbindungsketten, gefilterter Konfiguration, Stückliste nach Hersteller, Abhängigkeiten, Archiv und Modulversionen. Für Installateure und Fachleute.
+- **Technik-Doku**: vollständig, mit Objekt-IDs, Verbindungsketten, gefilterter Konfiguration, Stückliste nach Hersteller, Abhängigkeiten, Archiv, Modulversionen sowie Lizenzen und Kosten der Module. Für Installateure und Fachleute.
 - **Betreiber-Doku**: verständlich, nach Räumen geordnet, mit Erklärungen, Schaltzeiten, schwachen Batterien und Hilfe bei Störungen. Ohne IDs und ohne Konfiguration, zum Übergeben an die Bewohner.
 - **Leistungsnachweis**: stellt den bestellten Umfang dem gegenüber, was in der Anlage gefunden wird, mit Aufmaß je Raum und einer Seite für die Unterschriften. Ohne Preise.
 - **Änderungsbericht**: vergleicht den festgeschriebenen Übergabestand mit dem aktuellen Stand.
@@ -62,6 +62,12 @@ Bei Funkgeräten kommt der Hersteller vom Gerät selbst:
 
 - **Z-Wave**: Hersteller, Firmware und Seriennummer aus den Angaben, die Symcon zum Gerät gespeichert hat. Statt des Modells steht die Kennung aus Produkttyp und Produktnummer, etwa `0203:1000`. Mehrere Instanzen desselben Geräts zählen einmal. Ist der Hersteller dem Modul nicht bekannt, steht seine Nummer mit in der Kennung.
 - **Matter**: Hersteller und Modell aus der Geräteliste des Matter-Konfigurators. Ohne ihn fehlen die Angaben.
+
+## Lizenzen und Kosten der Module
+
+Die Technik-Doku listet alle installierten Module mit Hersteller, E-Mail-Adresse, Lizenz, privater und gewerblicher Nutzung und Preis. So siehst du vor einem gewerblichen Einsatz, bei welchem Autor du anfragen musst. Den genannten Preis trägst du im Formular unter „Lizenzen und Kosten der Module“ ein. Ohne Eintrag bleibt das Feld leer, bei bekannten Kauflizenzen steht dort der Listenpreis. Betreiber-Doku und Leistungsnachweis enthalten diese Tabelle nicht.
+
+Lizenz, Nutzung und E-Mail-Adresse stammen aus einer mitgelieferten Liste, deren Stand unter der Tabelle steht. Sie wurde aus den öffentlichen Angaben der Autoren gelesen und ist ohne Gewähr, es gilt der Lizenztext des Autors. „Nicht angegeben“ heißt nicht kostenfrei.
 
 ## Lizenzen und Laufzeiten
 

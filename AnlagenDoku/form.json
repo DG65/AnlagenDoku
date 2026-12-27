@@ -133,6 +133,25 @@
             ]
         },
         {
+            "type": "ExpansionPanel", "name": "PanelModules", "caption": "Licenses and costs of the modules",
+            "items": [
+                {
+                    "type": "List", "name": "ModuleCosts", "caption": "Installed modules", "rowCount": 10, "add": false, "delete": false, "loadValuesFromConfiguration": false, "values": [],
+                    "columns": [
+                        { "caption": "Library", "name": "Name", "width": "auto", "add": "" },
+                        { "caption": "Key", "name": "Key", "width": "0px", "visible": false, "add": "", "save": true },
+                        { "caption": "Manufacturer", "name": "Author", "width": "170px", "add": "" },
+                        { "caption": "License", "name": "License", "width": "210px", "add": "" },
+                        { "caption": "Commercial use", "name": "Use", "width": "270px", "add": "" },
+                        { "caption": "Price", "name": "Price", "width": "150px", "add": "", "edit": { "type": "ValidationTextBox" } },
+                        { "caption": "Note", "name": "Note", "width": "220px", "add": "", "edit": { "type": "ValidationTextBox" } }
+                    ]
+                },
+                { "type": "Label", "name": "ModuleCostsHint", "caption": "Appears in the technical manual. Please enter the price the author has quoted, for example “€49 per installation”. Empty fields stay visible as open." },
+                { "type": "Label", "caption": "License and use come from a list supplied with the module. For known purchased licenses the list price appears in the document as long as no own price is entered." }
+            ]
+        },
+        {
             "type": "ExpansionPanel", "name": "PanelScope", "caption": "Scope",
             "items": [
                 { "type": "SelectObject", "name": "RootID", "caption": "Start object", "width": "400px" },

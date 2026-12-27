@@ -1,5 +1,9 @@
 # Änderungen
 
+## Unveröffentlicht
+
+- Technik-Doku: neue Tabelle „Lizenzen und Kosten der Module“ mit allen installierten Modulen, Hersteller mit E-Mail-Adresse, Lizenz, privater und gewerblicher Nutzung und Preis. Preise und Bemerkungen lassen sich im Formular eintragen, leere Felder bleiben als offen sichtbar. Bei bekannten Kauflizenzen steht der Listenpreis. Betreiber-Doku und Leistungsnachweis bleiben ohne Preise.
+
 ## 0.2.1 (26.12.2026)
 
 - Das Formular zeigt einen Hinweis auf den Forum-Thread für Rückmeldungen. Er lässt sich mit „Verstanden“ ausblenden.

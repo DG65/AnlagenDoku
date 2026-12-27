@@ -13,6 +13,8 @@ require_once __DIR__ . '/../libs/Parts.php';
 require_once __DIR__ . '/../libs/Guide.php';
 require_once __DIR__ . '/../libs/Survey.php';
 require_once __DIR__ . '/../libs/Terms.php';
+require_once __DIR__ . '/../libs/LicenseCatalog.php';
+require_once __DIR__ . '/../libs/Licenses.php';
 require_once __DIR__ . '/../libs/Maintenance.php';
 require_once __DIR__ . '/../libs/Pdf.php';
 require_once __DIR__ . '/../libs/Renderer.php';
@@ -65,6 +67,7 @@ class AnlagenDoku extends IPSModule
         $this->RegisterPropertyString('OrderExtras', '[]');
         $this->RegisterPropertyString('Terms', '[]');
         $this->RegisterPropertyString('Maintenance', '[]');
+        $this->RegisterPropertyString('ModuleCosts', '[]');
         $this->RegisterPropertyString('Views', '[]');
 
         $this->registerPanels();
@@ -91,6 +94,7 @@ class AnlagenDoku extends IPSModule
             [$this->forumPanel(), $this->licensePanel()]
         )));
         $views = $this->viewRows();
+        $modules = $this->moduleRows();
         $set = [
             'RoomsStatus'    => $this->roomsStatus((int) $this->ReadPropertyInteger('RoomsRootID')),
             'RunStatus'      => ['caption' => $this->runStatus()],
@@ -98,6 +102,7 @@ class AnlagenDoku extends IPSModule
             'Orders'         => ['values' => $this->orderRows(), 'rowCount' => count(ADOK_Survey::CATALOG)],
             'Terms'          => ['values' => $this->termRows()],
             'Maintenance'    => ['values' => $this->careRows()],
+            'ModuleCosts'    => ['values' => $modules, 'rowCount' => min(20, max(3, count($modules)))],
             'PartsStatus'    => ['caption' => $this->partsStatus()],
             'Views'          => ['values' => $views, 'rowCount' => min(25, max(3, count($views)))],
             'SurveyStatus'   => ['caption' => $this->surveyStatus()],
@@ -177,7 +182,7 @@ class AnlagenDoku extends IPSModule
     {
         $snapshot = $this->collect();
         $rooms = $this->rooms($snapshot);
-        $renderer = new ADOK_Renderer($snapshot, $this->branding(), ['rooms' => $rooms, 'key' => $this->keyDevices(), 'parts' => $this->parts(), 'terms' => $this->terms($snapshot), 'care' => $this->care()]);
+        $renderer = new ADOK_Renderer($snapshot, $this->branding(), ['rooms' => $rooms, 'key' => $this->keyDevices(), 'parts' => $this->parts(), 'costs' => $this->moduleCosts(), 'terms' => $this->terms($snapshot), 'care' => $this->care()]);
 
         $this->store('TechnikDoku', ADOK_Text::t('Technical manual'), 'html', $renderer->renderTechnik($this->ReadPropertyBoolean('IncludeVariables')));
         $this->store('BetreiberDoku', ADOK_Text::t('Operator manual'), 'html', $renderer->renderBetreiber());
@@ -288,6 +293,18 @@ class AnlagenDoku extends IPSModule
     private function careRows(): array
     {
         return array_map(fn ($r) => ['Key' => $r['key'], 'Name' => $r['name'], 'Interval' => $r['months'], 'Last' => ADOK_Terms::date($r['last']), 'Who' => $r['who'], 'Note' => $r['note'], 'deletable' => $r['key'] === ''], $this->care());
+    }
+
+    /** Installierte Module mit Lizenz für das Formular, Preis und Bemerkung trägt der Nutzer ein. */
+    private function moduleRows(): array
+    {
+        return array_map(fn ($r) => ['Key' => $r['id'], 'Name' => $r['name'], 'Author' => $r['author'], 'License' => $r['license'] ?: '–', 'Use' => ADOK_Text::t(ADOK_Licenses::USES[$r['use']]),
+            'Price' => $r['price'], 'Note' => $r['note']], ADOK_Licenses::rows(ADOK_Collector::libraryList(), $this->moduleCosts()));
+    }
+
+    private function moduleCosts(): array
+    {
+        return ADOK_Licenses::read((string) $this->ReadPropertyString('ModuleCosts'));
     }
 
     private function partsStatus(): string

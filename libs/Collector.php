@@ -739,10 +739,9 @@ class ADOK_Collector
         if (!function_exists('IPS_GetLibraryList')) {
             return $out;
         }
-        foreach (IPS_GetLibraryList() as $lid) {
-            $l = IPS_GetLibrary($lid);
+        foreach (self::libraryList() as $l) {
             $mods = [];
-            foreach (IPS_GetLibraryModules($lid) as $mid) {
+            foreach (IPS_GetLibraryModules($l['id']) as $mid) {
                 $m = IPS_GetModule($mid);
                 $mods[] = [
                     'id'        => (string) $mid,
@@ -752,18 +751,28 @@ class ADOK_Collector
                 ];
             }
             usort($mods, fn ($a, $b) => strcasecmp($a['name'], $b['name']));
-            $out[(string) $lid] = [
+            $out[$l['id']] = ['url' => $this->filter->filterText($l['url']), 'modules' => $mods] + $l;
+        }
+        return $out;
+    }
+
+    /** Installierte Bibliotheken nach Namen, Adresse ungefiltert */
+    public static function libraryList(): array
+    {
+        $out = [];
+        foreach (IPS_GetLibraryList() as $lid) {
+            $l = IPS_GetLibrary($lid);
+            $out[] = [
                 'id'      => (string) $lid,
                 'name'    => (string) ($l['Name'] ?? ''),
                 'author'  => (string) ($l['Author'] ?? ''),
                 'version' => (string) ($l['Version'] ?? ''),
                 'build'   => (int) ($l['Build'] ?? 0),
                 'date'    => (int) ($l['Date'] ?? 0),
-                'url'     => $this->filter->filterText((string) ($l['URL'] ?? '')),
-                'modules' => $mods,
+                'url'     => (string) ($l['URL'] ?? ''),
             ];
         }
-        uasort($out, fn ($a, $b) => strcasecmp($a['name'], $b['name']));
+        usort($out, fn ($a, $b) => strcasecmp($a['name'], $b['name']));
         return $out;
     }
 
