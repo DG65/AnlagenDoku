@@ -751,12 +751,15 @@ class ADOK_Collector
                 ];
             }
             usort($mods, fn ($a, $b) => strcasecmp($a['name'], $b['name']));
-            $out[$l['id']] = ['url' => $this->filter->filterText($l['url']), 'modules' => $mods] + $l;
+            $out[$l['id']] = ['modules' => $mods] + $l;
         }
         return $out;
     }
 
-    /** Installierte Bibliotheken nach Namen, Adresse ungefiltert */
+    /**
+     * Installierte Bibliotheken nach Namen. Die Adresse ist eine öffentliche Angabe des Autors und bleibt lesbar,
+     * nur Zugangsdaten und Parameter fallen weg.
+     */
     public static function libraryList(): array
     {
         $out = [];
@@ -769,7 +772,7 @@ class ADOK_Collector
                 'version' => (string) ($l['Version'] ?? ''),
                 'build'   => (int) ($l['Build'] ?? 0),
                 'date'    => (int) ($l['Date'] ?? 0),
-                'url'     => (string) ($l['URL'] ?? ''),
+                'url'     => (string) preg_replace(['~//[^/?#]*@~', '~[?#].*$~s'], ['//', ''], (string) ($l['URL'] ?? '')),
             ];
         }
         usort($out, fn ($a, $b) => strcasecmp($a['name'], $b['name']));

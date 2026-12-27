@@ -291,12 +291,63 @@ $quiet(fn () => $m->Generate(), true, 'Doku erzeugt', 'Generate()');
 $busy = new ReflectionMethod('AnlagenDoku', 'busyHint');
 check($busy->invoke($m, ['instances' => [['configNote' => ''], ['configNote' => ADOK_Collector::NOTE_OWN]]]) === '' && strpos($m->GetLastMessage(), 'Unvollständig') === false, 'Generate(): vollständig ohne Hinweis');
 check(strpos($busy->invoke($m, ['instances' => [5 => ['configNote' => ADOK_Collector::NOTE_BLOCKED], 7 => ['configNote' => ''], 9 => ['configNote' => ADOK_Collector::NOTE_BLOCKED]]]), '⚠️ Unvollständig: Bei 2 Instanzen') === 1, 'Generate(): Hinweis bei ausgelastetem System');
+$quiet(fn () => $m->CheckDocuments(), false, 'Keine eingefrorenen Dokumente', 'CheckDocuments() ohne Übergabestand');
+$quiet(fn () => $m->GenerateServiceRecord(), true, 'Leistungsnachweis', 'GenerateServiceRecord() ohne Übergabestand');
+check(strpos($m->GetLastMessage(), 'enthält keine Prüfsummen, weil noch keine') !== false, 'Leistungsnachweis: Hinweis ohne eingefrorene Dokumente');
 $quiet(fn () => $m->SaveBaseline(), true, 'Übergabestand vom', 'SaveBaseline()');
 
 $doc = function (string $ident): string {
     $id = IPS_GetObjectIDByIdent($ident, 23900);
     return (string) base64_decode(IPS_GetMediaContent($id));
 };
+$technik = $doc('TechnikDoku');
+$betreiber = $doc('BetreiberDoku');
+$baseline = $doc('Baseline');
+
+// Eingefrorene Dokumente und ihre Prüfsummen
+$sum = fn (string $ident) => hash('sha256', $doc($ident));
+$grouped = fn (string $hash) => implode(' ', str_split(substr($hash, 32), 8));
+$pdfText = function (string $pdf): string {
+    preg_match_all('/stream\r?\n(.*?)\r?\nendstream/s', $pdf, $all);
+    return implode("\n", array_map(fn ($s) => (string) (@gzuncompress($s) ?: $s), $all[1]));
+};
+$frozenIdents = ['TechnikDokuFest', 'BetreiberDokuFest', 'BetreiberPdfFest', 'Baseline'];
+foreach ($frozenIdents as $ident) {
+    noCanary($doc($ident), 'Eingefroren: ' . $ident);
+}
+check(strpos($m->GetLastMessage(), '4 Dokumente eingefroren') !== false, 'Einfrieren: Meldung nennt die Zahl');
+$quiet(fn () => $m->CheckDocuments(), true, 'Alle eingefrorenen Dokumente vom', 'CheckDocuments() unverändert');
+check(strpos($m->GetLastMessage(), $sum('TechnikDokuFest')) !== false && substr_count($m->GetLastMessage(), ': unverändert') === 4, 'Prüfen: Prüfsummen in der Meldung');
+$before = array_map($sum, $frozenIdents);
+$m->setProps(['PlantName' => 'Später umbenannt']);
+$quiet(fn () => $m->Generate(), true, 'Doku erzeugt', 'Generate() nach dem Einfrieren');
+check(strpos($doc('TechnikDoku'), 'Später umbenannt') !== false && array_map($sum, $frozenIdents) === $before, 'Einfrieren: neuer Lauf lässt die Fassung unberührt');
+$quiet(fn () => $m->GenerateServiceRecord(), true, 'Leistungsnachweis', 'GenerateServiceRecord() mit Prüfsummen');
+$record = $doc('Leistungsnachweis');
+foreach ($frozenIdents as $n => $ident) {
+    check(strpos($record, $grouped($before[$n])) !== false, 'Leistungsnachweis: Prüfsumme ' . $ident);
+    check(strpos($pdfText($doc('LeistungsnachweisPdf')), substr($before[$n], 0, 8)) !== false, 'Leistungsnachweis PDF: Prüfsumme ' . $ident);
+}
+check(strpos($record, 'Prüfsumme (SHA-256)') < strrpos($record, 'Unterschrift') && strpos($m->GetLastMessage(), 'keine Prüfsummen') === false, 'Leistungsnachweis: Prüfsummen über den Unterschriften');
+check(strpos($doc('BetreiberDoku') . $doc('TechnikDoku'), 'Prüfsumme (SHA-256)') === false, 'Prüfsummen nur im Leistungsnachweis');
+$fid = IPS_GetObjectIDByIdent('TechnikDokuFest', 23900);
+$keep = IPS_GetMediaContent($fid);
+IPS_SetMediaContent($fid, base64_encode(base64_decode($keep) . ' '));
+$quiet(fn () => $m->CheckDocuments(), false, 'Nicht alle eingefrorenen Dokumente', 'CheckDocuments() nach einer Änderung');
+check(strpos($m->GetLastMessage(), '❌ Technik-Doku (Übergabestand), HTML: verändert') !== false && strpos($m->GetLastMessage(), 'Prüfsumme jetzt: ' . $sum('TechnikDokuFest')) !== false && substr_count($m->GetLastMessage(), ': unverändert') === 3, 'Prüfen: ein Leerzeichen genügt');
+$quiet(fn () => $m->GenerateServiceRecord(), true, 'Leistungsnachweis', 'GenerateServiceRecord() mit veränderter Datei');
+check(strpos($doc('Leistungsnachweis'), 'Prüfsumme (SHA-256)') === false && strpos($m->GetLastMessage(), 'verändert wurden oder fehlen') !== false, 'Leistungsnachweis: keine Prüfsummen bei veränderter Datei');
+IPS_SetMediaContent($fid, $keep);
+$quiet(fn () => $m->CheckDocuments(), true, 'Alle eingefrorenen', 'CheckDocuments() nach dem Zurückspielen');
+IPS_DeleteMedia($fid, true);
+$quiet(fn () => $m->CheckDocuments(), false, 'Nicht alle', 'CheckDocuments() nach dem Löschen');
+check(strpos($m->GetLastMessage(), '❌ Technik-Doku (Übergabestand), HTML: fehlt') !== false, 'Prüfen: gelöschte Datei');
+$m->setProps(['CreatePdf' => false]);
+$quiet(fn () => $m->SaveBaseline(), true, 'Übergabestand vom', 'SaveBaseline() ohne PDF');
+check(@IPS_GetObjectIDByIdent('BetreiberPdfFest', 23900) === false && strpos($m->GetLastMessage(), '3 Dokumente') !== false, 'Einfrieren: altes PDF gehört nicht zum neuen Stand');
+$m->setProps(['CreatePdf' => true, 'PlantName' => 'PV-Anlage Musterhof <Test & "Zitat">']);
+$m->SaveBaseline();
+$m->Generate();
 $technik = $doc('TechnikDoku');
 $betreiber = $doc('BetreiberDoku');
 $baseline = $doc('Baseline');
@@ -1351,6 +1402,11 @@ check(strpos($h, '0 kostenfrei, 1 nur mit Zustimmung des Autors, 1 kostenpflicht
 check(strpos($h, 'Bib &lt;i&gt;') !== false && strpos($h, '27.12.2026') !== false, 'Lizenztabelle: maskiert, mit Stand');
 $h = $chapter($saved);
 check(strpos($h, '100 € &lt;b&gt;<br><span class="sub">bestellt') !== false && strpos($h, 'Listenpreis</span>') === false, 'Lizenztabelle: eigener Preis geht vor');
+$url = $GLOBALS['FX']['libraries']['{LIB-EMS}']['URL'];
+$GLOBALS['FX']['libraries']['{LIB-EMS}']['URL'] = 'https://nutzer:CANARY-lib-pass@github.com/demel42/IPSymconSwitchtimeDetermination.git?key=CANARY-lib-key#x';
+$seen = (new ADOK_Collector(new ADOK_SecretFilter()))->collect(0, '')['libraries']['{LIB-EMS}'];
+check($seen['url'] === 'https://github.com/demel42/IPSymconSwitchtimeDetermination.git' && $one($seen)['use'] === 'ask', 'Bibliothek: Adresse des Autors lesbar und zugeordnet, ohne Zugangsdaten');
+$GLOBALS['FX']['libraries']['{LIB-EMS}']['URL'] = $url;
 $costs = $panel($form('de'), 'PanelModules')['items'][0];
 check(count($costs['values']) === count($GLOBALS['FX']['libraries']) && $costs['values'][0]['Price'] === '' && array_column($costs['values'], 'Use', 'Key')['{LIB-EMS}'] === 'unbekannt' && array_column($costs['values'], 'Use', 'Key')['{LIB-CORE}'] === 'nicht angegeben', 'Formular: installierte Module');
 $m->setProps(['RoomsRootID' => 10700, 'ModuleCosts' => json_encode([['Key' => '{LIB-EMS}', 'Price' => '4711 €', 'Note' => 'Angebot']])]);

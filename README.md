@@ -63,6 +63,18 @@ Bei Funkgeräten kommt der Hersteller vom Gerät selbst:
 - **Z-Wave**: Hersteller, Firmware und Seriennummer aus den Angaben, die Symcon zum Gerät gespeichert hat. Statt des Modells steht die Kennung aus Produkttyp und Produktnummer, etwa `0203:1000`. Mehrere Instanzen desselben Geräts zählen einmal. Ist der Hersteller dem Modul nicht bekannt, steht seine Nummer mit in der Kennung.
 - **Matter**: Hersteller und Modell aus der Geräteliste des Matter-Konfigurators. Ohne ihn fehlen die Angaben.
 
+## Änderungen nachweisen
+
+Verhindern lässt sich eine nachträgliche Änderung an einer Datei nicht, aber sie fällt auf:
+
+1. „Übergabestand festschreiben“ klicken. Das Modul friert Technik-Doku und Betreiber-Doku in dieser Fassung als eigene Dateien ein. Neue Läufe ändern sie nicht.
+2. „Leistungsnachweis erzeugen“ klicken. Über den Unterschriften stehen die Prüfsummen (SHA-256) der eingefrorenen Dateien.
+3. Den Leistungsnachweis ausdrucken und unterschreiben lassen, jede Seite behält ein Exemplar. Die eingefrorenen Dateien dem Betreiber mitgeben und selbst sichern.
+
+„Dokumente prüfen“ vergleicht die Dateien in Symcon mit den gespeicherten Prüfsummen. Maßgeblich bleibt das unterschriebene Papier, denn wer vollen Zugriff auf das System hat, könnte Datei und gespeicherte Prüfsumme ändern. Eine Kopie prüfst du unter Windows mit `Get-FileHash Datei` (PowerShell), unter macOS mit `shasum -a 256 Datei` und unter Linux mit `sha256sum Datei`. Leerzeichen und Groß- und Kleinschreibung zählen nicht.
+
+Ein neuer Übergabestand überschreibt den alten samt seinen Dokumenten. Eine digitale Signatur ist das nicht. Wer eine braucht, signiert das PDF am eigenen Rechner.
+
 ## Lizenzen und Kosten der Module
 
 Die Technik-Doku listet alle installierten Module mit Hersteller, E-Mail-Adresse, Lizenz, privater und gewerblicher Nutzung und Preis. So siehst du vor einem gewerblichen Einsatz, bei welchem Autor du anfragen musst. Den genannten Preis trägst du im Formular unter „Lizenzen und Kosten der Module“ ein. Ohne Eintrag bleibt das Feld leer, bei bekannten Kauflizenzen steht dort der Listenpreis. Betreiber-Doku und Leistungsnachweis enthalten diese Tabelle nicht.
@@ -102,7 +114,8 @@ Passwörter, Tokens, Schlüssel, Hook-Adressen, Funkcodes, Fahrgestellnummern, K
 ```php
 ADOK_Generate(int $InstanzID): bool;         // Technik- und Betreiber-Doku erzeugen
 ADOK_GenerateServiceRecord(int $InstanzID): bool; // Leistungsnachweis erzeugen
-ADOK_SaveBaseline(int $InstanzID): bool;     // Übergabestand festschreiben
+ADOK_SaveBaseline(int $InstanzID): bool;     // Übergabestand festschreiben, Dokumente einfrieren
+ADOK_CheckDocuments(int $InstanzID): bool;   // eingefrorene Dokumente mit ihren Prüfsummen vergleichen
 ADOK_GenerateDiff(int $InstanzID): bool;     // Änderungsbericht erzeugen
 ADOK_GetLastMessage(int $InstanzID): string; // Meldung des letzten Laufs
 ```

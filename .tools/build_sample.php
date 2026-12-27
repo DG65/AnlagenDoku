@@ -57,6 +57,13 @@ file_put_contents("$out/technik-doku.html", $r->renderTechnik());
 file_put_contents("$out/betreiber-doku.html", $r->renderBetreiber());
 file_put_contents("$out/betreiber-doku.pdf", $r->renderBetreiberPdf());
 
+$files = [];
+foreach (['Technik-Doku (Übergabestand), HTML' => 'technik-doku.html', 'Betreiber-Doku (Übergabestand), HTML' => 'betreiber-doku.html', 'Betreiber-Doku (Übergabestand), PDF' => 'betreiber-doku.pdf'] as $name => $file) {
+    $files[] = ['name' => $name, 'hash' => hash_file('sha256', "$out/$file")];
+}
+$files[] = ['name' => 'Übergabestand, JSON', 'hash' => hash('sha256', (string) json_encode($old))];
+$r = new ADOK_Renderer($old, $branding, $layout + ['frozen' => ['time' => $old['meta']['created'], 'files' => $files]]);
+
 $survey = ADOK_Survey::measure($old, $layout['rooms'], $layout['key']);
 $order = fn (string $key, int $count, string $state = '', string $note = '') => ['key' => $key, 'ordered' => true, 'count' => $count, 'state' => $state, 'note' => $note];
 $compare = ADOK_Survey::compare($survey['counts'], [$order('host', 1, 'done', 'SymBox'), $order('license', 1, 'done'), $order('ipslicense', 1, 'done', 'Professional'), $order('ipsview', 1), $order('light', 4), $order('socket', 1), $order('blinds', 3), $order('climate', 7), $order('inverter', 1), $order('presence', 0), $order('visual', 0, 'done', 'Tablet im Flur')],

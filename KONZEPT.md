@@ -147,7 +147,7 @@ Für Technik-Doku und Änderungsbericht gilt weiter **Variante A**. Eine eigenst
 
 ### Ablage
 
-- Medienobjekte (Typ Dokument) unter der Instanz: `Technik-Doku`, `Betreiber-Doku`, `Betreiber-Doku (PDF)`, `Änderungsbericht`, `Übergabestand` (JSON). Damit im Symcon-Backup enthalten und aus Konsole/Visualisierung ladbar.
+- Medienobjekte (Typ Dokument) unter der Instanz: `Technik-Doku`, `Betreiber-Doku`, `Betreiber-Doku (PDF)`, `Änderungsbericht`, `Übergabestand` (JSON), dazu die beim Festschreiben eingefrorenen Fassungen (`TechnikDokuFest`, `BetreiberDokuFest`, `BetreiberPdfFest`). Ihre SHA-256-Prüfsummen stehen im Attribut `Frozen` und im Leistungsnachweis über den Unterschriften. Keine digitale Signatur im Modul: Der geheime Schlüssel läge auf der Anlage des Betreibers. Damit im Symcon-Backup enthalten und aus Konsole/Visualisierung ladbar.
 - Keine Dateien außerhalb der Instanz: Der Store erlaubt Zugriff auf lokale Dateien nur mit Genehmigung.
 
 **Am echten System prüfen:** ob Medien vom Typ Dokument mit Endung `.html`/`.json` so angelegt werden können wie im Code (`IPS_CreateMedia(5)`, `IPS_SetMediaFile`, `IPS_SetMediaContent`).
@@ -189,7 +189,7 @@ Instanz „AnlagenDoku“ anlegen, im Formular:
 - **Anlage**: Bezeichnung, Standort, Betreiber, Hinweise für den Betreiber (Freitext).
 - **Umfang**: Startobjekt (0 = alles), Variablenliste ja/nein, Konfiguration ja/nein.
 - **Filter**: Benutzernamen anzeigen, öffentliche Adressen anzeigen, eigene Muster.
-- Schaltflächen: „Doku erzeugen“, „Übergabestand festschreiben“, „Änderungsbericht erzeugen“.
+- Schaltflächen: „Doku erzeugen“, „Übergabestand festschreiben“, „Dokumente prüfen“, „Änderungsbericht erzeugen“.
 
 PHP: `ADOK_Generate($id)`, `ADOK_SaveBaseline($id)`, `ADOK_GenerateDiff($id)`.
 

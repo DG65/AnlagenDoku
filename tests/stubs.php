@@ -120,6 +120,7 @@ function IPS_SetMediaContent(int $id, string $b64): bool
     $GLOBALS['FX']['media'][$id]['MediaSize'] = strlen(base64_decode($b64));
     return true;
 }
+function IPS_DeleteMedia(int $id, bool $file): bool { unset($GLOBALS['FX']['media'][$id], $GLOBALS['FX']['mediaContent'][$id], $GLOBALS['FX']['objects'][$id]); return true; }
 function IPS_GetMediaContent(int $id): string { return fx()['mediaContent'][$id]; }
 
 /** Deutsche Fassung aus locale.json, wie Translate() auf einem deutschen System */

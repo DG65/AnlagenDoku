@@ -191,10 +191,12 @@
         {
             "type": "RowLayout",
             "items": [
-                { "type": "Button", "caption": "Save handover state", "confirm": "The current state is saved as the handover state. An existing handover state is overwritten.", "onClick": "ADOK_SaveBaseline($id); echo ADOK_GetLastMessage($id);" },
+                { "type": "Button", "caption": "Save handover state", "confirm": "The current state is saved as the handover state, and the technical manual and the operator manual are frozen in this version. An existing handover state and its frozen documents are overwritten. Checksums already printed then no longer match.", "onClick": "ADOK_SaveBaseline($id); echo ADOK_GetLastMessage($id);" },
+                { "type": "Button", "caption": "Check documents", "onClick": "ADOK_CheckDocuments($id); echo ADOK_GetLastMessage($id);" },
                 { "type": "Button", "caption": "Create change report", "onClick": "ADOK_GenerateDiff($id); echo ADOK_GetLastMessage($id);" }
             ]
         },
+        { "type": "Label", "name": "HandoverHint", "caption": "At handover: save the handover state first, then create the service record. It lists the checksums of the frozen documents above the signatures. If a file is changed later, its checksum no longer matches the signed paper." },
         { "type": "Label", "caption": "Technical manual and change report as PDF: open them in the browser and use “Print / save as PDF”." }
     ],
     "status": [

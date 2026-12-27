@@ -63,6 +63,18 @@ For radio devices the manufacturer comes from the device itself:
 - **Z-Wave**: manufacturer, firmware and serial number from the details Symcon has stored for the device. Instead of the model, the identifier made of product type and product number is given, for example `0203:1000`. Several instances of the same device count once. If the module does not know the manufacturer, its number is part of the identifier.
 - **Matter**: manufacturer and model from the device list of the Matter Configurator. Without it these details are missing.
 
+## Proving changes
+
+A later change to a file cannot be prevented, but it becomes evident:
+
+1. Click “Save handover state”. The module freezes the technical manual and the operator manual in this version as separate files. New runs do not change them.
+2. Click “Create service record”. The checksums (SHA-256) of the frozen files appear above the signatures.
+3. Print the service record and have it signed, each party keeps a copy. Give the frozen files to the operator and keep a backup yourself.
+
+“Check documents” compares the files in Symcon with the stored checksums. The signed paper is what counts, because anyone with full access to the system could change both the file and the stored checksum. Check a copy with `Get-FileHash file` (PowerShell) on Windows, `shasum -a 256 file` on macOS and `sha256sum file` on Linux. Spaces and upper or lower case do not matter.
+
+A new handover state overwrites the old one including its documents. This is not a digital signature. If you need one, sign the PDF on your own computer.
+
 ## Licenses and costs of the modules
 
 The technical manual lists all installed modules with manufacturer, e-mail address, license, private and commercial use and price. Before commercial use you can see which authors you need to ask. Enter the price you were quoted in the form under “Licenses and costs of the modules”. Without an entry the field stays empty; for known purchased licenses it shows the list price. The operator manual and the service record do not contain this table.
@@ -100,7 +112,8 @@ Passwords, tokens, keys, hook addresses, radio codes, vehicle numbers, license p
 
 ```php
 ADOK_Generate(int $InstanceID): bool;         // create technical and operator manual
-ADOK_SaveBaseline(int $InstanceID): bool;     // save handover state
+ADOK_SaveBaseline(int $InstanceID): bool;     // save handover state, freeze documents
+ADOK_CheckDocuments(int $InstanceID): bool;   // compare frozen documents with their checksums
 ADOK_GenerateServiceRecord(int $InstanceID): bool; // create service record
 ADOK_GenerateDiff(int $InstanceID): bool;     // create change report
 ADOK_GetLastMessage(int $InstanceID): string; // message of the last run

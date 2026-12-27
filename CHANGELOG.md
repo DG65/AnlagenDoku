@@ -2,7 +2,9 @@
 
 ## Unveröffentlicht
 
+- „Übergabestand festschreiben“ friert jetzt auch Technik-Doku und Betreiber-Doku ein. Der Leistungsnachweis nennt ihre Prüfsummen (SHA-256) direkt über den Unterschriften. Wird eine Datei später geändert, passt sie nicht mehr zum unterschriebenen Papier. Neue Schaltfläche „Dokumente prüfen“ und neue Funktion `ADOK_CheckDocuments`.
 - Technik-Doku: neue Tabelle „Lizenzen und Kosten der Module“ mit allen installierten Modulen, Hersteller mit E-Mail-Adresse, Lizenz, privater und gewerblicher Nutzung und Preis. Preise und Bemerkungen lassen sich im Formular eintragen, leere Felder bleiben als offen sichtbar. Bei bekannten Kauflizenzen steht der Listenpreis. Betreiber-Doku und Leistungsnachweis bleiben ohne Preise.
+- Technik-Doku: Die Adressen der Modulautoren unter „Installierte Module“ sind wieder lesbar. Bisher hat der Schutzfilter viele davon unkenntlich gemacht.
 
 ## 0.2.1 (26.12.2026)
 

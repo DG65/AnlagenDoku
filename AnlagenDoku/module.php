@@ -72,6 +72,7 @@ class AnlagenDoku extends IPSModule
 
         $this->registerPanels();
         $this->RegisterAttributeString('BaselineSchema', ''); // Aufbau, in dem der Übergabestand gespeichert wurde
+        $this->RegisterAttributeString('Frozen', '{}'); // Zeitpunkt und Prüfsummen der eingefrorenen Dokumente
         $this->RegisterAttributeString('LastSurvey', '{}'); // Zeitpunkt und Stückzahlen des letzten Aufmaßes
         $this->RegisterAttributeInteger('ViewLicense', 0); // Ende der IPSView-Subskription laut letztem Lauf
         $this->RegisterAttributeString('LastRun', '{}'); // Ergebnis des letzten Laufs für die Statuszeilen im Formular
@@ -156,6 +157,22 @@ class AnlagenDoku extends IPSModule
         return $this->run(fn () => $this->saveState());
     }
 
+    /** Prüft, ob die eingefrorenen Dokumente noch zu ihren Prüfsummen passen. */
+    public function CheckDocuments(): bool
+    {
+        $this->useTexts();
+        $frozen = $this->frozen();
+        if (!$frozen['files']) {
+            return $this->report(false, ADOK_Text::t('No frozen documents available. They are created with “Save handover state”.'));
+        }
+        $words = ['ok' => '✅ %s: unchanged', 'changed' => '❌ %s: changed', 'missing' => '❌ %s: missing'];
+        $lines = array_map(fn ($f) => ADOK_Text::t($words[$f['state']], $f['name']) . "\n" . ADOK_Text::t('Checksum at handover: %s', $f['hash'])
+            . ($f['state'] === 'changed' ? "\n" . ADOK_Text::t('Checksum now: %s', $f['now']) : ''), $frozen['files']);
+        $head = $frozen['intact'] ? ADOK_Text::t('All frozen documents of %s are unchanged.', date(ADOK_Text::t('Y-m-d H:i'), $frozen['time']))
+            : ADOK_Text::t('Not all frozen documents of %s are unchanged.', date(ADOK_Text::t('Y-m-d H:i'), $frozen['time']));
+        return $this->report($frozen['intact'], $head . "\n\n" . implode("\n\n", $lines) . "\n\n" . ADOK_Text::t('What counts are the checksums on the signed service record. Please compare them with the ones shown here.'));
+    }
+
     /** Vergleicht den Übergabestand mit dem aktuellen Stand. */
     public function GenerateDiff(): bool
     {
@@ -182,7 +199,7 @@ class AnlagenDoku extends IPSModule
     {
         $snapshot = $this->collect();
         $rooms = $this->rooms($snapshot);
-        $renderer = new ADOK_Renderer($snapshot, $this->branding(), ['rooms' => $rooms, 'key' => $this->keyDevices(), 'parts' => $this->parts(), 'costs' => $this->moduleCosts(), 'terms' => $this->terms($snapshot), 'care' => $this->care()]);
+        $renderer = $this->manuals($snapshot, $rooms);
 
         $this->store('TechnikDoku', ADOK_Text::t('Technical manual'), 'html', $renderer->renderTechnik($this->ReadPropertyBoolean('IncludeVariables')));
         $this->store('BetreiberDoku', ADOK_Text::t('Operator manual'), 'html', $renderer->renderBetreiber());
@@ -208,6 +225,11 @@ class AnlagenDoku extends IPSModule
         return $this->report(true, ADOK_Text::t('Documentation created: %d objects, %d fields filtered. The documents are stored as media objects below this instance.', count($snapshot['objects']), $masked) . $hint);
     }
 
+    private function manuals(array $snapshot, ?array $rooms): ADOK_Renderer
+    {
+        return new ADOK_Renderer($snapshot, $this->branding(), ['rooms' => $rooms, 'key' => $this->keyDevices(), 'parts' => $this->parts(), 'costs' => $this->moduleCosts(), 'terms' => $this->terms($snapshot), 'care' => $this->care()]);
+    }
+
     /** Fehlen Konfigurationen, weil Instanzen blockiert waren, darf die Meldung nicht nach einer vollständigen Doku klingen. */
     private function busyHint(array $snapshot): string
     {
@@ -223,8 +245,9 @@ class AnlagenDoku extends IPSModule
         [$orders, $extras] = $this->orders();
         $compare = ADOK_Survey::compare($survey['counts'], $orders, $extras);
         $reference = trim((string) $this->ReadPropertyString('OrderRef'));
+        $frozen = $this->frozen();
 
-        $renderer = new ADOK_Renderer($snapshot, $this->branding(), ['rooms' => $rooms, 'terms' => $this->terms($snapshot)]);
+        $renderer = new ADOK_Renderer($snapshot, $this->branding(), ['rooms' => $rooms, 'terms' => $this->terms($snapshot), 'frozen' => $frozen['intact'] ? $frozen : []]);
         $this->store('Leistungsnachweis', ADOK_Text::t('Service record'), 'html', $renderer->renderService($survey, $compare, $reference));
         $this->WriteAttributeString('LastSurvey', $this->encode(['time' => time(), 'counts' => $survey['counts']]));
         $hint = '';
@@ -239,6 +262,11 @@ class AnlagenDoku extends IPSModule
         }
         if ($rooms === null) {
             $hint .= ' ' . ADOK_Text::t('No rooms found, the survey follows the object tree. The category with the rooms can be selected under “Operator manual”.');
+        }
+        if (!$frozen['files']) {
+            $hint .= ' ' . ADOK_Text::t('It contains no checksums, because no documents are frozen yet. Before the handover please use “Save handover state” first.');
+        } elseif (!$frozen['intact']) {
+            $hint .= ' ' . ADOK_Text::t('⚠️ It contains no checksums, because frozen documents were changed or are missing. “Check documents” shows which.');
         }
         if (!$compare['ordered']) {
             return $this->report(true, ADOK_Text::t('Service record created without comparison, because nothing is ticked under “Ordered scope”. The quantities found appear there when the form is opened again.') . $hint);
@@ -382,9 +410,51 @@ class AnlagenDoku extends IPSModule
     private function saveState(): bool
     {
         $snapshot = $this->collect();
-        $this->store('Baseline', ADOK_Text::t('Handover state'), 'json', $this->encode($snapshot));
+        $renderer = $this->manuals($snapshot, $this->rooms($snapshot));
+        $files = [
+            'TechnikDokuFest'   => [ADOK_Text::t('Technical manual (handover state)'), 'html', $renderer->renderTechnik($this->ReadPropertyBoolean('IncludeVariables'))],
+            'BetreiberDokuFest' => [ADOK_Text::t('Operator manual (handover state)'), 'html', $renderer->renderBetreiber()],
+        ];
+        if ($this->ReadPropertyBoolean('CreatePdf')) {
+            try {
+                $files['BetreiberPdfFest'] = [ADOK_Text::t('Operator manual (handover state)'), 'pdf', $renderer->renderBetreiberPdf()];
+            } catch (Throwable $e) {
+                return $this->report(false, ADOK_Text::t('The handover state was not saved, because the PDF of the operator manual failed: %s', $e->getMessage()));
+            }
+        }
+        $files['Baseline'] = [ADOK_Text::t('Handover state'), 'json', $this->encode($snapshot)];
+
+        // Erst wenn alles fertig ist, den alten Stand ersetzen
+        $sums = [];
+        foreach ($files as $ident => [$name, $ext, $content]) {
+            $name .= ', ' . strtoupper($ext);
+            $this->store($ident, $name, $ext, $content);
+            $sums[] = ['ident' => $ident, 'name' => $name, 'hash' => hash('sha256', $content)];
+        }
+        $old = @IPS_GetObjectIDByIdent('BetreiberPdfFest', $this->InstanceID);
+        if (!isset($files['BetreiberPdfFest']) && $old !== false && IPS_MediaExists($old)) {
+            IPS_DeleteMedia($old, true); // gehört zum ersetzten Übergabestand
+        }
+        $this->WriteAttributeString('Frozen', $this->encode(['time' => $snapshot['meta']['created'], 'files' => $sums]));
         $this->WriteAttributeString('BaselineSchema', (string) ADOK_Collector::SCHEMA);
-        return $this->report(true, ADOK_Text::t('Handover state of %s saved.', date(ADOK_Text::t('Y-m-d H:i'), $snapshot['meta']['created'])));
+        return $this->report(true, ADOK_Text::t('Handover state of %s saved, %d documents frozen. Please create the service record now, it then contains their checksums.', date(ADOK_Text::t('Y-m-d H:i'), $snapshot['meta']['created']), count($files)) . $this->busyHint($snapshot));
+    }
+
+    /**
+     * Eingefrorene Dokumente mit ihrem Zustand: ok | changed | missing.
+     *
+     * @return array{time:int, intact:bool, files:array<int, array{ident:string, name:string, hash:string, now:string, state:string}>}
+     */
+    private function frozen(): array
+    {
+        $saved = json_decode((string) $this->ReadAttributeString('Frozen'), true);
+        $files = [];
+        foreach ($saved['files'] ?? [] as $f) {
+            $mid = @IPS_GetObjectIDByIdent($f['ident'], $this->InstanceID);
+            $now = $mid !== false && IPS_MediaExists($mid) ? hash('sha256', (string) base64_decode((string) IPS_GetMediaContent($mid))) : '';
+            $files[] = $f + ['now' => $now, 'state' => $now === '' ? 'missing' : ($now === $f['hash'] ? 'ok' : 'changed')];
+        }
+        return ['time' => (int) ($saved['time'] ?? 0), 'intact' => $files && !array_diff(array_column($files, 'state'), ['ok']), 'files' => $files];
     }
 
     private function compareStates(): bool

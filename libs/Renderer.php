@@ -24,13 +24,13 @@ class ADOK_Renderer
     /**
      * @param array $snapshot Snapshot aus ADOK_Collector
      * @param array $branding company, address, contact, logo (data-URI), plant, location, operator, notes
-     * @param array $layout   rooms (aus ADOK_Rooms, null = aus dem Objektbaum ableiten), key ([['id' => Objekt, 'text' => Beschreibung], …]), parts (von Hand, siehe ADOK_Parts), terms (aus ADOK_Terms::rows()), care (aus ADOK_Maintenance::rows()), costs (aus ADOK_Licenses::read())
+     * @param array $layout   rooms (aus ADOK_Rooms, null = aus dem Objektbaum ableiten), key ([['id' => Objekt, 'text' => Beschreibung], …]), parts (von Hand, siehe ADOK_Parts), terms (aus ADOK_Terms::rows()), care (aus ADOK_Maintenance::rows()), costs (aus ADOK_Licenses::read()), frozen (time, files mit name und hash)
      */
     public function __construct(array $snapshot, array $branding = [], array $layout = [])
     {
         $this->s = $snapshot;
         $this->b = $branding + ['company' => '', 'address' => '', 'contact' => '', 'logo' => '', 'plant' => '', 'location' => '', 'operator' => '', 'notes' => ''];
-        $this->layout = $layout + ['rooms' => null, 'key' => [], 'parts' => [], 'terms' => [], 'care' => [], 'costs' => []];
+        $this->layout = $layout + ['rooms' => null, 'key' => [], 'parts' => [], 'terms' => [], 'care' => [], 'costs' => [], 'frozen' => []];
         $this->usedBy = ADOK_Analyzer::usedBy($snapshot);
     }
 
@@ -675,11 +675,19 @@ class ADOK_Renderer
         if ($this->layout['terms']) {
             $sec[] = [ADOK_Text::t('Licenses and terms'), $this->termBlocks()];
         }
+        $sums = [];
+        if ($this->layout['frozen']) {
+            $sums = [
+                ['t' => 'table', 'w' => [38, 62], 'head' => [ADOK_Text::t('Document handed over'), ADOK_Text::t('Checksum (SHA-256)')], 'rows' => array_map(fn ($f) => [$f['name'], trim(chunk_split(implode(' ', str_split($f['hash'], 8)), 36, "\n"))], $this->layout['frozen']['files'])],
+                ['t' => 'p', 'text' => ADOK_Text::t('State of %s. If a file is changed later, its checksum no longer matches. Spaces do not count.', date(ADOK_Text::t('Y-m-d H:i'), $this->layout['frozen']['time']))],
+            ];
+        }
         $sec[] = [ADOK_Text::t('Handover'), [
             ['t' => 'table', 'w' => [64, 18, 18], 'head' => [ADOK_Text::t('Confirmed at handover'), ADOK_Text::t('Yes'), ADOK_Text::t('No')], 'rows' => array_map(fn ($t) => [ADOK_Text::t($t), '', ''], [
                 'The functions were demonstrated.', 'The operator was instructed in the operation.', 'The operator manual was handed over.', 'Licenses and their expiry dates were discussed.', 'Credentials were handed over separately.',
             ])],
             ['t' => 'table', 'w' => [100], 'head' => [ADOK_Text::t('Remarks and agreed remaining work')], 'rows' => [["\n\n\n\n\n"]]],
+            ...$sums,
             ['t' => 'table', 'w' => [24, 38, 38], 'head' => ['', ADOK_Text::t('Installer'), ADOK_Text::t('Operator')], 'rows' => [
                 [ADOK_Text::t('Place, date'), "\n\n", ''], [ADOK_Text::t('Name'), "\n\n", ''], [ADOK_Text::t('Signature'), "\n\n\n", ''],
             ]],
