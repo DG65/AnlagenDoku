@@ -317,7 +317,7 @@ foreach ($frozenIdents as $ident) {
 }
 check(strpos($m->GetLastMessage(), '4 Dokumente eingefroren') !== false, 'Einfrieren: Meldung nennt die Zahl');
 $quiet(fn () => $m->CheckDocuments(), true, 'Alle eingefrorenen Dokumente vom', 'CheckDocuments() unverändert');
-check(strpos($m->GetLastMessage(), $sum('TechnikDokuFest')) !== false && substr_count($m->GetLastMessage(), ': unverändert') === 4, 'Prüfen: Prüfsummen in der Meldung');
+check(strpos($m->GetLastMessage(), ADOK_Renderer::checksum($sum('TechnikDokuFest'))) !== false && max(array_map('strlen', preg_grep('/^[0-9a-f ]+$/', explode("\n", $m->GetLastMessage())))) === 35 && substr_count($m->GetLastMessage(), ': unverändert') === 4, 'Prüfen: Prüfsummen in der Meldung');
 $before = array_map($sum, $frozenIdents);
 $m->setProps(['PlantName' => 'Später umbenannt']);
 $quiet(fn () => $m->Generate(), true, 'Doku erzeugt', 'Generate() nach dem Einfrieren');
@@ -334,7 +334,7 @@ $fid = IPS_GetObjectIDByIdent('TechnikDokuFest', 23900);
 $keep = IPS_GetMediaContent($fid);
 IPS_SetMediaContent($fid, base64_encode(base64_decode($keep) . ' '));
 $quiet(fn () => $m->CheckDocuments(), false, 'Nicht alle eingefrorenen Dokumente', 'CheckDocuments() nach einer Änderung');
-check(strpos($m->GetLastMessage(), '❌ Technik-Doku (Übergabestand), HTML: verändert') !== false && strpos($m->GetLastMessage(), 'Prüfsumme jetzt: ' . $sum('TechnikDokuFest')) !== false && substr_count($m->GetLastMessage(), ': unverändert') === 3, 'Prüfen: ein Leerzeichen genügt');
+check(strpos($m->GetLastMessage(), '❌ Technik-Doku (Übergabestand), HTML: verändert') !== false && strpos($m->GetLastMessage(), "Prüfsumme jetzt:\n" . ADOK_Renderer::checksum($sum('TechnikDokuFest'))) !== false && substr_count($m->GetLastMessage(), ': unverändert') === 3, 'Prüfen: ein Leerzeichen genügt');
 $quiet(fn () => $m->GenerateServiceRecord(), true, 'Leistungsnachweis', 'GenerateServiceRecord() mit veränderter Datei');
 check(strpos($doc('Leistungsnachweis'), 'Prüfsumme (SHA-256)') === false && strpos($m->GetLastMessage(), 'verändert wurden oder fehlen') !== false, 'Leistungsnachweis: keine Prüfsummen bei veränderter Datei');
 IPS_SetMediaContent($fid, $keep);

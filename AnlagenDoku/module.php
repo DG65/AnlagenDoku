@@ -166,8 +166,8 @@ class AnlagenDoku extends IPSModule
             return $this->report(false, ADOK_Text::t('No frozen documents available. They are created with “Save handover state”.'));
         }
         $words = ['ok' => '✅ %s: unchanged', 'changed' => '❌ %s: changed', 'missing' => '❌ %s: missing'];
-        $lines = array_map(fn ($f) => ADOK_Text::t($words[$f['state']], $f['name']) . "\n" . ADOK_Text::t('Checksum at handover: %s', $f['hash'])
-            . ($f['state'] === 'changed' ? "\n" . ADOK_Text::t('Checksum now: %s', $f['now']) : ''), $frozen['files']);
+        $lines = array_map(fn ($f) => ADOK_Text::t($words[$f['state']], $f['name']) . "\n" . ADOK_Text::t('Checksum at handover:%s', "\n" . ADOK_Renderer::checksum($f['hash']))
+            . ($f['state'] === 'changed' ? "\n" . ADOK_Text::t('Checksum now:%s', "\n" . ADOK_Renderer::checksum($f['now'])) : ''), $frozen['files']);
         $head = $frozen['intact'] ? ADOK_Text::t('All frozen documents of %s are unchanged.', date(ADOK_Text::t('Y-m-d H:i'), $frozen['time']))
             : ADOK_Text::t('Not all frozen documents of %s are unchanged.', date(ADOK_Text::t('Y-m-d H:i'), $frozen['time']));
         return $this->report($frozen['intact'], $head . "\n\n" . implode("\n\n", $lines) . "\n\n" . ADOK_Text::t('What counts are the checksums on the signed service record. Please compare them with the ones shown here.'));

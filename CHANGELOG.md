@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.3.1 (27.12.2026)
+
+- „Dokumente prüfen“ zeigt die Prüfsummen vollständig und in denselben Blöcken wie der Leistungsnachweis. Bisher waren sie im Meldungsfenster rechts abgeschnitten.
+
 ## 0.3.0 (27.12.2026)
 
 - „Übergabestand festschreiben“ friert jetzt auch Technik-Doku und Betreiber-Doku ein. Der Leistungsnachweis nennt ihre Prüfsummen (SHA-256) direkt über den Unterschriften. Wird eine Datei später geändert, passt sie nicht mehr zum unterschriebenen Papier. Neue Schaltfläche „Dokumente prüfen“ und neue Funktion `ADOK_CheckDocuments`.

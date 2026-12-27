@@ -678,7 +678,7 @@ class ADOK_Renderer
         $sums = [];
         if ($this->layout['frozen']) {
             $sums = [
-                ['t' => 'table', 'w' => [38, 62], 'head' => [ADOK_Text::t('Document handed over'), ADOK_Text::t('Checksum (SHA-256)')], 'rows' => array_map(fn ($f) => [$f['name'], trim(chunk_split(implode(' ', str_split($f['hash'], 8)), 36, "\n"))], $this->layout['frozen']['files'])],
+                ['t' => 'table', 'w' => [38, 62], 'head' => [ADOK_Text::t('Document handed over'), ADOK_Text::t('Checksum (SHA-256)')], 'rows' => array_map(fn ($f) => [$f['name'], self::checksum($f['hash'])], $this->layout['frozen']['files'])],
                 ['t' => 'p', 'text' => ADOK_Text::t('State of %s. If a file is changed later, its checksum no longer matches. Spaces do not count.', date(ADOK_Text::t('Y-m-d H:i'), $this->layout['frozen']['time']))],
             ];
         }
@@ -693,6 +693,12 @@ class ADOK_Renderer
             ]],
         ], true]; // eigene Seite zum Unterschreiben
         return $sec;
+    }
+
+    /** Prüfsumme in zwei Zeilen zu je vier Blöcken, auf Papier und im Meldungsfenster gleich */
+    public static function checksum(string $hash): string
+    {
+        return implode("\n", array_map(fn ($half) => implode(' ', str_split($half, 8)), str_split($hash, 32)));
     }
 
     /** Was wann zu tun ist, das Nächste zuerst. */
