@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Kleiner PDF-Schreiber für die Betreiber-Doku: Überschriften, Absätze, Tabellen, ein Logo. Reines PHP, keine Bibliothek.
+ * Kleiner PDF-Schreiber für alle Berichte: Überschriften, Absätze, Tabellen, Objektbaum, Inhaltsverzeichnis, ein Logo. Reines PHP, keine Bibliothek.
  * Schrift ist Helvetica (in jedem PDF-Betrachter vorhanden, nicht eingebettet) mit dem Zeichenvorrat Windows-1252.
  * Zeichen außerhalb davon werden ersetzt, Emojis entfallen.
  */
@@ -15,13 +15,12 @@ class ADOK_Pdf
     private const RIGHT = 42.0;
     private const TOP = 46.0;
     private const BOTTOM = 56.0;
-    private const PAD = 4.0;
     /** Bis zu diesem Anteil der Seite bleibt eine Gruppe zusammen, sonst entstünden große Lücken */
     private const KEEP = 0.4;
 
     private const INK = '0.11 0.14 0.19';
     private const MUTE = '0.36 0.41 0.46';
-    private const ERR = '0.70 0.15 0.12';
+    public const ERR = '0.70 0.15 0.12';
     private const ACCENT = '0.04 0.36 0.54';
     private const LINE = '0.84 0.85 0.88';
     private const SOFT = '0.95 0.96 0.97';
@@ -39,9 +38,14 @@ class ADOK_Pdf
     private string $footer;
     private string $pageLabel;
     private int $created;
-    /** @var string[] Inhalt je Seite */
+    /** @var string[] Inhalt je Seite, alle außer der letzten gepackt (siehe pack()) */
     private array $pages = [];
     private float $y = 0.0;
+    /** Schriftgröße in Tabellen und im Objektbaum */
+    private float $cell = 9.0;
+    private float $pad = 4.0;
+    /** @var array{page:int, y:float, heads:string[]}|null */
+    private ?array $contents = null;
     /** @var array<int, array{title:string, page:int, y:float}> */
     private array $outline = [];
     /** @var array{w:int, h:int, filter:string, cs:string, data:string}|null */
@@ -91,6 +95,39 @@ class ADOK_Pdf
         }
         $this->y = max($bottom, $y) + 22;
         return $logoOk;
+    }
+
+    /** Kleinere Tabellenschrift für umfangreiche Berichte */
+    public function compact(): void
+    {
+        $this->cell = 7.5;
+        $this->pad = 2.0;
+    }
+
+    /** Inhaltsverzeichnis, die Seitenzahlen kommen beim Ausgeben aus den Überschriften. @param string[] $heads */
+    public function contents(string $title, array $heads): void
+    {
+        $this->paragraph($title, 'F2', 13.5);
+        $this->contents = ['page' => count($this->pages) - 1, 'y' => $this->y, 'heads' => array_values($heads)];
+        $this->y += count($heads) * 15;
+    }
+
+    /** Eine Zeile des Objektbaums, eingerückt nach Tiefe. */
+    public function treeLine(int $depth, string $type, string $text): void
+    {
+        $x = self::LEFT + min($depth, 20) * 10;
+        $label = $this->encode($type);
+        $indent = $this->width($label, 'F1', $this->cell - 1) + 5;
+        foreach ($this->wrap($text, 'F1', $this->cell, self::W - self::RIGHT - $x - $indent) as $n => $line) {
+            if ($this->y + $this->cell * 1.3 > $this->limit()) {
+                $this->newPage();
+            }
+            if ($n === 0) {
+                $this->text($x, $this->y + 0.9, $label, 'F1', $this->cell - 1, self::MUTE);
+            }
+            $this->text($x + $indent, $this->y, $line, 'F1', $this->cell, self::INK);
+            $this->y += $this->cell * 1.3;
+        }
     }
 
     public function title(string $text): void
@@ -162,58 +199,83 @@ class ADOK_Pdf
     /** Zweispaltige Übersicht. @param array<int, array{0:string, 1:string}> $rows */
     public function keyValues(array $rows): void
     {
-        $this->grid([], $rows, [0.32, 0.68], true);
+        $this->grid([], $rows, [0.32, 0.68], [0]);
+    }
+
+    /** Übersicht mit drei Paaren nebeneinander, für viele kurze Werte. */
+    public function pairs(array $rows): void
+    {
+        $lines = array_map(fn ($three) => array_pad(array_merge(...$three), 6, ''), array_chunk($rows, 3));
+        $this->grid([], $lines, [20, 13, 20, 13, 20, 13], [0, 2, 4]);
+        $this->y -= 8; // die langen Werte schließen direkt an
     }
 
     /**
      * Tabelle, deren Kopf sich auf jeder Seite wiederholt.
      *
      * @param string[] $head
-     * @param array    $rows    Zellen als Text oder ['text' => ..., 'err' => true]
+     * @param array    $rows    Zellen als Text oder ['text' => ..., 'err' => true, 'sub' => graue Zusatzzeile], ['group' => ...] ist eine Zwischenzeile über alle Spalten
      * @param float[]  $weights Spaltenanteile
      */
-    public function table(array $head, array $rows, array $weights): void
+    public function table(array $head, array $rows, array $weights, bool $small = false): void
     {
-        $this->grid($head, $rows, $weights, false);
+        $normal = [$this->cell, $this->pad];
+        if ($small) {
+            $this->compact();
+        }
+        $this->grid($head, $rows, $weights, []);
+        [$this->cell, $this->pad] = $normal;
     }
 
-    private function grid(array $head, array $rows, array $weights, bool $firstIsHead): void
+    private function grid(array $head, array $rows, array $weights, array $heads): void
     {
-        $size = 9.0;
+        $size = $this->cell;
+        $pad = $this->pad;
         $lh = $size * 1.3;
         $sum = array_sum($weights);
         $cols = array_map(fn ($w) => $w / $sum * $this->innerWidth(), array_values($weights));
-        $prepare = function (array $cells, bool $isHead) use ($cols, $size, $firstIsHead): array {
+        if ($head) {
+            $cols = $this->fitWords($cols, $head, $rows);
+        }
+        $prepare = function (array $cells, bool $isHead) use ($cols, $size, $pad, $heads): array {
             $out = [];
+            if (isset($cells['group'])) {
+                return [['lines' => $this->wrap($cells['group'], 'F1', $size, $this->innerWidth() - 2 * $pad), 'font' => 'F1', 'color' => self::MUTE, 'fill' => true]];
+            }
             foreach (array_values($cells) as $c => $cell) {
                 $err = is_array($cell) && !empty($cell['err']);
-                $bold = $isHead || $err || ($firstIsHead && $c === 0);
+                $bold = $isHead || $err || in_array($c, $heads, true);
+                $lines = $this->wrap(is_array($cell) ? (string) $cell['text'] : (string) $cell, $bold ? 'F2' : 'F1', $size, $cols[$c] - 2 * $pad);
+                foreach (is_array($cell) && ($cell['sub'] ?? '') !== '' ? $this->wrap($cell['sub'], 'F1', $size, $cols[$c] - 2 * $pad) : [] as $line) {
+                    $lines[] = [$line];
+                }
                 $out[] = [
-                    'lines' => $this->wrap(is_array($cell) ? (string) $cell['text'] : (string) $cell, $bold ? 'F2' : 'F1', $size, $cols[$c] - 2 * self::PAD),
+                    'lines' => $lines,
                     'font'  => $bold ? 'F2' : 'F1',
                     'color' => $err ? self::ERR : self::INK,
-                    'fill'  => $isHead || ($firstIsHead && $c === 0),
+                    'fill'  => $isHead || in_array($c, $heads, true),
                 ];
             }
             return $out;
         };
-        $height = fn (array $cells) => max(array_map(fn ($c) => count($c['lines']), $cells)) * $lh + 2 * self::PAD;
-        $draw = function (array $cells) use ($cols, $size, $lh, $height): void {
+        $height = fn (array $cells) => max(array_map(fn ($c) => count($c['lines']), $cells)) * $lh + 2 * $pad;
+        $draw = function (array $cells) use ($cols, $size, $lh, $pad, $height): void {
             $h = $height($cells);
             $x = self::LEFT;
+            $w = count($cells) === 1 ? [$this->innerWidth()] : $cols;
             foreach ($cells as $c => $cell) {
-                $this->out(sprintf('%s rg %s RG 0.6 w %.2F %.2F %.2F %.2F re %s', $cell['fill'] ? self::SOFT : '1 1 1', self::LINE, $x, self::H - $this->y - $h, $cols[$c], $h, 'B'));
+                $this->out(sprintf('%s rg %s RG 0.6 w %.2F %.2F %.2F %.2F re %s', $cell['fill'] ? self::SOFT : '1 1 1', self::LINE, $x, self::H - $this->y - $h, $w[$c], $h, 'B'));
                 foreach ($cell['lines'] as $n => $line) {
-                    $this->text($x + self::PAD, $this->y + self::PAD + $n * $lh, $line, $cell['font'], $size, $cell['color']);
+                    $this->text($x + $pad, $this->y + $pad + $n * $lh, is_array($line) ? $line[0] : $line, is_array($line) ? 'F1' : $cell['font'], $size, is_array($line) ? self::MUTE : $cell['color']);
                 }
-                $x += $cols[$c];
+                $x += $w[$c];
             }
             $this->y += $h;
         };
 
         $headCells = $head ? $prepare($head, true) : null;
         $headH = $headCells ? $height($headCells) : 0.0;
-        $maxLines = max(1, (int) floor((self::H - self::TOP - self::BOTTOM - $headH - 2 * self::PAD) / $lh));
+        $maxLines = max(1, (int) floor((self::H - self::TOP - self::BOTTOM - $headH - 2 * $pad) / $lh));
         $first = true;
         $rows = array_values($rows);
         foreach ($rows as $n => $row) {
@@ -236,7 +298,7 @@ class ADOK_Pdf
                     $rest[$c]['lines'] = array_slice($cell['lines'], $maxLines);
                     $more = $more || $rest[$c]['lines'];
                 }
-                $break = $this->y + ($first ? $headH : 0) + $height($part) > $this->limit();
+                $break = $this->y + ($first ? $headH : 0) + $height($part) + (isset($row['group']) ? 2 * $lh : 0) > $this->limit();
                 if ($break) {
                     $this->newPage();
                 }
@@ -250,6 +312,45 @@ class ADOK_Pdf
         $this->y += 8;
     }
 
+    /**
+     * Kurze Wörter wie ein Datum nicht trennen: Zu schmale Spalten bekommen Platz von denen, die mehr haben als nötig.
+     *
+     * @param float[] $cols
+     * @return float[]
+     */
+    private function fitWords(array $cols, array $head, array $rows): array
+    {
+        $words = array_fill(0, count($cols), []);
+        foreach ($rows as $row) {
+            foreach (isset($row['group']) ? [] : array_values($row) as $c => $cell) {
+                $text = is_array($cell) ? $cell['text'] . ' ' . ($cell['sub'] ?? '') : (string) $cell;
+                foreach (preg_split('/\s+/', $text) ?: [] as $word) {
+                    if (strlen($word) <= 12) {
+                        $words[$c][$word] = true;
+                    }
+                }
+            }
+        }
+        $spare = [];
+        $need = 0.0;
+        foreach ($cols as $c => $w) {
+            $min = 0.0;
+            foreach (array_keys($words[$c]) as $word) {
+                $min = max($min, $this->width($this->encode((string) $word), 'F1', $this->cell));
+            }
+            foreach (explode(' ', (string) $head[$c]) as $word) {
+                $min = max($min, $this->width($this->encode($word), 'F2', $this->cell));
+            }
+            $spare[$c] = $w - $min - 2 * $this->pad - 0.1;
+            $need -= min(0, $spare[$c]);
+        }
+        $free = array_sum(array_filter($spare, fn ($s) => $s > 0));
+        if ($need <= 0 || $need > $free) {
+            return $cols;
+        }
+        return array_map(fn ($w, $s) => $s < 0 ? $w - $s : $w - $s * $need / $free, $cols, $spare);
+    }
+
     /** Neue Seite, damit ein Abschnitt für sich steht. */
     public function pageBreak(): void
     {
@@ -260,11 +361,20 @@ class ADOK_Pdf
     public function output(): string
     {
         $count = count($this->pages);
+        $contents = '';
+        foreach ($this->contents['heads'] ?? [] as $n => $head) {
+            $y = $this->contents['y'] + $n * 15;
+            $no = (string) (($this->outline[$n]['page'] ?? 0) + 1);
+            $contents .= $this->textOp(self::LEFT, $y, $this->fit($this->encode($head), 'F1', 10, 400), 'F1', 10, self::INK)
+                . $this->textOp(self::W - self::RIGHT - $this->width($no, 'F1', 10), $y, $no, 'F1', 10, self::INK);
+        }
         $obj = [];
         $kids = [];
         $page = fn (int $p) => 10 + 2 * $p;
         $outlineBase = 10 + 2 * $count;
         foreach ($this->pages as $p => $content) {
+            $content = $p < $count - 1 ? $this->pack($content, true) : $content;
+            $content .= $p === ($this->contents['page'] ?? -1) ? $contents : '';
             $foot = $this->fit($this->encode($this->footer), 'F1', 8, $this->innerWidth() - 90);
             $no = $this->encode($this->pageLabel . ' ' . ($p + 1) . ' / ' . $count);
             $content .= $this->textOp(self::LEFT, self::H - 30, $foot, 'F1', 8, self::MUTE)
@@ -274,7 +384,7 @@ class ADOK_Pdf
             $obj[$page($p) + 1] = $this->stream($content);
         }
         $n = count($this->outline);
-        $obj[1] = '<</Type/Catalog/Pages 2 0 R/Lang(de-DE)' . ($n ? '/Outlines 7 0 R' : '') . '>>';
+        $obj[1] = '<</Type/Catalog/Pages 2 0 R/Lang(' . ADOK_Text::t('en') . ')' . ($n ? '/Outlines 7 0 R' : '') . '>>';
         $obj[2] = '<</Type/Pages/Count ' . $count . '/Kids[' . implode(' ', $kids) . ']>>';
         $obj[3] = '<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>';
         $obj[4] = '<</Type/Font/Subtype/Type1/BaseFont/Helvetica-Bold/Encoding/WinAnsiEncoding>>';
@@ -317,8 +427,18 @@ class ADOK_Pdf
         return self::H - self::BOTTOM;
     }
 
+    /** Hunderte Seiten Klartext würden das Speicherlimit von Symcon belasten. */
+    private function pack(string $content, bool $undo = false): string
+    {
+        return function_exists('gzcompress') ? (string) ($undo ? gzuncompress($content) : gzcompress($content, 1)) : $content;
+    }
+
     private function newPage(): void
     {
+        if ($this->pages) {
+            $last = count($this->pages) - 1;
+            $this->pages[$last] = $this->pack($this->pages[$last]);
+        }
         $this->pages[] = '';
         $this->y = self::TOP;
     }
@@ -356,7 +476,8 @@ class ADOK_Pdf
         $lines = [];
         foreach (preg_split('/\r\n|\r|\n/', $text) ?: [''] as $para) {
             $line = '';
-            foreach (explode(' ', $this->encode($para)) as $word) {
+            // Einheit bleibt bei der Zahl: €, %, °C
+            foreach (preg_split('/ (?![\x80%\xB0])/', $this->encode($para)) ?: [] as $word) {
                 $try = $line === '' ? $word : $line . ' ' . $word;
                 if ($this->width($try, $font, $size) <= $max) {
                     $line = $try;
@@ -366,10 +487,13 @@ class ADOK_Pdf
                     $lines[] = $line;
                 }
                 while (strlen($word) > 1 && $this->width($word, $font, $size) > $max) {
-                    $cut = strlen($word) - 1;
-                    while ($cut > 1 && $this->width(substr($word, 0, $cut), $font, $size) > $max) {
-                        $cut--;
+                    $cut = 0;
+                    $sum = 0;
+                    $room = $max * 1000 / $size;
+                    while ($cut < strlen($word) - 1 && ($sum += $this->widths[$font][ord($word[$cut]) - 32]) <= $room) {
+                        $cut++;
                     }
+                    $cut = max(1, $cut);
                     $lines[] = substr($word, 0, $cut);
                     $word = substr($word, $cut);
                 }

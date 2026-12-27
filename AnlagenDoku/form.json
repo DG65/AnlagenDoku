@@ -147,7 +147,7 @@
                         { "caption": "Note", "name": "Note", "width": "220px", "add": "", "edit": { "type": "ValidationTextBox" } }
                     ]
                 },
-                { "type": "Label", "name": "ModuleCostsHint", "caption": "Appears in the technical manual. Please enter the price the author has quoted, for example “€49 per installation”. Empty fields stay visible as open." },
+                { "type": "Label", "name": "ModuleCostsHint", "caption": "Appears in all documents, also in the ones for the operator. Please enter the price the author has quoted, for example “€49 per installation”. Empty fields stay visible as open." },
                 { "type": "Label", "caption": "License and use come from a list supplied with the module. For known purchased licenses the list price appears in the document as long as no own price is entered." }
             ]
         },
@@ -176,9 +176,7 @@
         {
             "type": "ExpansionPanel", "name": "PanelOutput", "caption": "Output",
             "items": [
-                { "type": "Label", "caption": "The documents are stored as media objects below this instance." },
-                { "type": "CheckBox", "name": "CreatePdf", "caption": "Also create PDF files" },
-                { "type": "Label", "name": "CreatePdfHint", "caption": "Applies to the operator manual and the service record. If switched off, existing PDF files keep their old content." }
+                { "type": "Label", "caption": "All documents are created as PDF and stored as media objects below this instance." }
             ]
         }
     ],
@@ -196,8 +194,7 @@
                 { "type": "Button", "caption": "Create change report", "onClick": "ADOK_GenerateDiff($id); echo ADOK_GetLastMessage($id);" }
             ]
         },
-        { "type": "Label", "name": "HandoverHint", "caption": "At handover: save the handover state first, then create the service record. It lists the checksums of the frozen documents above the signatures. If a file is changed later, its checksum no longer matches the signed paper." },
-        { "type": "Label", "caption": "Technical manual and change report as PDF: open them in the browser and use “Print / save as PDF”." }
+        { "type": "Label", "name": "HandoverHint", "caption": "At handover: save the handover state first, then create the service record. It lists the checksums of the frozen documents above the signatures. If a file is changed later, its checksum no longer matches the signed paper." }
     ],
     "status": [
         { "code": 102, "icon": "active", "caption": "Ready" }

@@ -21,6 +21,9 @@ class ADOK_Renderer
     /** Bis zu so vielen Einträgen steht jeder Raum einzeln mit Erklärungen, darüber je Raum nur eine Zeile */
     private const MAX_DETAILED = 200;
 
+    /** So viele Zeichen eines Konfigurationswerts stehen höchstens im PDF */
+    private const MAX_VALUE = 600;
+
     /**
      * @param array $snapshot Snapshot aus ADOK_Collector
      * @param array $branding company, address, contact, logo (data-URI), plant, location, operator, notes
@@ -53,26 +56,35 @@ class ADOK_Renderer
 
     public function renderTechnik(bool $withVariables = true): string
     {
-        $s = $this->s;
+        return $this->page(ADOK_Text::t('Technical system documentation'), ADOK_Text::t('Technical manual'), $this->technikSections($withVariables), ADOK_Text::t('Confidential – for installers and qualified personnel'));
+    }
+
+    public function renderTechnikPdf(bool $withVariables = true, ?bool &$logoOk = null): string
+    {
+        return $this->pdf(ADOK_Text::t('Technical system documentation'), ADOK_Text::t('Technical manual'), $this->technikSections($withVariables), $logoOk, ADOK_Text::t('Confidential – for installers and qualified personnel'));
+    }
+
+    private function technikSections(bool $withVariables): array
+    {
         $sec = [];
-        $sec[] = [ADOK_Text::t('System'), $this->tSystem()];
-        $sec[] = [ADOK_Text::t('Findings'), $this->tFindings()];
-        $sec[] = [ADOK_Text::t('Interfaces and gateways'), $this->tGateways()];
-        $sec[] = [ADOK_Text::t('Devices'), $this->tInstances([3])];
-        $sec[] = [ADOK_Text::t('Parts list by manufacturer'), $this->tParts()];
-        $sec[] = [ADOK_Text::t('Further instances'), $this->tInstances([0, 4, 5, 6])];
+        $sec[] = [ADOK_Text::t('System'), fn () => $this->tSystem()];
+        $sec[] = [ADOK_Text::t('Findings'), fn () => $this->tFindings()];
+        $sec[] = [ADOK_Text::t('Interfaces and gateways'), fn () => $this->tGateways()];
+        $sec[] = [ADOK_Text::t('Devices'), fn () => $this->tInstances([3])];
+        $sec[] = [ADOK_Text::t('Parts list by manufacturer'), fn () => $this->tParts()];
+        $sec[] = [ADOK_Text::t('Further instances'), fn () => $this->tInstances([0, 4, 5, 6])];
         if ($withVariables) {
-            $sec[] = [ADOK_Text::t('Variables'), $this->tVariables()];
+            $sec[] = [ADOK_Text::t('Variables'), fn () => $this->tVariables()];
         }
-        $sec[] = [ADOK_Text::t('Events'), $this->tEvents()];
-        $sec[] = [ADOK_Text::t('Scripts'), $this->tScripts()];
-        $sec[] = [ADOK_Text::t('Dependencies'), $this->tDependencies()];
-        $sec[] = [ADOK_Text::t('Archive'), $this->tArchive()];
-        $sec[] = [ADOK_Text::t('Installed modules'), $this->tLibraries()];
-        $sec[] = [ADOK_Text::t('Licenses and costs of the modules'), $this->tLicenses()];
-        $sec[] = [ADOK_Text::t('Object tree'), $this->tTree()];
-        $sec[] = [ADOK_Text::t('Filter log'), $this->tFilterLog()];
-        return $this->page(ADOK_Text::t('Technical system documentation'), ADOK_Text::t('Technical manual'), $sec, ADOK_Text::t('Confidential – for installers and qualified personnel'));
+        $sec[] = [ADOK_Text::t('Events'), fn () => $this->tEvents()];
+        $sec[] = [ADOK_Text::t('Scripts'), fn () => $this->tScripts()];
+        $sec[] = [ADOK_Text::t('Dependencies'), fn () => $this->tDependencies()];
+        $sec[] = [ADOK_Text::t('Archive'), fn () => $this->tArchive()];
+        $sec[] = [ADOK_Text::t('Installed modules'), fn () => $this->tLibraries()];
+        $sec[] = [ADOK_Text::t('Licenses and costs of the modules'), fn () => $this->moduleBlocks(false)];
+        $sec[] = [ADOK_Text::t('Object tree'), fn () => $this->tTree($withVariables)];
+        $sec[] = [ADOK_Text::t('Filter log'), fn () => $this->tFilterLog()];
+        return $sec;
     }
 
     private function tSystem(): string
@@ -380,41 +392,49 @@ class ADOK_Renderer
         return $rows ? $this->table([ADOK_Text::t('Library'), ADOK_Text::t('Author'), ADOK_Text::t('Version'), ADOK_Text::t('Date'), ADOK_Text::t('URL'), ADOK_Text::t('Modules')], $rows) : '<p>' . ADOK_Text::t('No libraries determined.') . '</p>';
     }
 
-    private function tLicenses(): string
+    /**
+     * Module mit Hersteller, Lizenz, Nutzung und Preis, gleich in allen Berichten.
+     *
+     * @param bool $used nur Bibliotheken, von denen es eine Instanz gibt
+     */
+    private function moduleBlocks(bool $used = true): array
     {
-        $list = ADOK_Licenses::rows($this->s['libraries'], $this->layout['costs']);
+        $libraries = $used ? array_filter($this->s['libraries'], fn ($l) => array_sum(array_column($l['modules'], 'instances')) > 0) : $this->s['libraries'];
+        $list = ADOK_Licenses::rows($libraries, $this->layout['costs']);
         if (!$list) {
-            return '<p>' . ADOK_Text::t('No libraries determined.') . '</p>';
+            return [['t' => 'p', 'text' => ADOK_Text::t('No libraries determined.')]];
         }
-        $use = fn (string $u) => $this->h(ADOK_Text::t(ADOK_Licenses::USES[$u]));
         $rows = [];
         foreach ($list as $r) {
-            $price = $this->h($r['price']);
-            if ($price === '' && $r['listPrice'] !== '') {
-                $price = $this->h($r['listPrice']) . '<br><span class="sub">' . ADOK_Text::t('list price') . '</span>';
-            }
+            $price = $r['price'] !== '' || $r['listPrice'] === '' ? $r['price'] : $r['listPrice'] . "\n" . ADOK_Text::t('list price');
             $rows[] = [
-                '<b>' . $this->h($r['name']) . '</b> <span class="sub">' . $this->h($r['version']) . '</span>',
-                $this->h($r['author']) . ($r['mail'] !== '' ? '<br><span class="sub">' . $this->h($r['mail']) . '</span>' : ''),
-                $this->h($r['license'] ?: '–'),
-                $use($r['private']),
-                $use($r['use']),
-                $price . ($r['note'] !== '' ? ($price !== '' ? '<br>' : '') . '<span class="sub">' . $this->h($r['note']) . '</span>' : ''),
+                trim($r['name'] . ' ' . $r['version']),
+                $r['author'] . ($r['mail'] !== '' ? "\n" . $r['mail'] : ''),
+                $r['license'] ?: '–',
+                ADOK_Text::t(ADOK_Licenses::USES[$r['private']]),
+                ADOK_Text::t(ADOK_Licenses::USES[$r['use']]),
+                $price . ($r['note'] !== '' ? ($price !== '' ? "\n" : '') . $r['note'] : ''),
             ];
         }
         $n = array_count_values(array_column($list, 'use'));
         $date = date(ADOK_Text::t('Y-m-d'), (int) strtotime(ADOK_LicenseCatalog::DATE));
-        return '<p>' . ADOK_Text::t('Commercial use: %d free of charge, %d only with the consent of the author, %d subject to a charge, %d without a known license.',
-            ($n['core'] ?? 0) + ($n['free'] ?? 0) + ($n['terms'] ?? 0), $n['ask'] ?? 0, $n['paid'] ?? 0, ($n['none'] ?? 0) + ($n[''] ?? 0)) . '</p>'
-            . $this->table([ADOK_Text::t('Library'), ADOK_Text::t('Manufacturer'), ADOK_Text::t('License'), ADOK_Text::t('Private use'), ADOK_Text::t('Commercial use'), ADOK_Text::t('Price')], $rows)
-            . '<p class="sub">' . ADOK_Text::t('Licenses and list prices as of %s, read from the information of the authors and without guarantee. The license text of the author applies. “Not specified” does not mean free: please ask the author before commercial use. “Unknown” means that the module is not in the list supplied with this documentation. An empty price field is still open.', $date) . '</p>';
+        return [
+            ['t' => 'p', 'text' => ADOK_Text::t('Commercial use: %d free of charge, %d only with the consent of the author, %d subject to a charge, %d without a known license.',
+                ($n['core'] ?? 0) + ($n['free'] ?? 0) + ($n['terms'] ?? 0), $n['ask'] ?? 0, $n['paid'] ?? 0, ($n['none'] ?? 0) + ($n[''] ?? 0))
+                . ($used ? ' ' . ADOK_Text::t('Listed are the modules that are used in this system.') : '')],
+            ['t' => 'table', 'small' => true, 'w' => [20, 20, 18, 11, 17, 14], 'rows' => $rows,
+                'head' => [ADOK_Text::t('Library'), ADOK_Text::t('Manufacturer'), ADOK_Text::t('License'), ADOK_Text::t('Private use'), ADOK_Text::t('Commercial use'), ADOK_Text::t('Price')]],
+            ['t' => 'p', 'text' => ADOK_Text::t('Licenses and list prices as of %s, read from the information of the authors and without guarantee. The license text of the author applies. “Not specified” does not mean free: please ask the author before commercial use. “Unknown” means that the module is not in the list supplied with this documentation. An empty price field is still open.', $date)],
+        ];
     }
 
-    private function tTree(): string
+    /** @param bool $listed Variablen stehen schon im eigenen Kapitel und fehlen hier, außer es hängt etwas an ihnen */
+    private function tTree(bool $listed): string
     {
         $children = [];
+        $parents = array_flip(array_column($this->s['objects'], 'parent'));
         foreach ($this->s['objects'] as $id => $o) {
-            if ($id !== 0 && empty($o['outOfScope'])) {
+            if ($id !== 0 && empty($o['outOfScope']) && !($listed && $o['type'] === 2 && !isset($parents[$id]))) {
                 $children[$o['parent']][] = $id;
             }
         }
@@ -438,7 +458,7 @@ class ADOK_Renderer
             }
             return $h . '</ul>';
         };
-        return '<div class="tree">' . $render($start) . '</div>';
+        return ($listed ? '<p class="hint">' . ADOK_Text::t('Variables are listed in the chapter “Variables” and appear here only if other objects belong to them.') . '</p>' : '') . '<div class="tree">' . $render($start) . '</div>';
     }
 
     private function tFilterLog(): string
@@ -470,7 +490,12 @@ class ADOK_Renderer
         return $this->pdf(ADOK_Text::t('System documentation'), ADOK_Text::t('Operator manual'), $this->betreiberSections(), $logoOk);
     }
 
-    private function pdf(string $title, string $short, array $sections, ?bool &$logoOk): string
+    /**
+     * Abschnitte enthalten entweder Blöcke oder (Technik-Doku, Änderungsbericht) das eigene HTML. Als Funktion entsteht es
+     * erst, wenn das Kapitel an der Reihe ist: Symcon gibt oft nur 64 MB Speicher.
+     * Mit $classification entsteht ein Deckblatt mit Inhaltsverzeichnis und kleinerer Tabellenschrift.
+     */
+    private function pdf(string $title, string $short, array $sections, ?bool &$logoOk, string $classification = ''): string
     {
         $b = $this->b;
         $created = $this->d($this->s['meta']['created']);
@@ -483,10 +508,22 @@ class ADOK_Renderer
         $logo = preg_match('#^data:image/\w+;base64,#', $b['logo'], $m) ? (string) base64_decode(substr($b['logo'], strlen($m[0]))) : '';
         $logoOk = $pdf->brand($logo, $b['company'], trim($b['address'] . "\n" . $b['contact']));
         $pdf->title($title);
+        if ($classification !== '') {
+            $pdf->paragraph($classification, 'F2', 9, ADOK_Pdf::ERR);
+        }
         $meta = [[ADOK_Text::t('System name'), $b['plant']], [ADOK_Text::t('Location'), $b['location']], [ADOK_Text::t('Operator'), $b['operator']], [ADOK_Text::t('Created on'), $created]];
         $pdf->keyValues(array_values(array_filter($meta, fn ($r) => trim((string) $r[1]) !== '')));
+        if ($classification !== '') {
+            $pdf->compact();
+            $pdf->contents(ADOK_Text::t('Contents'), array_map(fn ($n) => ($n + 1) . '  ' . $sections[$n][0], array_keys($sections)));
+            $pdf->pageBreak();
+        }
         foreach ($sections as $n => $section) {
             [$head, $blocks] = $section;
+            if (!is_array($blocks)) {
+                $blocks = is_string($blocks) ? $blocks : $blocks();
+                $blocks = is_array($blocks) ? $blocks : $this->blocks($blocks);
+            }
             if (!empty($section[2])) {
                 $pdf->pageBreak();
             }
@@ -495,25 +532,159 @@ class ADOK_Renderer
             foreach ($blocks as $x) {
                 $last = count($groups) - 1;
                 $groups[$last][] = $x;
-                if (in_array($x['t'], ['kv', 'table'], true)) {
+                if (in_array($x['t'], ['kv', 'table', 'tree'], true)) {
                     $groups[] = [];
                 }
             }
             foreach (array_filter($groups) as $group) {
-                $pdf->keep(function () use ($pdf, $group): void {
+                $draw = function () use ($pdf, $group): void {
                     foreach ($group as $x) {
                         switch ($x['t']) {
                             case 'section': $pdf->heading($x['text']); break;
                             case 'p': $pdf->paragraph($x['text']); break;
                             case 'h': $pdf->heading($x['text'], 3); break;
                             case 'kv': $pdf->keyValues($x['rows']); break;
-                            case 'table': $pdf->table($x['head'], $x['rows'], $x['w']); break;
+                            case 'table': $pdf->table($x['head'], $x['rows'], $x['w'], !empty($x['small'])); break;
+                            case 'pairs': $pdf->pairs($x['rows']); break;
+                            case 'tree':
+                                foreach ($x['rows'] as [$depth, $type, $text]) {
+                                    $pdf->treeLine($depth, $type, $text);
+                                }
+                                break;
                         }
                     }
-                });
+                };
+                // Lange Tabellen passen ohnehin nicht auf eine Seite
+                if (count(end($group)['rows'] ?? []) > 60) {
+                    $draw();
+                } else {
+                    $pdf->keep($draw);
+                }
             }
         }
         return $pdf->output();
+    }
+
+    /** Eigenes HTML (table, h3, p, div class="cfgh" und "tree") in Blöcke für das PDF zerlegen. */
+    private function blocks(string $html): array
+    {
+        $text = fn (string $h) => trim(html_entity_decode(strip_tags((string) preg_replace('~<br ?/?>\n?~', "\n", $h)), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        $cell = function (string $h) use ($text) {
+            $sub = '';
+            $pos = strrpos($h, '<br><span class="sub">');
+            if ($pos !== false && substr_count($h, '<br>') === 1 && substr($h, -7) === '</span>') {
+                $sub = $text(substr($h, $pos));
+                $h = substr($h, 0, $pos);
+            }
+            $err = strpos($h, 'class="lvl err"') !== false;
+            return $sub !== '' || $err ? ['text' => $text($h), 'sub' => $sub, 'err' => $err] : $text($h);
+        };
+        $out = [];
+        $at = 0;
+        // Ohne regulären Ausdruck über das Ganze: einzelne Tabellen sind über 1 MB groß
+        while (preg_match('~<(table|h3|p|div)( class="[^"]*")?>~', $html, $m, PREG_OFFSET_CAPTURE, $at)) {
+            $tag = $m[1][0];
+            $class = $m[2][0] ?? '';
+            $start = $m[0][1] + strlen($m[0][0]);
+            if ($class === ' class="cfg"') {
+                $at = $start; // nur Rahmen
+                continue;
+            }
+            $end = $class === ' class="tree"' ? strrpos($html, '</div>') : strpos($html, '</' . $tag . '>', $start);
+            $body = substr($html, $start, $end - $start);
+            $at = $end;
+            if ($tag === 'table') {
+                $rows = explode('<tr>', $body);
+                if (strpos($class, 'kv') !== false) {
+                    $rows = array_map(fn ($r) => array_map($text, explode('</th><td>', $r)), array_slice($rows, 1));
+                    if (strpos($class, 'small') === false) {
+                        $out[] = ['t' => 'kv', 'rows' => $rows];
+                        continue;
+                    }
+                    // Konfiguration: kurze Werte zu dritt nebeneinander, lange darunter
+                    $short = array_filter($rows, fn ($r) => mb_strlen($r[1]) <= 24);
+                    $out[] = ['t' => 'pairs', 'rows' => array_values($short)];
+                    $out[] = ['t' => 'kv', 'rows' => array_map([$this, 'shorten'], array_values(array_diff_key($rows, $short)))];
+                    continue;
+                }
+                $split = fn (string $r, string $c) => array_slice(explode('<' . $c . '>', str_replace('</' . $c . '>', '', substr($r, 0, (int) strrpos($r, '</' . $c . '>')))), 1);
+                $head = array_map($text, $split($rows[1], 'th'));
+                $rows = array_map(fn ($r) => array_map($cell, $split($r, 'td')), array_slice($rows, 2));
+                $rows = $this->grouped($rows);
+                $out[] = ['t' => 'table', 'head' => $head, 'w' => $this->columns($head, $rows), 'rows' => $rows];
+            } elseif ($class === ' class="tree"') {
+                $rows = [];
+                $depth = -1;
+                foreach (preg_split('~(<ul>|</ul>|<li>)~', $body, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY) ?: [] as $part) {
+                    if ($part === '<ul>') {
+                        $depth++;
+                    } elseif ($part === '</ul>') {
+                        $depth--;
+                    } elseif (strncmp($part, '<span class="ot', 15) === 0) {
+                        [$type, $name] = explode('</span>', $part, 2);
+                        $rows[] = [$depth, $text($type), $text($name)];
+                    }
+                }
+                $out[] = ['t' => 'tree', 'rows' => $rows];
+            } else {
+                $out[] = ['t' => $tag === 'p' ? 'p' : 'h', 'text' => $text($body)];
+            }
+        }
+        return $out;
+    }
+
+    /** Listen und Aufbauten aus Modulen sind bis zu 70.000 Zeichen lang und gedruckt nicht lesbar. */
+    private function shorten(array $row): array
+    {
+        $n = mb_strlen($row[1]);
+        return $n > self::MAX_VALUE ? [$row[0], mb_substr($row[1], 0, self::MAX_VALUE) . ' … ' . ADOK_Text::t('(shortened, %d characters in total)', $n)] : $row;
+    }
+
+    /** Steht derselbe Ort bei mehreren Zeilen nacheinander, erscheint er einmal als Zwischenzeile. */
+    private function grouped(array $rows): array
+    {
+        $place = fn ($r) => is_array($r[0]) ? $r[0]['sub'] : '';
+        $runs = 0;
+        $last = '';
+        foreach ($rows as $r) {
+            $runs += $place($r) !== $last ? 1 : 0;
+            $last = $place($r);
+        }
+        if ($runs === 0 || $runs > count($rows) * 0.7) {
+            return $rows;
+        }
+        $out = [];
+        $last = '';
+        foreach ($rows as $r) {
+            if ($place($r) !== $last) {
+                $last = $place($r);
+                $out[] = ['group' => $last !== '' ? $last : '–'];
+            }
+            if (is_array($r[0])) {
+                $r[0]['sub'] = '';
+            }
+            $out[] = $r;
+        }
+        return $out;
+    }
+
+    /** Spaltenanteile nach der Textlänge, die neun von zehn Zellen einhalten, mindestens so breit wie das längste Wort im Kopf. */
+    private function columns(array $head, array $rows): array
+    {
+        $longest = fn (string $s, string $split) => max(array_map('mb_strlen', preg_split($split, $s) ?: ['']));
+        $w = [];
+        foreach ($head as $c => $h) {
+            $len = [0];
+            foreach ($rows as $r) {
+                if (!isset($r['group'])) {
+                    $v = $r[$c] ?? '';
+                    $len[] = min(45, $longest(is_array($v) ? $v['text'] . "\n" . $v['sub'] : $v, '/\n/'));
+                }
+            }
+            sort($len);
+            $w[] = max($longest($h, '/\s/') + 3, $len[(int) floor((count($len) - 1) * 0.9)] * 1.1 + 2); // Ausreißer dürfen umbrechen
+        }
+        return $w;
     }
 
     private function blockHtml(array $x): string
@@ -606,6 +777,7 @@ class ADOK_Renderer
         if ($this->layout['terms']) {
             $sec[] = [ADOK_Text::t('Licenses and terms'), $this->termBlocks()];
         }
+        $sec[] = [ADOK_Text::t('Modules used'), $this->moduleBlocks()];
         return $sec;
     }
 
@@ -675,6 +847,7 @@ class ADOK_Renderer
         if ($this->layout['terms']) {
             $sec[] = [ADOK_Text::t('Licenses and terms'), $this->termBlocks()];
         }
+        $sec[] = [ADOK_Text::t('Modules used'), $this->moduleBlocks()];
         $sums = [];
         if ($this->layout['frozen']) {
             $sums = [
@@ -1120,6 +1293,16 @@ class ADOK_Renderer
     /** @param array $diff Ergebnis aus ADOK_Differ::diff() */
     public function renderDiff(array $diff): string
     {
+        return $this->page(ADOK_Text::t('Change report'), ADOK_Text::t('Changes since handover'), $this->diffSections($diff), ADOK_Text::t('Confidential – for installers and qualified personnel'));
+    }
+
+    public function renderDiffPdf(array $diff, ?bool &$logoOk = null): string
+    {
+        return $this->pdf(ADOK_Text::t('Change report'), ADOK_Text::t('Changes since handover'), $this->diffSections($diff), $logoOk, ADOK_Text::t('Confidential – for installers and qualified personnel'));
+    }
+
+    private function diffSections(array $diff): array
+    {
         $sum = '<table class="kv"><tr><th>' . ADOK_Text::t('Handover state') . '</th><td>' . $this->h($this->dt($diff['oldCreated'])) . '</td></tr>'
             . '<tr><th>' . ADOK_Text::t('Current state') . '</th><td>' . $this->h($this->dt($diff['newCreated'])) . '</td></tr>'
             . '<tr><th>' . ADOK_Text::t('New') . '</th><td>' . count($diff['added']) . '</td></tr>'
@@ -1155,106 +1338,28 @@ class ADOK_Renderer
             [ADOK_Text::t('Removed objects'), $diff['removed'] ? $this->table([ADOK_Text::t('Object'), ADOK_Text::t('Type'), ADOK_Text::t('Place')], $objRows($diff['removed'])) : '<p>' . ADOK_Text::t('None.') . '</p>'],
             [ADOK_Text::t('Modules'), $libRows ? $this->table([ADOK_Text::t('Library'), ADOK_Text::t('Handover state'), ADOK_Text::t('Current')], $libRows) : '<p>' . ADOK_Text::t('No changes.') . '</p>'],
         ];
+        $sec[] = [ADOK_Text::t('Modules used'), $this->moduleBlocks()];
         $sec[] = [ADOK_Text::t('Note'), '<p class="hint">' . ADOK_Text::t('Changed credentials cannot be detected because they are not stored. Script changes are detected by a checksum, the content is not compared.') . '</p>'];
-        return $this->page(ADOK_Text::t('Change report'), ADOK_Text::t('Changes since handover'), $sec, ADOK_Text::t('Confidential – for installers and qualified personnel'));
+        return $sec;
     }
 
     // --------------------------------------------------------------- Helfer
 
+    /** Inhalt vor dem Satz, zum Prüfen: Ausgegeben werden nur die PDFs. */
     private function page(string $title, string $short, array $sections, string $classification): string
     {
         $b = $this->b;
-        $created = $this->d($this->s['meta']['created']);
-        $toc = '';
-        $body = '';
+        $h = '<h1>' . $this->h($title) . '</h1>';
+        foreach ([$b['plant'], $b['location'], $b['operator'], $b['company'], $b['address'], $b['contact'], $classification, $short, $this->d($this->s['meta']['created'])] as $text) {
+            $h .= trim($text) !== '' ? '<p>' . nl2br($this->h($text)) . '</p>' : '';
+        }
+        $h .= '<main>';
         foreach ($sections as $n => $section) {
-            [$head, $html] = $section;
-            $no = $n + 1;
-            $toc .= '<li><a href="#s' . $no . '">' . $this->h($head) . '</a></li>';
-            $body .= '<section id="s' . $no . '"' . (!empty($section[2]) ? ' class="own"' : '') . '><h2>' . $no . '&nbsp; ' . $this->h($head) . '</h2>' . $html . '</section>';
+            $body = $section[1] instanceof Closure ? $section[1]() : $section[1];
+            $body = is_array($body) ? implode('', array_map(fn ($b) => $this->blockHtml($b), $body)) : $body;
+            $h .= '<section id="s' . ($n + 1) . '"><h2>' . ($n + 1) . '&nbsp; ' . $this->h($section[0]) . '</h2>' . $body . '</section>';
         }
-        $meta = [];
-        foreach ([ADOK_Text::t('System name') => $b['plant'], ADOK_Text::t('Location') => $b['location'], ADOK_Text::t('Operator') => $b['operator'], ADOK_Text::t('Created on') => $created] as $k => $v) {
-            if (trim((string) $v) !== '') {
-                $meta[] = '<tr><th>' . $this->h($k) . '</th><td>' . nl2br($this->h((string) $v)) . '</td></tr>';
-            }
-        }
-        $logo = $b['logo'] !== '' && strncmp($b['logo'], 'data:image/', 11) === 0 ? '<img class="logo" alt="" src="' . $this->h($b['logo']) . '">' : '';
-        $company = trim($b['company']) !== '' ? '<div class="company"><b>' . $this->h($b['company']) . '</b><br>' . nl2br($this->h(trim($b['address'] . "\n" . $b['contact']))) . '</div>' : '';
-        $footer = trim(($b['plant'] !== '' ? $b['plant'] . ' · ' : '') . $short . ' · ' . $created);
-
-        return '<!DOCTYPE html><html lang="' . ADOK_Text::t('en') . '"><head><meta charset="utf-8">'
-            . '<meta name="viewport" content="width=device-width, initial-scale=1">'
-            . '<meta name="robots" content="noindex">'
-            . '<title>' . $this->h($title . ($b['plant'] !== '' ? ' – ' . $b['plant'] : '')) . '</title>'
-            . '<style>' . $this->css($footer) . '</style></head><body>'
-            . '<div class="toolbar"><button onclick="window.print()">' . ADOK_Text::t('Print / save as PDF') . '</button></div>'
-            . '<header class="cover"><div class="brand">' . $logo . $company . '</div>'
-            . '<h1>' . $this->h($title) . '</h1>'
-            . ($classification !== '' ? '<p class="class">' . $this->h($classification) . '</p>' : '')
-            . '<table class="kv">' . implode('', $meta) . '</table>'
-            . '<nav><h2 class="toch">' . ADOK_Text::t('Contents') . '</h2><ol>' . $toc . '</ol></nav></header>'
-            . '<main>' . $body . '</main>'
-            . '</body></html>';
-    }
-
-    private function css(string $footer): string
-    {
-        // CSS-Zeichenkette: nur unkritische Zeichen, damit weder die Zeichenkette noch <style> verlassen werden kann
-        $footerCss = (string) preg_replace('/[^\p{L}\p{N} .,·:\-–\/()]/u', '', $footer);
-        $page = (string) preg_replace('/[^\p{L} ]/u', '', ADOK_Text::t('Page'));
-        return <<<CSS
-:root{--ink:#1c2430;--mute:#5d6875;--line:#d5dae0;--soft:#f3f5f7;--accent:#0b5c8a;--err:#b3261e;--note:#8a5a00}
-*{box-sizing:border-box}
-html{font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:#fff}
-body{margin:0 auto;padding:24px;max-width:1100px}
-h1{font-size:28px;margin:32px 0 8px}
-h2{font-size:18px;margin:32px 0 10px;padding-bottom:4px;border-bottom:2px solid var(--accent)}
-h3{font-size:15px;margin:20px 0 6px}
-p{margin:6px 0}
-a{color:var(--accent);text-decoration:none}
-.toolbar{text-align:right}
-.toolbar button{font:inherit;padding:6px 12px;border:1px solid var(--line);background:var(--soft);border-radius:4px;cursor:pointer}
-.brand{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;min-height:60px}
-.logo{max-height:80px;max-width:260px}
-.company{text-align:right;color:var(--mute);font-size:13px;margin-left:auto}
-.company b{color:var(--ink)}
-.class{color:var(--err);font-weight:600;font-size:12px;letter-spacing:.04em;text-transform:uppercase}
-nav ol{columns:2;padding-left:20px}
-.toch{border:0;margin-bottom:4px}
-table{border-collapse:collapse;width:100%;margin:8px 0 14px;font-size:12.5px}
-th,td{border:1px solid var(--line);padding:4px 7px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
-thead th{background:var(--soft);font-weight:600;overflow-wrap:normal}
-table.kv{width:auto;min-width:50%}
-table.kv th{background:var(--soft);font-weight:600;white-space:nowrap;width:1%}
-table.small{font-size:11.5px;min-width:0;width:100%}
-.id{color:var(--mute);font-family:ui-monospace,Consolas,monospace;font-size:.92em;white-space:nowrap}
-.sub{color:var(--mute);font-size:.9em}
-.lvl{font-weight:600}.err{color:var(--err)}.note{color:var(--note)}
-.mask{color:var(--mute);font-style:italic}
-.hint{color:var(--mute);font-size:12.5px}
-.cfg{margin:6px 0 12px;break-inside:avoid}
-.cfgh{font-weight:600;font-size:12.5px;margin-bottom:2px}
-.cfg table{margin:0}
-.tree ul{list-style:none;margin:0;padding-left:18px;border-left:1px solid var(--line)}
-.tree>ul{border:0;padding-left:0}
-.tree li{margin:2px 0;font-size:12.5px}
-.ot{display:inline-block;min-width:70px;color:var(--mute);font-size:11px}
-@page{size:A4;margin:16mm 14mm 18mm;@bottom-left{content:"$footerCss";font:8pt system-ui,Arial,sans-serif;color:#5d6875}@bottom-right{content:"$page " counter(page) " / " counter(pages);font:8pt system-ui,Arial,sans-serif;color:#5d6875}}
-@media print{
-html{font-size:10pt}
-body{padding:0;max-width:none}
-.toolbar{display:none}
-.cover,.own{break-after:page}
-.own{break-before:page}
-h2{break-after:avoid}h3{break-after:avoid}
-thead{display:table-header-group}
-tr{break-inside:avoid}
-table{font-size:8.5pt}
-table.small{font-size:8pt}
-a{color:inherit}
-}
-CSS;
+        return $h . '</main>';
     }
 
     private function table(array $head, array $rows): string

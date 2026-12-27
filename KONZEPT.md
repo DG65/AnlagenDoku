@@ -141,6 +141,8 @@ Grenzen wie bei `UC_FindReferences`: Textsuche in Skripten kann Fehltreffer lief
 | C: externes Programm (wkhtmltopdf, Chromium headless) | Installation auf dem Host, auf SymBox nicht möglich | hoch | gering | verworfen |
 | D: eigener PDF-Schreiber | keine | niedrig ohne großen Aufwand (Umbruch, Tabellen, Fonts) | hoch | nur für die Betreiber-Doku, siehe unten |
 
+**Entscheidung vom 27.12.2026: Alle Dokumente entstehen nur noch als PDF, mit Variante D.** Die beiden folgenden Absätze beschreiben den Stand davor. Für die Technik-Doku zerlegt der Renderer sein eigenes HTML in Blöcke (`blocks()`), HTML wird nicht mehr ausgegeben.
+
 Entscheidung vom 24.12.2026: Die Betreiber-Doku gibt es zusätzlich als fertiges PDF, die Technik-Doku bleibt HTML. Umgesetzt ist das mit **Variante D** (`libs/Pdf.php`): Die Betreiber-Doku besteht nur aus Überschriften, Absätzen und einfachen Tabellen, dafür reicht ein kleiner eigener Schreiber ohne Bibliothek und ohne Lizenzfragen. HTML und PDF entstehen aus demselben Inhalt (`betreiberSections()`). Grenzen: Schrift Helvetica, nicht eingebettet; Zeichenvorrat Windows-1252, andere Schriftzeichen erscheinen als „?“, Emojis entfallen; PNG- und GIF-Logos brauchen die PHP-Erweiterung GD, JPEG nicht. Abschaltbar in der Instanz.
 
 Für Technik-Doku und Änderungsbericht gilt weiter **Variante A**. Eine eigenständige HTML-Datei je Lesart (CSS und Logo eingebettet, kein Nachladen), mit `@page`-Regeln für A4, wiederholten Tabellenköpfen und Seitenzahlen. Ein Klick im Browser macht daraus das PDF. Das Report-Modul von Symcon erzeugt PDFs im Modul; ob dort TCPDF mitgeliefert wird, habe ich nicht am Quellcode geprüft.
@@ -150,7 +152,7 @@ Für Technik-Doku und Änderungsbericht gilt weiter **Variante A**. Eine eigenst
 - Medienobjekte (Typ Dokument) unter der Instanz: `Technik-Doku`, `Betreiber-Doku`, `Betreiber-Doku (PDF)`, `Änderungsbericht`, `Übergabestand` (JSON), dazu die beim Festschreiben eingefrorenen Fassungen (`TechnikDokuFest`, `BetreiberDokuFest`, `BetreiberPdfFest`). Ihre SHA-256-Prüfsummen stehen im Attribut `Frozen` und im Leistungsnachweis über den Unterschriften. Keine digitale Signatur im Modul: Der geheime Schlüssel läge auf der Anlage des Betreibers. Damit im Symcon-Backup enthalten und aus Konsole/Visualisierung ladbar.
 - Keine Dateien außerhalb der Instanz: Der Store erlaubt Zugriff auf lokale Dateien nur mit Genehmigung.
 
-**Am echten System prüfen:** ob Medien vom Typ Dokument mit Endung `.html`/`.json` so angelegt werden können wie im Code (`IPS_CreateMedia(5)`, `IPS_SetMediaFile`, `IPS_SetMediaContent`).
+**Am echten System prüfen:** ob Medien vom Typ Dokument mit Endung `.pdf`/`.json` so angelegt werden können wie im Code (`IPS_CreateMedia(5)`, `IPS_SetMediaFile`, `IPS_SetMediaContent`).
 
 ## 6. Geheimnis-Filter (Muss-Kriterium)
 
@@ -200,7 +202,7 @@ library.json
 AnlagenDoku/        module.json, module.php, form.json
 libs/               SecretFilter.php  Collector.php  ZWave.php  Analyzer.php  Renderer.php  Pdf.php  Differ.php
 tests/              IPS-Stubs, synthetische Anlage, Testlauf
-.tools/             build_sample.php (erzeugt docs/beispiel/*.html)
+.tools/             build_sample.php (erzeugt docs/beispiel/*.pdf)
 ```
 
 Nur `Collector.php` und `module.php` rufen Symcon-Funktionen auf. Filter, Auswertung, Rendering und Vergleich sind reines PHP und laufen ohne Symcon – deshalb Entwicklung mit synthetischen Daten möglich.

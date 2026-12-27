@@ -1,5 +1,11 @@
 # Änderungen
 
+## Unveröffentlicht
+
+- Alle Dokumente entstehen als PDF, auch Technik-Doku und Änderungsbericht. HTML-Dateien gibt es nicht mehr: Vorhandene werden beim nächsten Lauf durch das PDF ersetzt, eingefrorene erst mit dem nächsten Übergabestand. Der Schalter für die PDF-Ausgabe entfällt.
+- Technik-Doku und Änderungsbericht mit Deckblatt und Inhaltsverzeichnis. Kurze Einstellungen stehen nebeneinander, Werte über 600 Zeichen sind gekürzt, Variablen stehen nicht mehr doppelt im Objektbaum.
+- Die Tabelle der Module mit Hersteller, Lizenz, Nutzung und Preis steht jetzt in allen vier Dokumenten.
+
 ## 0.3.1 (27.12.2026)
 
 - „Dokumente prüfen“ zeigt die Prüfsummen vollständig und in denselben Blöcken wie der Leistungsnachweis. Bisher waren sie im Meldungsfenster rechts abgeschnitten.

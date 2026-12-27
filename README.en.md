@@ -14,10 +14,10 @@ Creates handover documentation of the Symcon installation at the push of a butto
 
 - **Technical manual**: complete, with object IDs, connection chains, filtered configuration, parts list by manufacturer, dependencies, archive, module versions, and licenses and costs of the modules. For installers and professionals.
 - **Operator manual**: easy to understand, sorted by rooms, with explanations, switching times, low batteries and help in case of faults. Without IDs and configuration, to be handed to the residents.
-- **Service record**: compares the ordered scope with what is found in the system, with a survey per room and a page for the signatures. Without prices.
+- **Service record**: compares the ordered scope with what is found in the system, with a survey per room and a page for the signatures. Without prices for the services.
 - **Change report**: compares the saved handover state with the current state.
 
-The documents are self-contained HTML files. The operator manual and the service record are also created as PDF (can be switched off), the others can be saved from the browser via “Print / save as PDF”. Form and documents appear in the language of the Symcon console, German or English.
+All four documents are created as PDF. Each contains a table of the modules used with manufacturer, license, private and commercial use and price. The technical manual of a large system has several hundred pages, a table of contents and bookmarks help to find your way. Configuration values longer than 600 characters are shortened and marked as such. Form and documents appear in the language of the Symcon console, German or English.
 
 Status: v0.3.1, see [CHANGELOG.md](CHANGELOG.md) (German).
 
@@ -77,7 +77,7 @@ A new handover state overwrites the old one including its documents. This is not
 
 ## Licenses and costs of the modules
 
-The technical manual lists all installed modules with manufacturer, e-mail address, license, private and commercial use and price. Before commercial use you can see which authors you need to ask. Enter the price you were quoted in the form under “Licenses and costs of the modules”. Without an entry the field stays empty; for known purchased licenses it shows the list price. The operator manual and the service record do not contain this table.
+Every document lists the modules used with manufacturer, e-mail address, license, private and commercial use and price. Before commercial use you can see which authors you need to ask. Enter the price you were quoted in the form under “Licenses and costs of the modules”. Without an entry the field stays empty; for known purchased licenses it shows the list price. Price and note therefore also appear in the documents for the operator. Installed modules without an instance are only listed in the technical manual.
 
 License, use and e-mail address come from a list supplied with the module; its date is shown below the table. It was read from the public information of the authors and comes without guarantee, the license text of the author applies. “Not specified” does not mean free.
 

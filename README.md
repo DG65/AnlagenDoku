@@ -14,10 +14,10 @@ Erzeugt auf Knopfdruck eine Übergabedokumentation der Symcon-Installation:
 
 - **Technik-Doku**: vollständig, mit Objekt-IDs, Verbindungsketten, gefilterter Konfiguration, Stückliste nach Hersteller, Abhängigkeiten, Archiv, Modulversionen sowie Lizenzen und Kosten der Module. Für Installateure und Fachleute.
 - **Betreiber-Doku**: verständlich, nach Räumen geordnet, mit Erklärungen, Schaltzeiten, schwachen Batterien und Hilfe bei Störungen. Ohne IDs und ohne Konfiguration, zum Übergeben an die Bewohner.
-- **Leistungsnachweis**: stellt den bestellten Umfang dem gegenüber, was in der Anlage gefunden wird, mit Aufmaß je Raum und einer Seite für die Unterschriften. Ohne Preise.
+- **Leistungsnachweis**: stellt den bestellten Umfang dem gegenüber, was in der Anlage gefunden wird, mit Aufmaß je Raum und einer Seite für die Unterschriften. Ohne Preise für die Leistungen.
 - **Änderungsbericht**: vergleicht den festgeschriebenen Übergabestand mit dem aktuellen Stand.
 
-Die Dokumente sind eigenständige HTML-Dateien. Betreiber-Doku und Leistungsnachweis entstehen zusätzlich als PDF (abschaltbar), die übrigen lassen sich im Browser über „Drucken / als PDF speichern“ ausgeben. Formular und Dokumente erscheinen in der Sprache der Symcon-Konsole, Deutsch oder Englisch.
+Alle vier Dokumente entstehen als PDF. Jedes enthält eine Tabelle der verwendeten Module mit Hersteller, Lizenz, privater und gewerblicher Nutzung und Preis. Die Technik-Doku einer großen Anlage hat mehrere Hundert Seiten, ein Inhaltsverzeichnis und Lesezeichen helfen beim Finden. Konfigurationswerte über 600 Zeichen sind darin gekürzt und so gekennzeichnet. Formular und Dokumente erscheinen in der Sprache der Symcon-Konsole, Deutsch oder Englisch.
 
 Stand: v0.3.1, siehe [CHANGELOG.md](CHANGELOG.md). Hintergrund und offene Fragen: [KONZEPT.md](KONZEPT.md).
 
@@ -77,7 +77,7 @@ Ein neuer Übergabestand überschreibt den alten samt seinen Dokumenten. Eine di
 
 ## Lizenzen und Kosten der Module
 
-Die Technik-Doku listet alle installierten Module mit Hersteller, E-Mail-Adresse, Lizenz, privater und gewerblicher Nutzung und Preis. So siehst du vor einem gewerblichen Einsatz, bei welchem Autor du anfragen musst. Den genannten Preis trägst du im Formular unter „Lizenzen und Kosten der Module“ ein. Ohne Eintrag bleibt das Feld leer, bei bekannten Kauflizenzen steht dort der Listenpreis. Betreiber-Doku und Leistungsnachweis enthalten diese Tabelle nicht.
+Jedes Dokument listet die verwendeten Module mit Hersteller, E-Mail-Adresse, Lizenz, privater und gewerblicher Nutzung und Preis. So siehst du vor einem gewerblichen Einsatz, bei welchem Autor du anfragen musst. Den genannten Preis trägst du im Formular unter „Lizenzen und Kosten der Module“ ein. Ohne Eintrag bleibt das Feld leer, bei bekannten Kauflizenzen steht dort der Listenpreis. Preis und Hinweis erscheinen damit auch in den Dokumenten für den Betreiber. Installierte Module ohne Instanz stehen nur in der Technik-Doku.
 
 Lizenz, Nutzung und E-Mail-Adresse stammen aus einer mitgelieferten Liste, deren Stand unter der Tabelle steht. Sie wurde aus den öffentlichen Angaben der Autoren gelesen und ist ohne Gewähr, es gilt der Lizenztext des Autors. „Nicht angegeben“ heißt nicht kostenfrei.
 

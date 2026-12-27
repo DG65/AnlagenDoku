@@ -58,7 +58,6 @@ class AnlagenDoku extends IPSModule
         $this->RegisterPropertyBoolean('ShowUsernames', false);
         $this->RegisterPropertyBoolean('ShowPublicAddresses', false);
         $this->RegisterPropertyString('ExtraSecretKeywords', '');
-        $this->RegisterPropertyBoolean('CreatePdf', true);
         $this->RegisterPropertyInteger('RoomsRootID', 1);
         $this->RegisterPropertyString('KeyDevices', '[]');
         $this->RegisterPropertyString('Parts', '[]');
@@ -201,19 +200,19 @@ class AnlagenDoku extends IPSModule
         $rooms = $this->rooms($snapshot);
         $renderer = $this->manuals($snapshot, $rooms);
 
-        $this->store('TechnikDoku', ADOK_Text::t('Technical manual'), 'html', $renderer->renderTechnik($this->ReadPropertyBoolean('IncludeVariables')));
-        $this->store('BetreiberDoku', ADOK_Text::t('Operator manual'), 'html', $renderer->renderBetreiber());
-
-        $hint = '';
-        if ($this->ReadPropertyBoolean('CreatePdf')) {
-            try {
-                $pdf = $renderer->renderBetreiberPdf($logoOk);
-            } catch (Throwable $e) {
-                return $this->report(false, ADOK_Text::t('The HTML documents have been created, but the PDF of the operator manual failed: %s', $e->getMessage()));
-            }
-            $this->store('BetreiberPdf', ADOK_Text::t('Operator manual (PDF)'), 'pdf', $pdf);
-            $hint = $logoOk ? '' : ' ' . ADOK_Text::t('The logo could not be included in the PDF, please provide it as JPEG.');
+        try {
+            $files = [
+                'TechnikPdf'   => [ADOK_Text::t('Technical manual (PDF)'), $renderer->renderTechnikPdf($this->ReadPropertyBoolean('IncludeVariables'), $logoOk)],
+                'BetreiberPdf' => [ADOK_Text::t('Operator manual (PDF)'), $renderer->renderBetreiberPdf()],
+            ];
+        } catch (Throwable $e) {
+            return $this->report(false, ADOK_Text::t('The documentation could not be created: %s', $e->getMessage()));
         }
+        foreach ($files as $ident => [$name, $pdf]) {
+            $this->store($ident, $name, 'pdf', $pdf);
+        }
+        $this->discard(['TechnikDoku', 'BetreiberDoku']);
+        $hint = $this->logoHint($logoOk);
 
         if ($rooms === null) {
             $hint .= ' ' . ADOK_Text::t('No rooms found, the operator manual follows the object tree. The category with the rooms can be selected under “Operator manual”.');
@@ -237,9 +236,9 @@ class AnlagenDoku extends IPSModule
         return $skipped > 0 ? ' ' . ADOK_Text::t('⚠️ Incomplete: the configuration of %d instances is missing because the system was busy. Please create the documentation again later.', $skipped) : '';
     }
 
-    private function serviceRecord(): bool
+    /** Alles für den Leistungsnachweis: Renderer, Aufmaß, Abgleich, Auftrag, Räume, eingefrorene Dokumente */
+    private function record(array $snapshot): array
     {
-        $snapshot = $this->collect();
         $rooms = $this->rooms($snapshot);
         $survey = ADOK_Survey::measure($snapshot, $rooms ?? ADOK_Rooms::fromCategory($snapshot, (int) $snapshot['meta']['root']), $this->keyDevices(), $this->skippedViews());
         [$orders, $extras] = $this->orders();
@@ -247,19 +246,22 @@ class AnlagenDoku extends IPSModule
         $reference = trim((string) $this->ReadPropertyString('OrderRef'));
         $frozen = $this->frozen();
 
-        $renderer = new ADOK_Renderer($snapshot, $this->branding(), ['rooms' => $rooms, 'terms' => $this->terms($snapshot), 'frozen' => $frozen['intact'] ? $frozen : []]);
-        $this->store('Leistungsnachweis', ADOK_Text::t('Service record'), 'html', $renderer->renderService($survey, $compare, $reference));
-        $this->WriteAttributeString('LastSurvey', $this->encode(['time' => time(), 'counts' => $survey['counts']]));
-        $hint = '';
-        if ($this->ReadPropertyBoolean('CreatePdf')) {
-            try {
-                $pdf = $renderer->renderServicePdf($survey, $compare, $reference, $logoOk);
-            } catch (Throwable $e) {
-                return $this->report(false, ADOK_Text::t('The service record has been created as HTML, but the PDF failed: %s', $e->getMessage()));
-            }
-            $this->store('LeistungsnachweisPdf', ADOK_Text::t('Service record (PDF)'), 'pdf', $pdf);
-            $hint = $logoOk ? '' : ' ' . ADOK_Text::t('The logo could not be included in the PDF, please provide it as JPEG.');
+        $renderer = new ADOK_Renderer($snapshot, $this->branding(), ['rooms' => $rooms, 'costs' => $this->moduleCosts(), 'terms' => $this->terms($snapshot), 'frozen' => $frozen['intact'] ? $frozen : []]);
+        return [$renderer, $survey, $compare, $reference, $rooms, $frozen];
+    }
+
+    private function serviceRecord(): bool
+    {
+        [$renderer, $survey, $compare, $reference, $rooms, $frozen] = $this->record($this->collect());
+        try {
+            $pdf = $renderer->renderServicePdf($survey, $compare, $reference, $logoOk);
+        } catch (Throwable $e) {
+            return $this->report(false, ADOK_Text::t('The service record could not be created: %s', $e->getMessage()));
         }
+        $this->store('LeistungsnachweisPdf', ADOK_Text::t('Service record (PDF)'), 'pdf', $pdf);
+        $this->discard(['Leistungsnachweis']);
+        $this->WriteAttributeString('LastSurvey', $this->encode(['time' => time(), 'counts' => $survey['counts']]));
+        $hint = $this->logoHint($logoOk);
         if ($rooms === null) {
             $hint .= ' ' . ADOK_Text::t('No rooms found, the survey follows the object tree. The category with the rooms can be selected under “Operator manual”.');
         }
@@ -411,16 +413,13 @@ class AnlagenDoku extends IPSModule
     {
         $snapshot = $this->collect();
         $renderer = $this->manuals($snapshot, $this->rooms($snapshot));
-        $files = [
-            'TechnikDokuFest'   => [ADOK_Text::t('Technical manual (handover state)'), 'html', $renderer->renderTechnik($this->ReadPropertyBoolean('IncludeVariables'))],
-            'BetreiberDokuFest' => [ADOK_Text::t('Operator manual (handover state)'), 'html', $renderer->renderBetreiber()],
-        ];
-        if ($this->ReadPropertyBoolean('CreatePdf')) {
-            try {
-                $files['BetreiberPdfFest'] = [ADOK_Text::t('Operator manual (handover state)'), 'pdf', $renderer->renderBetreiberPdf()];
-            } catch (Throwable $e) {
-                return $this->report(false, ADOK_Text::t('The handover state was not saved, because the PDF of the operator manual failed: %s', $e->getMessage()));
-            }
+        try {
+            $files = [
+                'TechnikPdfFest'   => [ADOK_Text::t('Technical manual (handover state)'), 'pdf', $renderer->renderTechnikPdf($this->ReadPropertyBoolean('IncludeVariables'))],
+                'BetreiberPdfFest' => [ADOK_Text::t('Operator manual (handover state)'), 'pdf', $renderer->renderBetreiberPdf()],
+            ];
+        } catch (Throwable $e) {
+            return $this->report(false, ADOK_Text::t('The handover state was not saved, because its documents could not be created: %s', $e->getMessage()));
         }
         $files['Baseline'] = [ADOK_Text::t('Handover state'), 'json', $this->encode($snapshot)];
 
@@ -431,10 +430,7 @@ class AnlagenDoku extends IPSModule
             $this->store($ident, $name, $ext, $content);
             $sums[] = ['ident' => $ident, 'name' => $name, 'hash' => hash('sha256', $content)];
         }
-        $old = @IPS_GetObjectIDByIdent('BetreiberPdfFest', $this->InstanceID);
-        if (!isset($files['BetreiberPdfFest']) && $old !== false && IPS_MediaExists($old)) {
-            IPS_DeleteMedia($old, true); // gehört zum ersetzten Übergabestand
-        }
+        $this->discard(['TechnikDokuFest', 'BetreiberDokuFest']); // gehörten zum ersetzten Übergabestand
         $this->WriteAttributeString('Frozen', $this->encode(['time' => $snapshot['meta']['created'], 'files' => $sums]));
         $this->WriteAttributeString('BaselineSchema', (string) ADOK_Collector::SCHEMA);
         return $this->report(true, ADOK_Text::t('Handover state of %s saved, %d documents frozen. Please create the service record now, it then contains their checksums.', date(ADOK_Text::t('Y-m-d H:i'), $snapshot['meta']['created']), count($files)) . $this->busyHint($snapshot));
@@ -475,9 +471,15 @@ class AnlagenDoku extends IPSModule
         $new = json_decode($this->encode($this->collect()), true);
         $diff = ADOK_Differ::diff($old, $new);
 
-        $renderer = new ADOK_Renderer($new, $this->branding());
-        $this->store('Aenderungsbericht', ADOK_Text::t('Change report'), 'html', $renderer->renderDiff($diff));
-        return $this->report(true, ADOK_Text::t('Change report created: %d new, %d removed, %d changed.', count($diff['added']), count($diff['removed']), count($diff['changed'])));
+        $renderer = new ADOK_Renderer($new, $this->branding(), ['costs' => $this->moduleCosts()]);
+        try {
+            $pdf = $renderer->renderDiffPdf($diff, $logoOk);
+        } catch (Throwable $e) {
+            return $this->report(false, ADOK_Text::t('The change report could not be created: %s', $e->getMessage()));
+        }
+        $this->store('AenderungsberichtPdf', ADOK_Text::t('Change report (PDF)'), 'pdf', $pdf);
+        $this->discard(['Aenderungsbericht']);
+        return $this->report(true, ADOK_Text::t('Change report created: %d new, %d removed, %d changed.', count($diff['added']), count($diff['removed']), count($diff['changed'])) . $this->logoHint($logoOk));
     }
 
     /** Meldung des letzten Laufs, für die Schaltflächen im Formular. */
@@ -656,6 +658,22 @@ class AnlagenDoku extends IPSModule
     private function encode(array $data): string
     {
         return (string) json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION | JSON_PARTIAL_OUTPUT_ON_ERROR);
+    }
+
+    private function logoHint(bool $ok): string
+    {
+        return $ok ? '' : ' ' . ADOK_Text::t('The logo could not be included in the PDF, please provide it as JPEG.');
+    }
+
+    /** Eigene HTML-Dateien früherer Fassungen entfernen, sie würden auf altem Stand stehen bleiben. */
+    private function discard(array $idents): void
+    {
+        foreach ($idents as $ident) {
+            $mid = @IPS_GetObjectIDByIdent($ident, $this->InstanceID);
+            if ($mid !== false && IPS_MediaExists($mid)) {
+                IPS_DeleteMedia($mid, true);
+            }
+        }
     }
 
     /** Legt den Inhalt als Medienobjekt unter der Instanz ab. */

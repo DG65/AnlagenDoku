@@ -296,7 +296,19 @@ $quiet(fn () => $m->GenerateServiceRecord(), true, 'Leistungsnachweis', 'Generat
 check(strpos($m->GetLastMessage(), 'enthält keine Prüfsummen, weil noch keine') !== false, 'Leistungsnachweis: Hinweis ohne eingefrorene Dokumente');
 $quiet(fn () => $m->SaveBaseline(), true, 'Übergabestand vom', 'SaveBaseline()');
 
-$doc = function (string $ident): string {
+// Ausgegeben werden nur PDFs. Für die Inhaltsprüfungen liefert $doc bei diesen drei Namen denselben Inhalt vor dem Satz.
+$private = fn (string $name, ...$args) => (new ReflectionMethod('AnlagenDoku', $name))->invoke($GLOBALS['m'], ...$args);
+$doc = function (string $ident) use ($private): string {
+    if (in_array($ident, ['TechnikDoku', 'BetreiberDoku', 'Leistungsnachweis'], true)) {
+        check(@IPS_GetObjectIDByIdent($ident, 23900) === false, 'keine HTML-Datei ' . $ident);
+        $s = $private('collect');
+        if ($ident === 'Leistungsnachweis') {
+            [$r, $survey, $compare, $reference] = $private('record', $s);
+            return $r->renderService($survey, $compare, $reference);
+        }
+        $r = $private('manuals', $s, $private('rooms', $s));
+        return $ident === 'BetreiberDoku' ? $r->renderBetreiber() : $r->renderTechnik($private('ReadPropertyBoolean', 'IncludeVariables'));
+    }
     $id = IPS_GetObjectIDByIdent($ident, 23900);
     return (string) base64_decode(IPS_GetMediaContent($id));
 };
@@ -311,17 +323,19 @@ $pdfText = function (string $pdf): string {
     preg_match_all('/stream\r?\n(.*?)\r?\nendstream/s', $pdf, $all);
     return implode("\n", array_map(fn ($s) => (string) (@gzuncompress($s) ?: $s), $all[1]));
 };
-$frozenIdents = ['TechnikDokuFest', 'BetreiberDokuFest', 'BetreiberPdfFest', 'Baseline'];
+// Text eines PDFs ohne Leerraum, damit umbrochene Zellen auffindbar bleiben
+$bare = fn (string $s) => (string) preg_replace('/\s+/u', '', $s);
+$frozenIdents = ['TechnikPdfFest', 'BetreiberPdfFest', 'Baseline'];
 foreach ($frozenIdents as $ident) {
-    noCanary($doc($ident), 'Eingefroren: ' . $ident);
+    noCanary($doc($ident) . $pdfText($doc($ident)), 'Eingefroren: ' . $ident);
 }
-check(strpos($m->GetLastMessage(), '4 Dokumente eingefroren') !== false, 'Einfrieren: Meldung nennt die Zahl');
+check(strpos($m->GetLastMessage(), '3 Dokumente eingefroren') !== false, 'Einfrieren: Meldung nennt die Zahl');
 $quiet(fn () => $m->CheckDocuments(), true, 'Alle eingefrorenen Dokumente vom', 'CheckDocuments() unverändert');
-check(strpos($m->GetLastMessage(), ADOK_Renderer::checksum($sum('TechnikDokuFest'))) !== false && max(array_map('strlen', preg_grep('/^[0-9a-f ]+$/', explode("\n", $m->GetLastMessage())))) === 35 && substr_count($m->GetLastMessage(), ': unverändert') === 4, 'Prüfen: Prüfsummen in der Meldung');
+check(strpos($m->GetLastMessage(), ADOK_Renderer::checksum($sum('TechnikPdfFest'))) !== false && max(array_map('strlen', preg_grep('/^[0-9a-f ]+$/', explode("\n", $m->GetLastMessage())))) === 35 && substr_count($m->GetLastMessage(), ': unverändert') === 3, 'Prüfen: Prüfsummen in der Meldung');
 $before = array_map($sum, $frozenIdents);
 $m->setProps(['PlantName' => 'Später umbenannt']);
 $quiet(fn () => $m->Generate(), true, 'Doku erzeugt', 'Generate() nach dem Einfrieren');
-check(strpos($doc('TechnikDoku'), 'Später umbenannt') !== false && array_map($sum, $frozenIdents) === $before, 'Einfrieren: neuer Lauf lässt die Fassung unberührt');
+check(strpos($pdfText($doc('TechnikPdf')), 'ter umbenannt') !== false && array_map($sum, $frozenIdents) === $before, 'Einfrieren: neuer Lauf lässt die Fassung unberührt');
 $quiet(fn () => $m->GenerateServiceRecord(), true, 'Leistungsnachweis', 'GenerateServiceRecord() mit Prüfsummen');
 $record = $doc('Leistungsnachweis');
 foreach ($frozenIdents as $n => $ident) {
@@ -330,22 +344,30 @@ foreach ($frozenIdents as $n => $ident) {
 }
 check(strpos($record, 'Prüfsumme (SHA-256)') < strrpos($record, 'Unterschrift') && strpos($m->GetLastMessage(), 'keine Prüfsummen') === false, 'Leistungsnachweis: Prüfsummen über den Unterschriften');
 check(strpos($doc('BetreiberDoku') . $doc('TechnikDoku'), 'Prüfsumme (SHA-256)') === false, 'Prüfsummen nur im Leistungsnachweis');
-$fid = IPS_GetObjectIDByIdent('TechnikDokuFest', 23900);
+$fid = IPS_GetObjectIDByIdent('TechnikPdfFest', 23900);
 $keep = IPS_GetMediaContent($fid);
 IPS_SetMediaContent($fid, base64_encode(base64_decode($keep) . ' '));
 $quiet(fn () => $m->CheckDocuments(), false, 'Nicht alle eingefrorenen Dokumente', 'CheckDocuments() nach einer Änderung');
-check(strpos($m->GetLastMessage(), '❌ Technik-Doku (Übergabestand), HTML: verändert') !== false && strpos($m->GetLastMessage(), "Prüfsumme jetzt:\n" . ADOK_Renderer::checksum($sum('TechnikDokuFest'))) !== false && substr_count($m->GetLastMessage(), ': unverändert') === 3, 'Prüfen: ein Leerzeichen genügt');
+check(strpos($m->GetLastMessage(), '❌ Technik-Doku (Übergabestand), PDF: verändert') !== false && strpos($m->GetLastMessage(), "Prüfsumme jetzt:\n" . ADOK_Renderer::checksum($sum('TechnikPdfFest'))) !== false && substr_count($m->GetLastMessage(), ': unverändert') === 2, 'Prüfen: ein Leerzeichen genügt');
 $quiet(fn () => $m->GenerateServiceRecord(), true, 'Leistungsnachweis', 'GenerateServiceRecord() mit veränderter Datei');
 check(strpos($doc('Leistungsnachweis'), 'Prüfsumme (SHA-256)') === false && strpos($m->GetLastMessage(), 'verändert wurden oder fehlen') !== false, 'Leistungsnachweis: keine Prüfsummen bei veränderter Datei');
 IPS_SetMediaContent($fid, $keep);
 $quiet(fn () => $m->CheckDocuments(), true, 'Alle eingefrorenen', 'CheckDocuments() nach dem Zurückspielen');
 IPS_DeleteMedia($fid, true);
 $quiet(fn () => $m->CheckDocuments(), false, 'Nicht alle', 'CheckDocuments() nach dem Löschen');
-check(strpos($m->GetLastMessage(), '❌ Technik-Doku (Übergabestand), HTML: fehlt') !== false, 'Prüfen: gelöschte Datei');
-$m->setProps(['CreatePdf' => false]);
-$quiet(fn () => $m->SaveBaseline(), true, 'Übergabestand vom', 'SaveBaseline() ohne PDF');
-check(@IPS_GetObjectIDByIdent('BetreiberPdfFest', 23900) === false && strpos($m->GetLastMessage(), '3 Dokumente') !== false, 'Einfrieren: altes PDF gehört nicht zum neuen Stand');
-$m->setProps(['CreatePdf' => true, 'PlantName' => 'PV-Anlage Musterhof <Test & "Zitat">']);
+check(strpos($m->GetLastMessage(), '❌ Technik-Doku (Übergabestand), PDF: fehlt') !== false, 'Prüfen: gelöschte Datei');
+// HTML-Dateien aus früheren Fassungen: weg, sobald ihr Nachfolger da ist, eingefrorene erst mit dem nächsten Übergabestand
+foreach (['TechnikDoku', 'BetreiberDoku', 'Leistungsnachweis', 'Aenderungsbericht', 'TechnikDokuFest', 'BetreiberDokuFest'] as $ident) {
+    $private('store', $ident, 'alt', 'html', 'alt');
+}
+$old = fn () => array_values(array_filter(['TechnikDoku', 'BetreiberDoku', 'Leistungsnachweis', 'Aenderungsbericht', 'TechnikDokuFest', 'BetreiberDokuFest'], fn ($i) => @IPS_GetObjectIDByIdent($i, 23900) !== false));
+$m->Generate();
+$m->GenerateServiceRecord();
+$m->GenerateDiff();
+check($old() === ['TechnikDokuFest', 'BetreiberDokuFest'], 'Alte HTML-Dateien ersetzt, eingefrorene bleiben: ' . implode(', ', $old()));
+$quiet(fn () => $m->SaveBaseline(), true, 'Übergabestand vom', 'SaveBaseline() ersetzt alte Fassung');
+check($old() === [], 'Eingefrorene HTML-Dateien mit dem neuen Übergabestand ersetzt');
+$m->setProps(['PlantName' => 'PV-Anlage Musterhof <Test & "Zitat">']);
 $m->SaveBaseline();
 $m->Generate();
 $technik = $doc('TechnikDoku');
@@ -367,7 +389,6 @@ check(strpos($technik, 'Leistung abfragen') !== false && strpos($technik, 'Alle 
 check(in_array(50200, json_decode($baseline, true)['scripts'][40200]['refs'], true), 'Skript-Textsuche: Fehltreffer wie dokumentiert');
 check(strpos($technik, 'TechnikDoku') === false && strpos($baseline, '"Technik-Doku"') === false, 'eigene Ausgabedateien nicht dokumentiert');
 check(strpos($technik, '&lt;Test &amp; &quot;Zitat&quot;&gt;') !== false && strpos($technik, '<Test &') === false, 'HTML-Escaping');
-check(substr_count($technik, '<style>') === 1 && substr_count($technik, '</style>') === 1, 'kein Ausbruch aus <style>');
 
 check(!preg_match('/#\d{5}/', $betreiber), 'Betreiber: keine IDs');
 check(strpos($betreiber, '192.168.') === false, 'Betreiber: keine IP-Adressen');
@@ -465,11 +486,45 @@ if (function_exists('imagecreatetruecolor')) {
     }
 }
 check((new ADOK_Pdf('T', 'F', 0))->brand(str_repeat('kein Bild ', 5), '', '') === false, 'PDF: unlesbares Logo wird gemeldet');
-$m->setProps(['CreatePdf' => false]);
-$GLOBALS['FX']['mediaContent'][IPS_GetObjectIDByIdent('BetreiberPdf', 23900)] = 'alt';
-$quiet(fn () => $m->Generate(), true, 'Doku erzeugt', 'Generate() ohne PDF');
-check($GLOBALS['FX']['mediaContent'][IPS_GetObjectIDByIdent('BetreiberPdf', 23900)] === 'alt', 'PDF abschaltbar');
-$m->setProps(['CreatePdf' => true]);
+
+// ---- Technik-Doku als PDF: derselbe Text wie vor dem Satz
+$tp = $doc('TechnikPdf');
+$tt = $pdfText($tp);
+check($pdfValid($tp), 'Technik-PDF: Aufbau gültig');
+noCanary($tp . $tt, 'Technik-PDF');
+$flat = $bare($tt);
+$cells = 0;
+$lost = [];
+$win = new ReflectionMethod('ADOK_Pdf', 'encode');
+$enc = fn (string $s) => $bare(mb_convert_encoding($win->invoke(new ADOK_Pdf('', '', 0), $s), 'UTF-8', 'Windows-1252'));
+preg_match_all('~<(td|th|h3|p|li)[^>]*>(.*?)(?=</?(?:td|th|h3|p|li|ul)\b)~s', substr($doc('TechnikDoku'), (int) strpos($doc('TechnikDoku'), '<main>')), $all);
+foreach ($all[2] as $piece) {
+    foreach (preg_split('~<br ?/?>~', $piece) ?: [] as $part) {
+        $part = html_entity_decode(strip_tags($part), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        if (mb_strlen($part) > 600 || $enc($part) === '') {
+            continue;
+        }
+        $cells++;
+        if (strpos($flat, $enc($part)) === false) {
+            $lost[$part] = true;
+        }
+    }
+}
+check($cells > 500 && !$lost, "Technik-PDF: vollständig ($cells Texte), es fehlt: " . implode(' | ', array_slice(array_keys($lost), 0, 5)));
+check(preg_match('/Inhalt\n.*Geräte\n\d+\n/s', $tt) === 1 && strpos($tt, 'Vertraulich') !== false, 'Technik-PDF: Deckblatt mit Inhaltsverzeichnis');
+$blocks = (new ReflectionMethod('ADOK_Renderer', 'blocks'))->invoke(new ADOK_Renderer(json_decode($baseline, true)), '<table class="kv small"><tr><th>Kurz</th><td>ja</td></tr><tr><th>Lang</th><td>' . str_repeat('ä', 700) . '</td></tr></table>'
+    . '<table><thead><tr><th>Name / Ort</th><th>B</th></tr></thead><tbody>' . str_repeat('<tr><td>x &lt;b&gt; <span class="id">#1</span><br><span class="sub">Keller</span></td><td><span class="lvl err">aus</span></td></tr>', 3) . '</tbody></table>');
+$p = new ADOK_Pdf('T', 'F', 0);
+$p->compact();
+$p->table(['Name', 'Datum', 'Adresse'], array_fill(0, 3, [str_repeat('Name ', 9), '31.07.2026', 'https://example.org/' . str_repeat('x', 60)]), [40, 5, 55]);
+$p->table(['Wort', 'Preis'], [['x', 'IPSView Professional 119,90 €']], [30, 5]);
+$lines = explode("\n", $pdfText($p->output()));
+check(count(array_keys($lines, '31.07.2026', true)) === 3, 'PDF: Datum wird in schmaler Spalte nicht getrennt');
+check(!in_array('€', $lines, true) && in_array('119,90 €', $lines, true), 'PDF: € bleibt beim Betrag');
+$cell2 = (new ReflectionMethod('ADOK_Renderer', 'blocks'))->invoke(new ADOK_Renderer(json_decode($baseline, true)), '<table><thead><tr><th>A</th></tr></thead><tbody><tr><td>' . nl2br("Autor\nMail") . '</td></tr></tbody></table>')[0]['rows'][0][0];
+check($cell2 === "Autor\nMail", 'Technik-PDF: Umbruch in einer Zelle ohne Leerzeile');
+check($blocks[0]['t'] === 'pairs' && $blocks[0]['rows'] === [['Kurz', 'ja']] && mb_strlen($blocks[1]['rows'][0][1]) < 660 && strpos($blocks[1]['rows'][0][1], '(gekürzt, insgesamt 700 Zeichen)') !== false, 'Technik-PDF: kurze Werte nebeneinander, lange gekürzt');
+check(count($blocks[2]['rows']) === 4 && $blocks[2]['rows'][0] === ['group' => 'Keller'] && $blocks[2]['rows'][1][0]['text'] === 'x <b> #1' && $blocks[2]['rows'][1][1]['err'], 'Technik-PDF: gleicher Ort einmal als Zwischenzeile');
 
 // ---- Stückliste
 $rs = json_decode($baseline, true);
@@ -975,10 +1030,11 @@ $fx['variables'][30999] = ['VariableType' => 0, 'VariableProfile' => '', 'Variab
 unset($fx);
 
 $quiet(fn () => $m->GenerateDiff(), true, 'Änderungsbericht erzeugt', 'GenerateDiff()');
-$diffHtml = $doc('Aenderungsbericht');
-noCanary($diffHtml, 'Änderungsbericht');
+$diffText = $pdfText($doc('AenderungsberichtPdf'));
+noCanary($doc('AenderungsberichtPdf') . $diffText, 'Änderungsbericht');
+check($pdfValid($doc('AenderungsberichtPdf')), 'Änderungsbericht: Aufbau gültig');
 foreach (['Netzzähler neu', 'Konfiguration „Poller“', '5000', '2000', 'Neue Variable', 'Alter Zähler', 'Zeilen (geändert)', 'Beispiel EMS', 'Fehler (201)'] as $needle) {
-    check(strpos($diffHtml, $needle) !== false, "Änderungsbericht enthält „{$needle}“");
+    check(strpos($bare($diffText), $bare($needle)) !== false, "Änderungsbericht enthält „{$needle}“");
 }
 $new = json_decode(json_encode((new ADOK_Collector(new ADOK_SecretFilter()))->collect(0, '', [23900]), JSON_PRESERVE_ZERO_FRACTION), true);
 $same = ADOK_Differ::diff($new, $new);
@@ -1005,7 +1061,7 @@ $m->Generate();
 $m->GenerateDiff();
 ob_end_clean();
 check(strpos($t4, 'api.example.org') !== false && strpos($doc('TechnikDoku'), 'api.example.org') === false && strpos($doc('TechnikDoku'), '*** öffentliche Adresse ***') !== false && strpos($doc('TechnikDoku'), '192.168.10.20') !== false, 'Schalter: öffentliche Adressen');
-check(strpos($doc('Aenderungsbericht'), 'example.org') === false && strpos($m->GetLastMessage(), '0 geändert') !== false, 'Änderungsbericht: alte öffentliche Adressen bleiben verborgen: ' . $m->GetLastMessage());
+check(strpos($pdfText($doc('AenderungsberichtPdf')), 'example.org') === false && strpos($m->GetLastMessage(), '0 geändert') !== false, 'Änderungsbericht: alte öffentliche Adressen bleiben verborgen: ' . $m->GetLastMessage());
 noCanary($t4, 'Technik-Doku mit öffentlichen Adressen');
 
 // ---- Teilbaum
@@ -1182,7 +1238,7 @@ $m->Generate();
 ob_end_clean();
 check(strpos($m->GetLastMessage(), '✅ Documentation created') === 0, 'Englisch: Meldung');
 $html = $doc('BetreiberDoku');
-check(strpos($html, 'lang="en"') !== false && strpos($html, 'Your system at a glance') !== false && strpos($html, 'Ihre Anlage') === false, 'Englisch: Betreiber-Doku');
+check(strpos($doc('BetreiberPdf'), '/Lang(en)') !== false && strpos($html, 'Your system at a glance') !== false && strpos($html, 'Ihre Anlage') === false, 'Englisch: Betreiber-Doku');
 noCanary($html . $doc('TechnikDoku'), 'Englische Dokumente');
 
 // ---- Leistungsnachweis
@@ -1398,10 +1454,10 @@ $chapter = function (array $costs) use ($ls): string {
     return $from === false ? '' : substr($h, $from, strpos($h, '</section>', $from) - $from);
 };
 $h = $chapter([]);
-check(strpos($h, '0 kostenfrei, 1 nur mit Zustimmung des Autors, 1 kostenpflichtig, 1 ohne bekannte Lizenz') !== false && strpos($h, 'info@brownson.at') !== false && strpos($h, 'Listenpreis</span>') !== false && strpos($h, '<td></td></tr>') !== false, 'Lizenztabelle: Summen, E-Mail, Listenpreis, leeres Preisfeld');
+check(strpos($h, '0 kostenfrei, 1 nur mit Zustimmung des Autors, 1 kostenpflichtig, 1 ohne bekannte Lizenz') !== false && strpos($h, 'info@brownson.at') !== false && strpos($h, 'Listenpreis</td>') !== false && strpos($h, '<td></td></tr>') !== false, 'Lizenztabelle: Summen, E-Mail, Listenpreis, leeres Preisfeld');
 check(strpos($h, 'Bib &lt;i&gt;') !== false && strpos($h, '27.12.2026') !== false, 'Lizenztabelle: maskiert, mit Stand');
 $h = $chapter($saved);
-check(strpos($h, '100 € &lt;b&gt;<br><span class="sub">bestellt') !== false && strpos($h, 'Listenpreis</span>') === false, 'Lizenztabelle: eigener Preis geht vor');
+check(strpos($h, "100 € &lt;b&gt;<br />\nbestellt") !== false && strpos($h, 'Listenpreis</td>') === false, 'Lizenztabelle: eigener Preis geht vor');
 $url = $GLOBALS['FX']['libraries']['{LIB-EMS}']['URL'];
 $GLOBALS['FX']['libraries']['{LIB-EMS}']['URL'] = 'https://nutzer:CANARY-lib-pass@github.com/demel42/IPSymconSwitchtimeDetermination.git?key=CANARY-lib-key#x';
 $seen = (new ADOK_Collector(new ADOK_SecretFilter()))->collect(0, '')['libraries']['{LIB-EMS}'];
@@ -1414,7 +1470,18 @@ $costs = array_column($panel($form('de'), 'PanelModules')['items'][0]['values'],
 check($costs['{LIB-EMS}']['Price'] === '4711 €' && $costs['{LIB-EMS}']['Note'] === 'Angebot', 'Formular: Preis bleibt erhalten');
 $quiet(fn () => $m->Generate(), true, 'Doku erzeugt', 'Generate() mit Modulpreisen');
 $quiet(fn () => $m->GenerateServiceRecord(), true, 'Leistungsnachweis', 'GenerateServiceRecord() mit Modulpreisen');
-check(strpos($doc('TechnikDoku'), '4711 €') !== false && strpos($doc('BetreiberDoku') . $doc('Leistungsnachweis'), '4711') === false, 'Modulpreise nur in der Technik-Doku');
+$m->SaveBaseline();
+$quiet(fn () => $m->GenerateDiff(), true, 'Änderungsbericht', 'GenerateDiff() mit Modulpreisen');
+foreach (['TechnikPdf', 'BetreiberPdf', 'LeistungsnachweisPdf', 'AenderungsberichtPdf'] as $ident) {
+    $tx = $pdfText($doc($ident));
+    check($pdfValid($doc($ident)) && strpos($tx, '4711 €') !== false && strpos($tx, 'Gewerbliche') !== false && strpos($bare($tx), 'BeispielEMS') !== false, $ident . ': Module mit Lizenz und Preis');
+}
+$idle = json_decode($baseline, true);
+foreach ($idle['libraries']['{LIB-EMS}']['modules'] as &$mod) {
+    $mod['instances'] = 0;
+}
+unset($mod);
+check(strpos((new ADOK_Renderer($idle))->renderBetreiber(), 'Beispiel EMS') === false && strpos((new ADOK_Renderer($idle))->renderTechnik(), 'Beispiel EMS') !== false, 'Module ohne Instanz nur in der Technik-Doku');
 $m = new AnlagenDoku(23900);
 $m->Create();
 $m->language = 'de';
