@@ -20,6 +20,11 @@ trait ADOK_FormPanels
             '• The operator manual describes the installation room by room and also contains weak batteries, a maintenance plan and expiring licenses.',
             '• The service record compares what was ordered with what is found in the installation, without prices.',
         ],
+        '0.3.0' => [
+            '• “Save handover state” now also freezes the technical manual and the operator manual. The service record lists their checksums above the signatures, “Check documents” shows later changes.',
+            '• The technical manual lists license, manufacturer with e-mail address, private and commercial use and price of all installed modules. Prices are entered in the form.',
+            '• The web addresses of the module authors are readable again in the technical manual.',
+        ],
     ];
 
     protected function registerPanels(): void

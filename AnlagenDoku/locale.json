@@ -735,7 +735,10 @@
             "Handover state of %s saved, %d documents frozen. Please create the service record now, it then contains their checksums.": "Übergabestand vom %s festgeschrieben, %d Dokumente eingefroren. Jetzt bitte den Leistungsnachweis erzeugen, er enthält dann ihre Prüfsummen.",
             "Document handed over": "Übergebenes Dokument",
             "Checksum (SHA-256)": "Prüfsumme (SHA-256)",
-            "State of %s. If a file is changed later, its checksum no longer matches. Spaces do not count.": "Stand vom %s. Wird eine Datei später geändert, passt ihre Prüfsumme nicht mehr. Leerzeichen zählen nicht mit."
+            "State of %s. If a file is changed later, its checksum no longer matches. Spaces do not count.": "Stand vom %s. Wird eine Datei später geändert, passt ihre Prüfsumme nicht mehr. Leerzeichen zählen nicht mit.",
+            "• “Save handover state” now also freezes the technical manual and the operator manual. The service record lists their checksums above the signatures, “Check documents” shows later changes.": "• „Übergabestand festschreiben“ friert jetzt auch Technik-Doku und Betreiber-Doku ein. Der Leistungsnachweis nennt ihre Prüfsummen über den Unterschriften, „Dokumente prüfen“ zeigt spätere Änderungen.",
+            "• The technical manual lists license, manufacturer with e-mail address, private and commercial use and price of all installed modules. Prices are entered in the form.": "• Die Technik-Doku nennt zu allen installierten Modulen Lizenz, Hersteller mit E-Mail-Adresse, private und gewerbliche Nutzung und Preis. Preise trägst du im Formular ein.",
+            "• The web addresses of the module authors are readable again in the technical manual.": "• Die Webadressen der Modulautoren sind in der Technik-Doku wieder lesbar."
         }
     }
 }
