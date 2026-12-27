@@ -1127,7 +1127,7 @@ check($panel(json_decode($mf->GetConfigurationForm(), true), 'ForumHintPanel') =
 
 $m->AckPurposeIntro();
 check($panels($form())[0] === 'NewsPanel' && in_array(['PurposeIntroPanel', 'visible', false], $m->formUpdates, true), 'Formular: „Wozu“ bleibt nach „Verstanden“ weg');
-check(strpos((string) json_encode($form('de'), JSON_UNESCAPED_UNICODE), 'Neu bis Version 0.3.0') !== false, 'Formular: Neuigkeiten nennen die Version');
+check(strpos((string) json_encode($form('de'), JSON_UNESCAPED_UNICODE), 'Neu bis Version 0.4.0') !== false, 'Formular: Neuigkeiten nennen die Version');
 $m->AckNews();
 check($panels($form())[0] === 'DocPanel' && in_array(['NewsPanel', 'visible', false], $m->formUpdates, true), 'Formular: Neuigkeiten bleiben nach „Verstanden“ weg');
 $m->ShowNews();

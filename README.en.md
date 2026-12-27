@@ -1,7 +1,7 @@
 # DG65-Toolkit Anlagendoku (system documentation)
 
 [![Symcon](https://img.shields.io/badge/Symcon-PHPModul-blue.svg)](https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/)
-[![Modul Version](https://img.shields.io/badge/Modul%20Version-0.3.1-blue.svg)](https://github.com/DG65/AnlagenDoku)
+[![Modul Version](https://img.shields.io/badge/Modul%20Version-0.4.0-blue.svg)](https://github.com/DG65/AnlagenDoku)
 [![Symcon Version](https://img.shields.io/badge/Symcon%20Version-7.0%2B-blue.svg)](https://www.symcon.de/de/service/dokumentation/installation/)
 [![License](https://img.shields.io/badge/License-PolyForm%20Noncommercial%201.0.0-green.svg)](LICENSE)
 [![PayPal](https://img.shields.io/badge/PayPal-Donate-00457C.svg)](https://paypal.me/DietmarGureth)
@@ -19,7 +19,7 @@ Creates handover documentation of the Symcon installation at the push of a butto
 
 All four documents are created as PDF. Each contains a table of the modules used with manufacturer, license, private and commercial use and price. The technical manual of a large system has several hundred pages, a table of contents and bookmarks help to find your way. Configuration values longer than 600 characters are shortened and marked as such. Form and documents appear in the language of the Symcon console, German or English.
 
-Status: v0.3.1, see [CHANGELOG.md](CHANGELOG.md) (German).
+Status: v0.4.0, see [CHANGELOG.md](CHANGELOG.md) (German).
 
 **Beta:** Search the Module Store for the exact name “DG65-Toolkit Anlagendoku”, otherwise the beta is not shown. So far the module has been tested with Symcon 10.0. Questions and feedback: [thread in the Symcon forum](https://community.symcon.de/t/beta-modul-dg65-toolkit-anlagendoku-uebergabedokumentation-auf-knopfdruck/145344) (German).
 

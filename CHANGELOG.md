@@ -1,10 +1,11 @@
 # Änderungen
 
-## Unveröffentlicht
+## 0.4.0 (27.12.2026)
 
-- Alle Dokumente entstehen als PDF, auch Technik-Doku und Änderungsbericht. HTML-Dateien gibt es nicht mehr: Vorhandene werden beim nächsten Lauf durch das PDF ersetzt, eingefrorene erst mit dem nächsten Übergabestand. Der Schalter für die PDF-Ausgabe entfällt.
+- Alle Dokumente entstehen als PDF, auch Technik-Doku und Änderungsbericht. HTML-Dateien gibt es nicht mehr: Vorhandene werden beim nächsten Lauf durch das PDF ersetzt, eingefrorene erst mit dem nächsten Übergabestand. Der Schalter für die PDF-Ausgabe entfällt. Links auf die bisherigen HTML-Dateien bitte neu setzen.
 - Technik-Doku und Änderungsbericht mit Deckblatt und Inhaltsverzeichnis. Kurze Einstellungen stehen nebeneinander, Werte über 600 Zeichen sind gekürzt, Variablen stehen nicht mehr doppelt im Objektbaum.
-- Die Tabelle der Module mit Hersteller, Lizenz, Nutzung und Preis steht jetzt in allen vier Dokumenten.
+- Die Tabelle der Module mit Hersteller, Lizenz, Nutzung und Preis steht jetzt in allen vier Dokumenten. Im Formular eingetragene Preise erscheinen damit auch in den Dokumenten für den Betreiber.
+- Datum, Beträge und Einheiten werden in Tabellen nicht mehr getrennt.
 
 ## 0.3.1 (27.12.2026)
 

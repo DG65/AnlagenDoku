@@ -25,6 +25,11 @@ trait ADOK_FormPanels
             '• The technical manual lists license, manufacturer with e-mail address, private and commercial use and price of all installed modules. Prices are entered in the form.',
             '• The web addresses of the module authors are readable again in the technical manual.',
         ],
+        '0.4.0' => [
+            '• All documents are now PDF files, also the technical manual and the change report. The next run replaces the previous HTML files, please set links to them again.',
+            '• Every document now lists the modules used with manufacturer, license, use and price. Prices entered in the form therefore also appear in the documents for the operator.',
+            '• The technical manual has a table of contents and is more compact. Settings longer than 600 characters are shortened.',
+        ],
     ];
 
     protected function registerPanels(): void
