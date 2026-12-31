@@ -30,6 +30,10 @@ trait ADOK_FormPanels
             '• Every document now lists the modules used with manufacturer, license, use and price. Prices entered in the form therefore also appear in the documents for the operator.',
             '• The technical manual has a table of contents and is more compact. Settings longer than 600 characters are shortened.',
         ],
+        '0.5.0' => [
+            '• New setup assistant from Symcon 9.1: company, installation, rooms and summary on four pages. It only fills in the form, nothing is saved until you apply the changes.',
+            '• With several Raumstruktur instances, the line about the rooms no longer warns about an inactive one when another is active.',
+        ],
     ];
 
     protected function registerPanels(): void

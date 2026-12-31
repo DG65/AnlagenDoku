@@ -1,6 +1,6 @@
 # Änderungen
 
-## Unveröffentlicht
+## 0.5.0 (31.12.2026)
 
 - Neuer Einrichtungsassistent für den Einstieg, ab Symcon 9.1: Firmenkopf, Anlage, Räume und Zusammenfassung auf vier Seiten. Er trägt die Angaben nur ins Formular ein, gespeichert wird wie gewohnt. Alle Angaben sind freiwillig. Unter älteren Versionen ändert sich nichts.
 - Behoben: Bei mehreren Raumstruktur-Instanzen warnte die Zeile unter „Kategorie mit den Räumen“ vor einer inaktiven, obwohl eine andere aktiv war. Die Dokumente waren davon nicht betroffen.
