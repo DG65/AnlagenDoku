@@ -79,7 +79,7 @@ function IPS_GetInstanceListByModuleID(string $guid): array
     return array_keys(array_filter(fx()['instances'], fn ($i) => $i['ModuleInfo']['ModuleID'] === $guid));
 }
 function AC_GetAggregationVariables(int $id, bool $datesAsString): array { return fx()['archive']; }
-function IPS_GetKernelVersion(): string { return '8.1'; }
+function IPS_GetKernelVersion(): string { return $GLOBALS['KERNEL_VERSION'] ?? '8.1'; }
 function IPS_GetKernelDir(): string { return '/var/lib/symcon/'; }
 function IPS_GetKernelPlatform(): string { return 'Ubuntu (Beispiel)'; }
 function IPS_GetLimitVariables(): int { return 1000; }

@@ -26,7 +26,7 @@ Status: v0.4.0, see [CHANGELOG.md](CHANGELOG.md) (German).
 ## First steps
 
 1. Create an instance “DG65-Toolkit Anlagendoku”.
-2. Fill in letterhead and installation.
+2. Fill in letterhead and installation. With Symcon 9.1 or newer, “🧭 Setup assistant” at the top of the form guides you through steps 2 and 3 on four pages. It only enters the details, they are saved with “Apply”.
 3. Select the category with the rooms under “Operator manual”. This is not needed with the module Raumstruktur. The line below shows where the rooms come from.
 4. Click “Apply”, then “Create documentation”. A run takes from a few seconds to about two minutes, depending on the size and load of the system.
 5. The documents are stored as media objects below the instance. The module does not write files to any other folder of the Symcon server.

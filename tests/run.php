@@ -1201,6 +1201,118 @@ foreach (array_merge(glob(__DIR__ . '/../libs/*.php'), [__DIR__ . '/../AnlagenDo
     check(!preg_match('/\b(file_put_contents|fopen|fwrite|unlink|mkdir|rename|copy|tempnam|scandir|glob|readfile)\s*\(/', (string) file_get_contents($file)), basename($file) . ' greift auf keine lokalen Dateien zu');
 }
 
+// Einrichtungsassistent: Die Skripte laufen hier so, wie die Konsole sie ausführt, ohne Standardwerte für Parameter
+foreach (['UIWizardOpen', 'UIWizardStore', 'UIWizardBack', 'UIWizardRooms', 'UIWizardSummary', 'UIWizardApply'] as $fn) {
+    if (!function_exists('ADOK_' . $fn)) {
+        eval('function ADOK_' . $fn . '(int $id, ...$args) { $GLOBALS["WIZ_CALLS"][] = ["' . $fn . '", count($args), (new ReflectionMethod($GLOBALS["WIZ"], "' . $fn . '"))->getNumberOfParameters()]; return $GLOBALS["WIZ"]->' . $fn . '(...$args); }');
+    }
+}
+if (!function_exists('IPS_RequestAction')) {
+    function IPS_RequestAction(int $id, string $ident, $value): bool { $GLOBALS['WIZ']->RequestAction($ident, $value); return true; }
+}
+$script = function (string $code, array $values) { // [Rückgabe, Ausgabe]
+    $id = 23900;
+    extract($values);
+    ob_start();
+    $result = eval($code);
+    return [$result, ob_get_clean()];
+};
+$m->setProps(['FormLayout' => '[]', 'CompanyName' => 'Alt GmbH', 'RoomsRootID' => 1]);
+$GLOBALS['WIZ'] = $m;
+$GLOBALS['WIZ_CALLS'] = [];
+check(!in_array('WizardButton', $panels($form()), true), 'Assistent: erscheint nicht vor Symcon 9.1');
+foreach (['9.0' => false, '9.1' => true, '10.0' => true] as $version => $shown) {
+    $GLOBALS['KERNEL_VERSION'] = (string) $version;
+    check(in_array('WizardButton', $panels($form()), true) === $shown, 'Assistent: Symcon ' . $version);
+}
+$f = $form();
+$order = $panels($f);
+check(array_search('WizardButton', $order, true) === array_search('DocPanel', $order, true) + 1, 'Assistent: steht über den Fachbereichen');
+$wiz = $panel($f, 'WizardButton');
+$pages = $wiz['popup']['pages'];
+check(array_column($pages, 'name') === ['company', 'plant', 'rooms', 'summary'], 'Assistent: vier Seiten');
+check(!array_filter($pages, fn ($p) => isset($p['validate']) || isset($p['nextPage'])), 'Assistent: keine Seite sperrt „Weiter“');
+$fields = array_merge(...array_map(fn ($p) => is_array($p['items']) ? $p['items'] : [], $pages));
+$formNames = array_column($walk(array_merge(array_filter($f['elements'], fn ($p) => ($p['name'] ?? '') !== 'WizardButton'), $f['actions'])), 'name');
+$names = array_values(array_filter(array_column($fields, 'name')));
+$names[] = 'WizardRooms';
+$names[] = 'WizardRoomsStatus';
+check($names === array_unique($names) && !array_intersect($names, $formNames), 'Assistent: eigene, eindeutige Feldnamen');
+foreach (array_merge([$wiz['caption'], $wiz['popup']['caption']], array_column($pages, 'caption'), array_column($fields, 'caption')) as $text) {
+    check(isset($locale[$text]), 'Assistent: deutsche Fassung für „' . $text . '“');
+}
+check($fields[1]['value'] === 'Alt GmbH', 'Assistent: beginnt mit den gespeicherten Angaben');
+
+foreach ($pages as $n => $p) {
+    $own = is_array($p['items']) ? array_filter(array_column($p['items'], 'name')) : ['WizardRooms'];
+    foreach (['onConfirm', 'onUndo'] as $key) {
+        preg_match_all('/\$(\w+)/', $p[$key] ?? '', $used);
+        check(!array_diff($used[1], $own, ['id']), 'Assistent: Seite ' . ($n + 1) . ' nutzt in ' . $key . ' nur eigene Felder');
+    }
+    check($n === 3 || ($p['onUndo'] ?? '') !== '', 'Assistent: „Zurück“ auf Seite ' . ($n + 1) . ' möglich');
+}
+$updates = fn (): array => array_column(array_filter($m->formUpdates, fn ($u) => $u[1] === 'value'), 2, 0);
+
+// Öffnen mit ungespeicherten Eingaben im Formular
+$m->language = 'de';
+$m->formUpdates = [];
+$name = "Neu & Söhne 'Bau' \"X\"";
+$opened = ['CompanyName' => $name, 'CompanyAddress' => 'Weg 9', 'CompanyContact' => '', 'PlantName' => 'Haus', 'PlantLocation' => '', 'Operator' => '', 'RoomsRootID' => 1];
+$script($wiz['onClick'], $opened);
+check($updates() === ['WizardCompany' => $name, 'WizardAddress' => 'Weg 9', 'WizardContact' => '', 'WizardPlant' => 'Haus', 'WizardLocation' => '', 'WizardOperator' => ''], 'Assistent: übernimmt ungespeicherte Eingaben, ohne Auswahlfeld');
+
+// Raumauswahl
+$house = null;
+foreach ($GLOBALS['FX']['objects'] as $oid => $o) {
+    $kids = array_filter($GLOBALS['FX']['objects'], fn ($c) => $c['ParentID'] === $oid && $c['ObjectType'] === 0);
+    if ($oid > 1 && $o['ObjectType'] === 0 && array_filter(array_keys($kids), fn ($k) => (bool) array_filter($GLOBALS['FX']['objects'], fn ($c) => $c['ParentID'] === $k && $c['ObjectType'] === 0))) {
+        $house = $oid;
+    }
+}
+check($house !== null, 'Assistent: Prüfanlage hat Geschosse');
+$m->formUpdates = [];
+[$roomItems, $out] = $script($pages[2]['items'], []);
+check($out === '' && $roomItems[1]['type'] === 'SelectCategory' && $roomItems[1]['value'] === 1 && strpos($roomItems[0]['caption'], 'Die Betreiber-Doku') === 0, 'Assistent: Raumseite auf Deutsch');
+$script($roomItems[1]['onChange'], ['WizardRooms' => $house]);
+check($m->formUpdates[0][0] === 'WizardRoomsStatus' && preg_match('/^✏️ Eigene Auswahl .*: \d+ Räume\. \S.*Küche/u', (string) $m->formUpdates[0][2]) === 1, 'Assistent: nennt die gefundenen Räume: ' . $m->formUpdates[0][2]);
+
+// Alle Seiten nacheinander, jede sieht nur die eigenen Felder
+$run = function (array $in, array $opened) use ($script, $pages, $wiz, $m): array {
+    $script($wiz['onClick'], $opened);
+    foreach ([['WizardCompany', 'WizardAddress', 'WizardContact'], ['WizardPlant', 'WizardLocation', 'WizardOperator'], ['WizardRooms']] as $n => $own) {
+        $script($pages[$n]['onConfirm'], array_intersect_key($in, array_flip($own)));
+    }
+    [$items, $noise] = $script($pages[3]['items'], []);
+    $m->formUpdates = [];
+    [, $out] = $script($pages[3]['onConfirm'], []);
+    return [$noise === '' ? array_column((array) $items, 'caption') : [], $out];
+};
+$in = ['WizardCompany' => ' Muster GmbH ', 'WizardAddress' => 'Weg 1', 'WizardContact' => '', 'WizardPlant' => 'Haus', 'WizardLocation' => '', 'WizardOperator' => 'Familie', 'WizardRooms' => $house];
+[$captions, $out] = $run($in, $opened);
+check(in_array('Firma: Muster GmbH', $captions, true) && in_array('Standort: nicht angegeben', $captions, true) && count($captions) === 12, 'Assistent: Zusammenfassung');
+check(!preg_match('/Company|Apply|not specified/', implode(' ', $captions)), 'Assistent: Zusammenfassung auf Deutsch');
+check($updates() === ['CompanyName' => 'Muster GmbH', 'CompanyAddress' => 'Weg 1', 'CompanyContact' => '', 'PlantName' => 'Haus', 'PlantLocation' => '', 'Operator' => 'Familie', 'RoomsRootID' => $house], 'Assistent: trägt genau seine Felder ein');
+check(strpos($out, '✅') === 0 && strpos($out, 'Änderungen übernehmen') !== false && (new ReflectionMethod($m, 'ReadPropertyString'))->invoke($m, 'CompanyName') === 'Alt GmbH', 'Assistent: speichert nicht selbst');
+$run(['WizardRooms' => 0] + $in, $opened);
+check(!array_key_exists('RoomsRootID', $updates()), 'Assistent: „Kein(e)“ und 0 gelten als gleich');
+$run(['WizardRooms' => 0] + $in, ['RoomsRootID' => $house] + $opened);
+check($updates()['RoomsRootID'] === 1, 'Assistent: Auswahl lässt sich aufheben');
+$run([], []);
+check($updates()['CompanyName'] === 'Alt GmbH' && !array_key_exists('RoomsRootID', $updates()), 'Assistent: nicht gelieferte Felder leeren keine Einstellung');
+
+// Zurück und Abbrechen
+$script($wiz['onClick'], $opened);
+$script($pages[0]['onConfirm'], ['WizardCompany' => 'Zwischenstand', 'WizardAddress' => '', 'WizardContact' => '']);
+$m->formUpdates = [];
+$script($pages[0]['onUndo'], []);
+check($updates() === ['WizardCompany' => 'Zwischenstand', 'WizardAddress' => '', 'WizardContact' => ''], 'Assistent: „Zurück“ behält die Eingaben');
+$m->formUpdates = [];
+$script($wiz['onClick'], $opened);
+check($updates()['WizardCompany'] === $name, 'Assistent: nach „Abbrechen“ zählt wieder das Formular');
+check(!array_filter($GLOBALS['WIZ_CALLS'], fn ($c) => $c[1] !== $c[2]) && count($GLOBALS['WIZ_CALLS']) >= 5, 'Assistent: alle Aufrufe mit voller Parameterzahl');
+unset($GLOBALS['KERNEL_VERSION']);
+$m->setProps(['CompanyName' => '', 'RoomsRootID' => 1]);
+
 // Statuszeilen
 $m->language = 'de';
 $status = function (int $id) use ($m): string {
@@ -1209,6 +1321,17 @@ $status = function (int $id) use ($m): string {
     return $m->formUpdates[0][2];
 };
 check(strpos($status(0), 'ℹ️ Keine Kategorie gewählt') === 0, 'Statuszeile: keine Räume');
+$guid = (new ReflectionClassConstant('AnlagenDoku', 'ROOMS_GUID'))->getValue();
+$saved = $GLOBALS['FX'];
+foreach ([23901 => ['Ruht', 104], 23902 => ['Echt', 102]] as $rid => [$rname, $rstatus]) {
+    $GLOBALS['FX']['objects'][$rid] = ['ObjectID' => $rid, 'ObjectName' => $rname] + $GLOBALS['FX']['objects'][23900];
+    $GLOBALS['FX']['instances'][$rid] = ['InstanceID' => $rid, 'ConnectionID' => 0, 'InstanceStatus' => $rstatus, 'InstanceChanged' => 0, 'ModuleInfo' => ['ModuleID' => $guid]];
+}
+$GLOBALS['FX']['modules'][$guid] ??= ['ModuleID' => $guid, 'ModuleName' => 'Raumstruktur', 'ModuleType' => 3, 'LibraryID' => ''];
+check(strpos($status(0), '„Echt“ #23902') !== false && strpos($status(0), '⚠️') === false, 'Statuszeile: aktive Raumstruktur geht vor: ' . $status(0));
+$GLOBALS['FX']['instances'][23902]['InstanceStatus'] = 104;
+check(strpos($status(0), '⚠️') === 0, 'Statuszeile: warnt, wenn keine Raumstruktur aktiv ist: ' . $status(0));
+$GLOBALS['FX'] = $saved;
 check(strpos($status(99999), '⚠️ Die gewählte Kategorie gibt es nicht mehr') === 0, 'Statuszeile: Kategorie fehlt');
 check(strpos($status(10100), '⚠️') === 0 || strpos($status(10100), '✏️ Eigene Auswahl') === 0, 'Statuszeile: eigene Auswahl');
 $GLOBALS['FX']['instances'][23900] = ['InstanceID' => 23900, 'ConnectionID' => 0, 'InstanceStatus' => 102, 'InstanceChanged' => 0, 'ModuleInfo' => ['ModuleID' => '{5BC93252-CA15-4BEA-B3C4-9490AF90BAB5}']];

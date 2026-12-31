@@ -744,6 +744,21 @@
             "• All documents are now PDF files, also the technical manual and the change report. The next run replaces the previous HTML files, please set links to them again.": "• Alle Dokumente sind jetzt PDF-Dateien, auch Technik-Doku und Änderungsbericht. Der nächste Lauf ersetzt die bisherigen HTML-Dateien, Links darauf bitte neu setzen.",
             "• Every document now lists the modules used with manufacturer, license, use and price. Prices entered in the form therefore also appear in the documents for the operator.": "• Jedes Dokument nennt jetzt die verwendeten Module mit Hersteller, Lizenz, Nutzung und Preis. Im Formular eingetragene Preise stehen damit auch in den Dokumenten für den Betreiber.",
             "• The technical manual has a table of contents and is more compact. Settings longer than 600 characters are shortened.": "• Die Technik-Doku hat ein Inhaltsverzeichnis und ist kompakter. Einstellungen über 600 Zeichen sind gekürzt.",
+            "🧭 Setup assistant": "🧭 Einrichtungsassistent",
+            "Setup assistant": "Einrichtungsassistent",
+            "Step 1 of 4: letterhead": "Schritt 1 von 4: Firmenkopf",
+            "Step 2 of 4: installation": "Schritt 2 von 4: Anlage",
+            "Step 3 of 4: rooms": "Schritt 3 von 4: Räume",
+            "Step 4 of 4: summary": "Schritt 4 von 4: Zusammenfassung",
+            "Who creates the documentation? The details appear on the first page and as the contact in case of faults. All details are optional.": "Wer erstellt die Doku? Die Angaben erscheinen auf der ersten Seite und als Ansprechpartner bei Störungen. Alle Angaben sind freiwillig.",
+            "Which installation is documented? All details are optional.": "Welche Anlage wird dokumentiert? Alle Angaben sind freiwillig.",
+            "The operator manual is sorted by rooms. Choose the category whose subcategories are your rooms or floors. Without a selection you can simply continue.": "Die Betreiber-Doku ist nach Räumen geordnet. Wähle die Kategorie, deren Unterkategorien deine Räume oder Geschosse sind. Ohne Auswahl kannst du einfach weiterklicken.",
+            "How to continue": "So geht es weiter",
+            "1. “OK” enters the details in the form.": "1. „OK“ trägt die Angaben ins Formular ein.",
+            "2. Save them with “Apply changes”. Only then do they take effect.": "2. Mit „Änderungen übernehmen“ speichern. Erst dann gelten sie.",
+            "3. Click “Create documentation” at the bottom of the form.": "3. Ganz unten im Formular „Doku erzeugen“ klicken.",
+            "Ordered scope, maintenance plan, licenses and prices can be added later in the form.": "Bestellter Umfang, Wartungsplan, Lizenzen und Preise lassen sich später im Formular ergänzen.",
+            "✅ The details are entered in the form. Please save them with “Apply changes”, then click “Create documentation”.": "✅ Die Angaben stehen im Formular. Bitte mit „Änderungen übernehmen“ speichern, danach „Doku erzeugen“ klicken.",
             "• The web addresses of the module authors are readable again in the technical manual.": "• Die Webadressen der Modulautoren sind in der Technik-Doku wieder lesbar."
         }
     }

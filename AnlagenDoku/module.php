@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../libs/Text.php';
 require_once __DIR__ . '/../libs/FormPanels.php';
+require_once __DIR__ . '/../libs/Wizard.php';
 require_once __DIR__ . '/../libs/SecretFilter.php';
 require_once __DIR__ . '/../libs/ZWave.php';
 require_once __DIR__ . '/../libs/Collector.php';
@@ -23,6 +24,7 @@ require_once __DIR__ . '/../libs/Differ.php';
 class AnlagenDoku extends IPSModule
 {
     use ADOK_FormPanels;
+    use ADOK_Wizard;
 
     private const LIBRARY_GUID = '{0EDBCDCD-E192-4E33-A2C9-6E0DCD47FF1D}';
     private const REPO_URL = 'https://github.com/DG65/AnlagenDoku';
@@ -74,6 +76,7 @@ class AnlagenDoku extends IPSModule
         $this->RegisterAttributeString('Frozen', '{}'); // Zeitpunkt und Prüfsummen der eingefrorenen Dokumente
         $this->RegisterAttributeString('LastSurvey', '{}'); // Zeitpunkt und Stückzahlen des letzten Aufmaßes
         $this->RegisterAttributeInteger('ViewLicense', 0); // Ende der IPSView-Subskription laut letztem Lauf
+        $this->RegisterAttributeString('WizardDraft', '{}'); // Eingaben des Einrichtungsassistenten bis „OK“
         $this->RegisterAttributeString('LastRun', '{}'); // Ergebnis des letzten Laufs für die Statuszeilen im Formular
     }
 
@@ -89,7 +92,7 @@ class AnlagenDoku extends IPSModule
         $this->useTexts();
         $form = json_decode((string) file_get_contents(__DIR__ . '/form.json'), true);
         $form['elements'] = array_values(array_filter(array_merge(
-            [$this->purposePanel(), $this->newsPanel(), $this->docPanel()],
+            [$this->purposePanel(), $this->newsPanel(), $this->docPanel(), $this->wizardButton()],
             $this->arrangePanels($form['elements']),
             [$this->forumPanel(), $this->licensePanel()]
         )));
@@ -128,13 +131,13 @@ class AnlagenDoku extends IPSModule
 
     public function RequestAction($Ident, $Value)
     {
-        if ($Ident !== 'RoomsStatus') {
+        if (!in_array($Ident, ['RoomsStatus', 'WizardRoomsStatus'], true)) {
             throw new Exception('Invalid ident: ' . $Ident);
         }
         // Zeile folgt der Auswahl im offenen Formular, nicht dem gespeicherten Stand
         $this->useTexts();
-        foreach ($this->roomsStatus((int) $Value) as $field => $value) {
-            $this->UpdateFormField('RoomsStatus', $field, $value);
+        foreach ($Ident === 'RoomsStatus' ? $this->roomsStatus((int) $Value) : $this->wizardRooms((int) $Value) as $field => $value) {
+            $this->UpdateFormField($Ident, $field, $value);
         }
     }
 
@@ -551,11 +554,7 @@ class AnlagenDoku extends IPSModule
             if (!IPS_ObjectExists($root)) {
                 return $line(ADOK_Text::t('⚠️ The selected category no longer exists. Please select another one.'));
             }
-            $isCategory = fn (int $id) => IPS_GetObject($id)['ObjectType'] === 0;
-            $rooms = 0;
-            foreach (array_filter(IPS_GetChildrenIDs($root), $isCategory) as $id) {
-                $rooms += count(array_filter(IPS_GetChildrenIDs($id), $isCategory)) ?: 1;
-            }
+            $rooms = count($this->roomNames($root));
             return $line($rooms > 0
                 ? ADOK_Text::t('✏️ Own selection “%s”: %d rooms.', IPS_GetName($root), $rooms)
                 : ADOK_Text::t('⚠️ “%s” contains no subcategories, so there are no rooms.', IPS_GetName($root)));
@@ -564,14 +563,29 @@ class AnlagenDoku extends IPSModule
         if (!$ids) {
             return $line(ADOK_Text::t('ℹ️ No category selected and module Raumstruktur not found. The operator manual follows the object tree.'));
         }
-        $id = $ids[0];
-        if ((int) IPS_GetInstance($id)['InstanceStatus'] !== 102) {
+        // Bei mehreren Instanzen zählt eine aktive, gewarnt wird nur, wenn keine aktiv ist
+        $active = array_values(array_filter($ids, fn ($i) => (int) IPS_GetInstance($i)['InstanceStatus'] === 102));
+        $id = $active[0] ?? $ids[0];
+        if (!$active) {
             return $line(ADOK_Text::t('⚠️ Raumstruktur “%s” #%d is not active. Without a selection the operator manual follows the object tree.', IPS_GetName($id), $id));
         }
         $rooms = (int) ($this->lastRun()['rooms'] ?? 0);
         return $line($rooms > 0 && self::objectId((int) $this->ReadPropertyInteger('RoomsRootID')) === 0
             ? ADOK_Text::t('🔗 Rooms come automatically from Raumstruktur “%s” #%d: %d rooms in the last run.', IPS_GetName($id), $id, $rooms)
             : ADOK_Text::t('🔗 Rooms come automatically from Raumstruktur “%s” #%d.', IPS_GetName($id), $id), true);
+    }
+
+    /** Räume unter einer Kategorie: Unterkategorien eines Geschosses, sonst die Kategorie selbst. @return string[] */
+    private function roomNames(int $root): array
+    {
+        $categories = fn (int $id) => array_filter(IPS_GetChildrenIDs($id), fn (int $child) => IPS_GetObject($child)['ObjectType'] === 0);
+        $names = [];
+        foreach ($categories($root) as $id) {
+            foreach ($categories($id) ?: [$id] as $room) {
+                $names[] = IPS_GetName($room);
+            }
+        }
+        return $names;
     }
 
     private function filter(): ADOK_SecretFilter

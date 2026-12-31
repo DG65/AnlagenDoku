@@ -26,7 +26,7 @@ Stand: v0.4.0, siehe [CHANGELOG.md](CHANGELOG.md). Hintergrund und offene Fragen
 ## Erste Schritte
 
 1. Instanz „DG65-Toolkit Anlagendoku“ anlegen.
-2. Firmenkopf und Anlage ausfüllen.
+2. Firmenkopf und Anlage ausfüllen. Ab Symcon 9.1 führt „🧭 Einrichtungsassistent“ oben im Formular in vier Seiten durch die Schritte 2 und 3. Er trägt die Angaben nur ein, gespeichert wird erst mit „Übernehmen“.
 3. Unter „Betreiber-Doku“ die Kategorie mit den Räumen wählen. Mit dem Modul Raumstruktur entfällt das. Die Zeile darunter zeigt, woher die Räume kommen.
 4. „Übernehmen“, danach „Doku erzeugen“ klicken. Ein Lauf dauert je nach Größe und Auslastung der Anlage wenige Sekunden bis etwa zwei Minuten.
 5. Die Dokumente liegen als Medienobjekte unter der Instanz. Das Modul schreibt keine Dateien in andere Ordner des Symcon-Servers.
